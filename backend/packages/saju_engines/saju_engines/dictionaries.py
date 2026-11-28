@@ -1375,6 +1375,35 @@ class ContrastScenesFile(_AliasModel):
     items: list[ContrastSceneItem] = Field(min_length=1)
 
 
+class FlowBriefChip(_AliasModel):
+    """요약 칸 한 축의 짧은 구 — 잘 풀리는 쪽(good)·조심할 쪽(watch)."""
+
+    good: str = Field(min_length=3, max_length=14)
+    watch: str = Field(min_length=3, max_length=14)
+
+
+class FlowBriefQuips(_AliasModel):
+    """한마디 — tease(성향 놀림, 없을 수 있음)·cheer(응원, 1개 이상)."""
+
+    tease: list[str] = Field(default_factory=list, max_length=4)
+    cheer: list[str] = Field(min_length=1, max_length=4)
+
+
+class FlowBriefFile(_AliasModel):
+    """오늘의 운세 패널 요약 칸 사전(interpretations/flow_brief_text.json, docs/17 §39).
+
+    chips=십성 → 축 → 짧은 구(축 구성은 문구 사전 `god_axes` 와 같아야 한다), quips=십성 → 한마디.
+    화면 전용 문체 층이라 판정·점수에 관여하지 않는다.
+    """
+
+    schema_name: str | None = Field(default=None, alias="schema")
+    version: str
+    reviewed: bool
+    note: str | None = None
+    chips: dict[str, dict[str, FlowBriefChip]]
+    quips: dict[str, FlowBriefQuips]
+
+
 class VoidGeneralText(_AliasModel):
     """원국 공망 총론(2026-11-28 생활 장면 어휘 층 P1-4) — 성향 서술 전용.
 
@@ -3218,6 +3247,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/void_ten_god_text.json": VoidTenGodTextFile,
     "interpretations/strength_traits.json": StrengthTraitsFile,
     "interpretations/contrast_scenes.json": ContrastScenesFile,
+    "interpretations/flow_brief_text.json": FlowBriefFile,
     "interpretations/relations_text.json": RelationsTextFile,
     "interpretations/sinsal_text.json": SinsalTextFile,
     "interpretations/dohwa_text.json": DohwaTextFile,
@@ -4423,6 +4453,69 @@ def _lint_contrast_scenes(file: ContrastScenesFile) -> list[str]:
     return errors
 
 
+#: 요약 칸 문구에 쓰지 않는 명리 용어 — 오늘의 운세 노출 문장 원칙(docs/17 §26: 십성군 이름도 금지).
+#: 앞 10개가 십성 이름이다(커버리지 검사에 쓴다).
+_FLOW_BRIEF_TERMS: tuple[str, ...] = (
+    "비견", "겁재", "식신", "상관", "편재", "정재", "편관", "정관", "편인", "정인",
+    "비겁", "식상", "재성", "관성", "인성", "용신", "희신", "기신", "구신", "한신",
+    "천간", "지지", "십성", "일간", "세운", "월운", "대운",
+)
+#: 놀림(tease)이 건드리면 안 되는 닥치는 일 — 놀림은 성향만 대상으로 한다(docs/17 §39).
+_FLOW_BRIEF_TEASE_BANNED: tuple[str, ...] = (
+    "손실", "해고", "이별", "단절", "중단", "사고", "통증", "빚", "소송", "문책", "징계",
+)
+#: 무게가 큰 십성 — 놀림을 두지 않는다(응원만).
+_FLOW_BRIEF_NO_TEASE: frozenset[str] = frozenset({"겁재", "편관", "정관"})
+_FLOW_BRIEF_QUIP_MAX = 40
+
+
+def _lint_flow_brief(file: FlowBriefFile, directory: Path) -> list[str]:
+    """flow_brief_text.json — 십성 10 커버리지, 축 구성이 문구 사전 `god_axes` 와 일치, 명리 용어·
+    단정 어휘·진단명 금지, 한마디 길이 상한, `{when}` 외 자리표시자 금지, 놀림 제한."""
+    head = "interpretations/flow_brief_text.json"
+    errors: list[str] = []
+    gods = set(_FLOW_BRIEF_TERMS[:10])
+    if set(file.chips) != gods:
+        errors.append(f"{head}: chips 십성 10 커버리지 불일치 — {sorted(set(file.chips) ^ gods)}")
+    if set(file.quips) != gods:
+        errors.append(f"{head}: quips 십성 10 커버리지 불일치 — {sorted(set(file.quips) ^ gods)}")
+    templates = directory / "daily_fortune" / "daily_phrase_templates.json"
+    if templates.exists():
+        axes = json.loads(templates.read_text(encoding="utf-8"))["simple_layer"]["god_axes"]
+        for god, cells in file.chips.items():
+            if god in axes and list(cells) != list(axes[god]):
+                errors.append(
+                    f"{head}: chips {god} 축 {list(cells)} ≠ god_axes {list(axes[god])}"
+                )
+    texts: list[tuple[str, str, str]] = []  # (이름, 칸, 문장)
+    for god, cells in file.chips.items():
+        for axis, chip in cells.items():
+            texts += [(f"{god}/{axis}", "good", chip.good), (f"{god}/{axis}", "watch", chip.watch)]
+    for god, pool in file.quips.items():
+        if god in _FLOW_BRIEF_NO_TEASE and pool.tease:
+            errors.append(f"{head}: quips {god} 는 놀림을 두지 않는다(응원만)")
+        for kind, lines in (("tease", pool.tease), ("cheer", pool.cheer)):
+            for line in lines:
+                texts.append((god, kind, line))
+                if len(line) > _FLOW_BRIEF_QUIP_MAX:
+                    errors.append(
+                        f"{head}: quips {god} {kind} {len(line)}자 > {_FLOW_BRIEF_QUIP_MAX}"
+                    )
+                leftover = line.replace("{when}", "")
+                if "{" in leftover or "}" in leftover:
+                    errors.append(f"{head}: quips {god} {kind} 에 {{when}} 외 자리표시자")
+                if kind == "tease":
+                    for bad in _FLOW_BRIEF_TEASE_BANNED:
+                        if bad in line:
+                            errors.append(f"{head}: quips {god} tease 가 닥치는 일 '{bad}' 을 놀림")
+    for name, field, text in texts:
+        for term in _FLOW_BRIEF_TERMS:
+            if term in text:
+                errors.append(f"{head}: {name} {field} 에 명리 용어 '{term}'")
+        errors.extend(_scene_text_errors(head, name, [(field, text)]))
+    return errors
+
+
 def _lint_strength_traits(file: StrengthTraitsFile) -> list[str]:
     """strength_traits.json — 세 쪽(weak·balanced·strong) 각 1건, 등급 7단계 정확 커버리지,
     장면 칸 단정 어휘·진단명 금지."""
@@ -5023,6 +5116,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_strength_traits(parsed))
         elif isinstance(parsed, ContrastScenesFile):
             errors.extend(_lint_contrast_scenes(parsed))
+        elif isinstance(parsed, FlowBriefFile):
+            errors.extend(_lint_flow_brief(parsed, directory))
         elif isinstance(parsed, YearSinsalTextFile):
             errors.extend(_lint_year_sinsal_text(parsed))
         elif isinstance(parsed, RelationshipTendencyTextFile):

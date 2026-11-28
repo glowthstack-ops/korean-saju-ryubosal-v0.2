@@ -372,6 +372,31 @@ class DailyMonthIljuFlow(BaseModel):
     note: str
 
 
+class DailyFlowChip(BaseModel):
+    """요약 칸의 세 칸 중 하나(docs/17 §39) — 한 축의 '잘 풀리는 쪽 / 조심할 쪽' 짧은 구."""
+
+    axis: str  # 일·돈·사람·몸·연애
+    good: str
+    watch: str
+
+
+class DailyFlowBrief(BaseModel):
+    """올해의 흐름·이번 달 흐름 패널의 요약 칸(docs/17 §39, 2026-11-28).
+
+    패널 위쪽에 이것만 보이고 종전 문장은 '자세히 보기'로 접힌다. 기존 단식 문장을 줄여 쓴 화면
+    전용 문구라 새 판정·새 사건이 없다. 서비스가 현재 사전으로 만들어 캐시된 보드에 덮어쓴다 —
+    엔진이 만든 보드(캐시·스냅샷)에는 없다(None).
+    """
+
+    headline: str  # 결론 한 줄 — 연: 단식 연 문장의 첫 문장 / 월: 쌍 결 문장
+    quip: str | None = None  # 한마디(놀림·응원) — 날짜로 돌려 쓴다
+    chips: list[DailyFlowChip] = Field(default_factory=list)  # 체감 포인트 3줄과 같은 칸
+    action: str | None = None  # 월: 이번 달 할 일 한 줄 / 연: None
+    timeline: list[str] = Field(default_factory=list)  # 연: 가장 센 때 + 전환 첫 문장 / 월: 빈 목록
+    # 연: 일지↔세운 지지 관계가 있는 일주만(첫 문장). 월: 빈 목록(패널이 기존 일주 줄을 쓴다).
+    ilju_notes: list[DailyMonthIljuFlow] = Field(default_factory=list)
+
+
 class DailyMonthStemFlow(BaseModel):
     """일간 하나의 이번 달 흐름 — /daily 일간 탭과 카드 사이 고정 패널(docs/17 §24)."""
 
@@ -383,6 +408,8 @@ class DailyMonthStemFlow(BaseModel):
     next_preview: str | None = None
     # 단식 같은 결 강조(docs/17 §26) — 월운 천간·지지 십성군이 같은 달에만. 과거 계약은 None.
     same_group_note: str | None = None
+    # 요약 칸(docs/17 §39) — 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 None.
+    brief: DailyFlowBrief | None = None
 
 
 class DailyYearStemFlow(BaseModel):
@@ -402,6 +429,8 @@ class DailyYearStemFlow(BaseModel):
     ilju_notes: list[DailyMonthIljuFlow] = Field(default_factory=list)
     # 조건 줄: 신강약 / 필요한 기운 / 지지 충·형 글자 / 과다 기운 — 조건 보유는 사용자 판단.
     conditions: list[str] = Field(default_factory=list)
+    # 요약 칸(docs/17 §39) — 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 None.
+    brief: DailyFlowBrief | None = None
 
 
 class DailyTop5(BaseModel):

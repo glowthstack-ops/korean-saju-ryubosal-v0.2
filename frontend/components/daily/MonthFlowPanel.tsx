@@ -6,7 +6,13 @@
 // 월운 전환 7일 전부터는 다음 달 미리보기를 한 줄 더 보여 준다.
 // 일주별 흐름은 6일주 전부(관계 문장 또는 자리 문장, dict.v1.20 §27) — 내 일주만 펼치고 나머지는 접어 둔다.
 // 과거 계약(v1.19 이전) 보드는 관계가 있는 일주만이라 빈 목록 안내가 남아 있다.
+//
+// 2026-11-28(docs/17 §39) 요약 구조 — 종전에는 천간 공통 흐름이 문장 12개(341자)가 붙은 한 문단
+// 이었다. 위쪽에는 결론 한 줄 · 한마디 · 세 칸 · 이번 달 할 일 · 내 일주 줄만 두고, 종전 문단
+// (문장 단위로 줄을 나눔)·일주별 흐름 전체·다음 달 미리보기는 '자세히 보기'로 접는다. 요약(brief)이
+// 없는 보드는 종전처럼 펼쳐 그린다.
 
+import { BriefLine, FlowBrief, splitSentences } from "@/components/daily/FlowBrief";
 import type { DailyMonthStemFlow } from "@/lib/daily-fortune";
 
 export function MonthFlowPanel({
@@ -20,16 +26,70 @@ export function MonthFlowPanel({
   monthLabel?: string | null;
   nextMonthLabel?: string | null;
 }) {
+  const brief = flow.brief ?? null;
   const myNote = myIlju ? flow.ilju_notes.find((n) => n.ilju === myIlju) : undefined;
+  const detail = (
+    <MonthFlowDetail
+      flow={flow}
+      myIlju={myIlju}
+      nextMonthLabel={nextMonthLabel}
+      split={brief !== null}
+    />
+  );
   return (
     <section className="rounded-lg border bg-gray-50 p-5">
       <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="text-sm font-bold text-gray-800">이번 달 흐름</h2>
         {monthLabel && <span className="text-xs text-gray-500">{monthLabel}</span>}
       </div>
+      {brief ? (
+        <>
+          <FlowBrief brief={brief}>
+            {brief.action && <BriefLine label="할 일">{brief.action}</BriefLine>}
+            {myNote && <BriefLine label={`내 일주 ${myNote.ilju_ko}`}>{myNote.note}</BriefLine>}
+          </FlowBrief>
+          <details className="mt-3 border-t pt-3">
+            <summary className="cursor-pointer text-xs font-semibold text-gray-600">
+              자세히 보기
+            </summary>
+            {detail}
+          </details>
+        </>
+      ) : (
+        detail
+      )}
+    </section>
+  );
+}
+
+/** 종전 패널 본문 — 요약이 있으면 '자세히 보기' 안에(문단은 문장 단위 줄), 없으면 그대로 그린다. */
+function MonthFlowDetail({
+  flow,
+  myIlju,
+  nextMonthLabel,
+  split,
+}: {
+  flow: DailyMonthStemFlow;
+  myIlju: string | null;
+  nextMonthLabel?: string | null;
+  split: boolean;
+}) {
+  const myNote = myIlju ? flow.ilju_notes.find((n) => n.ilju === myIlju) : undefined;
+  return (
+    <>
       <div className="mt-3">
         <p className="text-xs font-semibold text-gray-500">천간 공통 흐름</p>
-        <p className="mt-0.5 text-sm leading-relaxed text-gray-700">{flow.common}</p>
+        {split ? (
+          <ul className="mt-1 space-y-1">
+            {splitSentences(flow.common).map((line) => (
+              <li key={line} className="text-sm leading-relaxed text-gray-700">
+                · {line}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-0.5 text-sm leading-relaxed text-gray-700">{flow.common}</p>
+        )}
         {flow.same_group_note && (
           <p className="mt-1 text-sm leading-relaxed text-gray-700">{flow.same_group_note}</p>
         )}
@@ -68,6 +128,6 @@ export function MonthFlowPanel({
           <p className="mt-0.5 text-sm leading-relaxed text-gray-700">{flow.next_preview}</p>
         </div>
       )}
-    </section>
+    </>
   );
 }

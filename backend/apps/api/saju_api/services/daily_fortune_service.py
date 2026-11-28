@@ -8,10 +8,14 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from datetime import date, datetime, timedelta
+from functools import lru_cache
+from typing import Any
 from zoneinfo import ZoneInfo
 
+from saju_engines.daily_flow_brief import build_current_panels, load_flow_brief
 from saju_engines.daily_fortune_cache import DailyFortuneCache
 from saju_engines.daily_fortune_v2 import (
     DAILY_FORTUNE_MODEL_V2_ENABLED,
@@ -21,6 +25,7 @@ from saju_engines.daily_fortune_v2 import (
 from saju_engines.daily_ilju_fortune import (
     build_day_context,
     compute_board,
+    load_daily_dicts,
     load_daily_dicts_for,
 )
 from saju_engines.daily_text_policy import sanitize_board
@@ -39,6 +44,7 @@ from .daily_beta_registry import render as render_beta
 from .daily_fortune_export import write_threads_export
 
 _KST = ZoneInfo("Asia/Seoul")
+_logger = logging.getLogger(__name__)
 
 #: 시작 preflight 로 구성되는 불변 registry. 요청마다 파일을 다시 읽지 않는다.
 _BETA_REGISTRY: BetaDailyPoolRegistry | None = None
@@ -126,8 +132,54 @@ def get_board(
 
     정리는 복사본에만 적용된다(캐시·엔진 출력 바이트 불변). 과거 계약(dict.v1.12 이하)
     보드에 남은 ♪·♥ 도 여기서 걷힌다(2026-09-10 데굴님 지시).
+
+    올해의 흐름·이번 달 흐름 패널은 응답 직전에 **현재 사전**으로 다시 만들어 덮는다(docs/17 §39,
+    2026-11-28) — 패널은 세운·월운이 바뀔 때까지 고정이라 하루치 카드의 날짜 계약에 묶을 이유가
+    없고, 이렇게 해야 패널 개편이 보드 재생성·LLM 교정 없이 배포 즉시 보인다. 카드(60일주)는
+    캐시된 그대로다.
     """
-    return sanitize_board(_get_board_raw(cache, today))
+    return sanitize_board(_with_current_panels(_get_board_raw(cache, today)))
+
+
+@lru_cache(maxsize=4)
+def _current_panel_fields(d: date) -> dict[str, Any]:
+    """그 날짜의 두 패널(+요약 칸)을 현재 사전으로 만든다 — 날짜별 프로세스 캐시(결정론)."""
+    return build_current_panels(
+        build_day_context(d), load_daily_dicts().templates, load_flow_brief(),
+    )
+
+
+#: 덮어쓸 패널 필드 — 보드에 그 패널이 있을 때만(패널이 없던 과거 계약 보드는 그대로 둔다).
+_MONTH_PANEL_FIELDS: tuple[str, ...] = ("month_flow", "month_label", "next_month_label")
+_YEAR_PANEL_FIELDS: tuple[str, ...] = ("year_flow", "year_label", "year_direction_note")
+
+
+def _with_current_panels(board: DailyFortuneBoard) -> DailyFortuneBoard:
+    """보드의 패널 필드를 현재 사전 기준으로 바꾼 복사본 — 실패하면 원본 그대로(응답 우선).
+
+    캐시된 패널 객체를 그대로 물리면 뒤 단계의 수정이 프로세스 캐시를 오염시킬 수 있어 깊은
+    복사본을 싣는다.
+    """
+    names = (
+        (_MONTH_PANEL_FIELDS if board.month_flow is not None else ())
+        + (_YEAR_PANEL_FIELDS if board.year_flow is not None else ())
+    )
+    if not names:
+        return board
+    try:
+        fields = _current_panel_fields(board.fortune_date)
+    except Exception:  # noqa: BLE001 — 패널 조립 실패가 오늘의 운세 전체를 막으면 안 된다
+        _logger.exception("daily panel overlay 실패 — 캐시된 패널 그대로 응답")
+        return board
+    update: dict[str, Any] = {}
+    for name in names:
+        if name not in fields:
+            continue
+        value = fields[name]
+        update[name] = (
+            [row.model_copy(deep=True) for row in value] if isinstance(value, list) else value
+        )
+    return board.model_copy(update=update) if update else board
 
 
 def _get_board_raw(

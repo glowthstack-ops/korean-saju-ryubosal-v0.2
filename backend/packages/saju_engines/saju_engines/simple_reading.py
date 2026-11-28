@@ -152,6 +152,20 @@ def simple_reading(
     )
 
 
+def god_point_cells(
+    stem_god: str, branch_god: str, simple: dict[str, Any],
+) -> tuple[tuple[str, str], ...]:
+    """체감 포인트 3줄이 읽는 칸 — (십성, 축) 세 쌍: 운 천간 십성 2칸 + 운 지지 십성 1칸.
+
+    지지 칸의 축은 천간이 쓴 두 축과 겹치지 않는 첫 축이다. 오늘의 운세 패널 요약 칸
+    (`daily_flow_brief.brief_chips`)이 같은 칸을 짧은 구로 보여 주므로 선택 규칙을 한곳에 둔다.
+    """
+    axes_s = list(simple["god_axes"][stem_god])
+    axes_b = [a for a in simple["god_axes"][branch_god] if a not in axes_s[:2]]
+    third = axes_b[0] if axes_b else simple["god_axes"][branch_god][0]
+    return ((stem_god, axes_s[0]), (stem_god, axes_s[1]), (branch_god, third))
+
+
 def god_points(stem_god: str, branch_god: str, simple: dict[str, Any]) -> tuple[str, ...]:
     """체감 포인트 3줄 — 운 천간 십성 장면 2 + 운 지지 십성 장면 1(§27, dict.v1.20).
 
@@ -161,10 +175,9 @@ def god_points(stem_god: str, branch_god: str, simple: dict[str, Any]) -> tuple[
     """
     scene = simple.get("god_scene")
     if scene:
-        axes_s = list(simple["god_axes"][stem_god])
-        axes_b = [a for a in simple["god_axes"][branch_god] if a not in axes_s[:2]]
-        third = axes_b[0] if axes_b else simple["god_axes"][branch_god][0]
-        return (scene[stem_god][axes_s[0]], scene[stem_god][axes_s[1]], scene[branch_god][third])
+        return tuple(
+            scene[god][axis] for god, axis in god_point_cells(stem_god, branch_god, simple)
+        )
     sg, bg = _GROUP_OF[stem_god], _GROUP_OF[branch_god]
     axes_s = list(simple["group_axes"][sg])
     gscene = simple["group_scene"]
