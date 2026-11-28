@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Collapsible } from "@/components/layout/Collapsible";
 import { InfoTooltip } from "@/components/layout/InfoTooltip";
-import { ConsensusBadge, GhostOverlay, hourUnknownOf, isHourUnknown } from "./HourUnknown";
-import { fetchLuckMonths, fetchPatternTimeline } from "@/lib/api";
+import { ConsensusBadge, GhostInline, GhostOverlay, hourUnknownOf, isHourUnknown } from "./HourUnknown";
+import { FolkCompass, folkDegreeLabel } from "./FolkCompass";
+import { fetchLuckMonths, fetchPatternTimeline, fetchSinsalGlossary, type SinsalGlossaryEntry } from "@/lib/api";
 import { visibleSinsal } from "@/lib/sinsal-display";
 import { ELEMENT_KO, elementLabel, elementStyle, ganjiKo } from "@/lib/elements";
 import { applyCalibrationToLuckCycles, applyCalibrationToLuckPillars } from "@/lib/luck-calibration";
@@ -210,9 +211,9 @@ export function StrengthPanel({ result }: { result: ManseResult }) {
   const hu = hourUnknownOf(result);
   const unconfirmed = hu?.unconfirmed.includes("strength_band") ?? false;
   const band = unconfirmed ? (
-    <GhostOverlay label="미확정 · 시주 미상" sub={`후보 ${hu!.strength_band.values.join(" / ")}`}>
-      <b className="inline-block min-w-[9rem] px-2">{st.band}</b>
-    </GhostOverlay>
+    <GhostInline label="미확정 · 시주 미상">
+      <b>{st.band}</b>
+    </GhostInline>
   ) : (
     <b>{st.band}</b>
   );
@@ -510,9 +511,9 @@ export function GeokgukPanel({ result }: { result: ManseResult }) {
   const hu = hourUnknownOf(result);
   const geokUnconfirmed = hu?.unconfirmed.includes("geokguk") ?? false;
   const mainName = geokUnconfirmed ? (
-    <GhostOverlay label="미확정 · 시주 미상" sub={`후보 ${hu!.geokguk.values.join(" / ")}`}>
-      <b className="inline-block min-w-[8rem] px-2">{String(g.main_structure)}</b>
-    </GhostOverlay>
+    <GhostInline label="미확정 · 시주 미상">
+      <b>{String(g.main_structure)}</b>
+    </GhostInline>
   ) : (
     <b>{String(g.main_structure)}</b>
   );
@@ -894,6 +895,18 @@ export function SinsalPanel({ result }: { result: ManseResult }) {
   const cols: [("hour" | "day" | "month" | "year"), string][] = [
     ["hour", "시주"], ["day", "일주"], ["month", "월주"], ["year", "연주"],
   ];
+  // 신살 풀이(2026-11-28) — 이름을 누르면 아래에 뜻·장면이 열린다. 사전은 고정 내용이라 한 번만 받는다.
+  const [selected, setSelected] = useState<{ name: string; position: string; basis: string } | null>(null);
+  const [glossary, setGlossary] = useState<Record<string, SinsalGlossaryEntry> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchSinsalGlossary()
+      .then((g) => { if (alive) setGlossary(g); })
+      .catch(() => { if (alive) setGlossary({}); });
+    return () => { alive = false; };
+  }, []);
+  // 결과가 바뀌면(시간 옵션 변경 등) 고른 신살이 사라졌을 수 있어 선택을 푼다.
+  useEffect(() => { setSelected(null); }, [result]);
   return (
     <section>
       {/* 사주 원국과 동일하게 외곽 박스 없이 제목 + 자리별 컬럼. */}
@@ -924,17 +937,72 @@ export function SinsalPanel({ result }: { result: ManseResult }) {
               <div className="mb-1 text-center text-xs font-semibold text-gray-500">{ko}</div>
               <div className="flex flex-1 flex-wrap content-start justify-center gap-1">
                 {items.length === 0 && <span className="text-[11px] text-gray-300">-</span>}
-                {items.map((s, i) => (
-                  <span key={i} className="rounded border px-1.5 py-0.5 text-[11px]" title={s.basis}>
-                    {s.name}
-                  </span>
-                ))}
+                {items.map((s, i) => {
+                  const on = selected?.name === s.name && selected.position === pos;
+                  return (
+                    <button
+                      type="button"
+                      key={i}
+                      title={s.basis}
+                      aria-pressed={on}
+                      onClick={() => setSelected(on ? null : { name: s.name, position: pos, basis: s.basis })}
+                      className={`rounded border px-1.5 py-0.5 text-[11px] ${on ? "border-gray-800 bg-gray-800 text-white" : "hover:bg-gray-50"}`}
+                    >
+                      {s.name}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           );
         })}
       </div>
+      {sinsal.length > 0 && !selected && (
+        <p className="mt-1.5 text-[11px] text-gray-400">이름을 누르면 풀이가 열려요.</p>
+      )}
+      {selected && <SinsalDetail picked={selected} entry={glossary?.[selected.name] ?? null} loaded={glossary !== null} />}
     </section>
+  );
+}
+
+/** 신살 한 개의 풀이 카드 — 뜻·나타나는 모습·양면 + 저작된 항목은 장면·원리·대하는 법·한마디. */
+function SinsalDetail({
+  picked,
+  entry,
+  loaded,
+}: {
+  picked: { name: string; position: string; basis: string };
+  entry: SinsalGlossaryEntry | null;
+  loaded: boolean;
+}) {
+  return (
+    <div className="mt-2 rounded-lg border border-gray-300 bg-white p-3 text-xs leading-relaxed text-gray-700" role="region" aria-label={`${picked.name} 풀이`}>
+      <div className="mb-1 flex flex-wrap items-baseline gap-x-2">
+        <b className="text-sm text-gray-900">{picked.name}</b>
+        <span className="text-[11px] text-gray-400">{picked.basis}</span>
+      </div>
+      {!entry ? (
+        <p className="text-gray-500">{loaded ? "이 신살은 풀이 문구를 준비하고 있어요." : "풀이를 불러오는 중…"}</p>
+      ) : (
+        <div className="space-y-1.5">
+          <p>{entry.meaning}</p>
+          {entry.scenes.length > 0 && (
+            <div>
+              <div className="font-semibold text-gray-800">이런 모습으로 나타나기 쉬워요</div>
+              <ul className="ml-4 list-disc space-y-0.5">
+                {entry.scenes.map((sc) => <li key={sc}>{sc}</li>)}
+              </ul>
+            </div>
+          )}
+          {entry.scenes.length === 0 && <p>{entry.manifestation}</p>}
+          {entry.mechanism && <p><span className="font-semibold text-gray-800">왜 그런가요 · </span>{entry.mechanism}</p>}
+          <p><span className="font-semibold text-gray-800">함께 볼 면 · </span>{entry.flip_side}</p>
+          {entry.how_to_treat && <p><span className="font-semibold text-gray-800">곁에서는 이렇게 · </span>{entry.how_to_treat}</p>}
+          {entry.tease && <p className="rounded bg-amber-50 px-2 py-1 text-amber-900">한마디 · {entry.tease}</p>}
+          <p className="text-[11px] text-gray-400">신살은 풀이의 색을 더하는 보조 정보예요. 이것만으로 길흉을 정하지 않아요.</p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -984,8 +1052,9 @@ function samjaeTitle(s: SamjaeInfo): string {
 
 // 민속 흉방 배지 제목 — '민속에서는 ○쪽은 …라는 이유로 피하는 방향' 추가 정보(개인 12신살·삼재와 별개).
 function folkTitle(hits: FolkTabooHit[]): string {
+  // 범위는 엔진이 만든 8·24방위 문구(range_ko)를 그대로 쓴다 — 4방 한 글자만으로는 걸치는 칸이 안 보인다.
   const lines = hits.map((h) =>
-    `${h.direction}쪽 — ${h.name_ko}${h.branches.length ? `(${h.branches.join("·")})` : ""}: 민속에서는 ${h.reason_ko}는 이유로 피하는 방향으로 봅니다.`,
+    `${h.direction8 ?? h.direction}쪽 — ${h.name_ko}${h.range_ko ? `(${h.range_ko})` : ""}: 민속에서는 ${h.reason_ko}는 이유로 피하는 방향으로 봅니다.`,
   );
   return `민속 흉방(${hits[0]?.basis_ko ?? ""}) — 이사·개업·증축·터파기 등 큰 공간 변동에 한함\n${lines.join("\n")}\n개인 12신살 방향·삼재와 별개 층 · 흉사 확정 아님`;
 }
@@ -1192,6 +1261,8 @@ const FLAG_KO: Record<string, string> = {
 function SelectedYearNote({ pillar, bare = false }: { pillar: LuckPillar; bare?: boolean }) {
   const samjae = pillar.samjae ?? null;
   const folk = pillar.folk_taboos ?? [];
+  // 참고층(태세·세파) — 배지에는 없고 이 상세에만 싣는다(2026-11-24 데굴님 승인, docs/19 §5-6).
+  const ground = pillar.folk_ground_taboos ?? [];
   if (!samjae && folk.length === 0) return null;
   return (
     <div className={bare
@@ -1232,16 +1303,50 @@ function SelectedYearNote({ pillar, bare = false }: { pillar: LuckPillar; bare?:
             </span>
             <span className="text-gray-500">{folk[0]?.basis_ko} · 이사·개업·증축·터파기 등 큰 공간 변동에 한함</span>
           </div>
-          <ul className="ml-3 list-disc space-y-0.5">
-            {folk.map((h) => (
-              <li key={h.key}>
-                <span className="font-medium">{h.direction}쪽 {h.name_ko}</span>
-                {h.branches.length ? `(${h.branches.join("·")}${h.span_ko ? ` · ${h.span_ko} 고정` : ""})` : ""}
-                {" — "}민속에서는 {h.reason_ko}는 이유로 피하는 방향으로 봅니다.
-                {h.mitigation_ko ? ` 다만 ${h.mitigation_ko}` : ""}
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+            <div className="min-w-0 flex-1 basis-64">
+              <ul className="ml-3 list-disc space-y-1">
+                {folk.map((h) => (
+                  <li key={h.key}>
+                    <span className="font-medium">{h.direction8 ?? h.direction}쪽 {h.name_ko}</span>
+                    {h.span_ko ? `(${h.span_ko} 고정)` : ""}
+                    {" — "}민속에서는 {h.reason_ko}는 이유로 피하는 방향으로 봅니다.
+                    {h.mitigation_ko ? ` 다만 ${h.mitigation_ko}` : ""}
+                    {h.range_ko && (
+                      <div className="text-gray-600">
+                        <span className="font-medium text-gray-700">범위</span> {h.range_ko}
+                        <span className="text-gray-400"> · {folkDegreeLabel(h)}</span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {ground.length > 0 && (
+                <div className="mt-1.5">
+                  <div className="text-gray-500">
+                    <span className="mr-1 rounded border border-dashed border-stone-400 px-1 text-[10px] font-medium text-stone-600">
+                      참고
+                    </span>
+                    동토·좌향 참고 자리 — 이사 판정에는 넣지 않고 건축·터파기·집 좌향에서만 꺼립니다.
+                  </div>
+                  <ul className="ml-3 mt-0.5 list-disc space-y-0.5 text-gray-600">
+                    {ground.map((h) => (
+                      <li key={h.key}>
+                        <span className="font-medium text-gray-700">{h.name_ko}</span> {h.range_ko}
+                        <span className="text-gray-400"> · {folkDegreeLabel(h)}</span>
+                        {h.mitigation_ko ? ` — ${h.mitigation_ko}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+            {folk.some((h) => (h.mountains ?? []).length > 0) && <FolkCompass move={folk} ground={ground} />}
+          </div>
+          <div className="mt-1 text-[10px] text-gray-400">
+            24방위는 한 칸 15°이고 8방위 한 칸(45°)은 세 칸입니다 — 같은 북서쪽이라도 표시된 칸만 해당합니다.
+            각도는 현재 집을 기준점으로 정북 0°에서 시계 방향입니다.
+          </div>
           <div className="mt-0.5 text-[10px] text-gray-400">
             개인 12신살 방향·삼재와 별개 층 · 흉사 확정 아님 · 바라보기·머리·위치·출입구 배치에는 적용하지 않음
           </div>
@@ -1330,7 +1435,12 @@ export function LuckPanel({
   // 2026-10-17 새로고침 누락 수정: ①캐시가 비워지면(위 효과) 다시 조회되도록 의존성에 캐시를 둔다
   // ②timeOptions 객체 식별자가 렌더마다 바뀌어도 진행 중인 조회를 취소하지 않는다(세대 번호로만 걸러냄)
   // ③동시 중복 조회는 진행 중인 연도 집합으로 막는다.
+  // 2026-11-28 첫 진입 간헐 누락 수정: ④조회 도중 결과가 한 번 더 바뀌면(저장된 검증 결과 도착 등)
+  // 세대가 올라가 그 조회 결과는 버려지는데, 그 순간에는 ③ 때문에 새 조회도 시작되지 못했다. 조회가
+  // 끝난 뒤에는 의존성이 바뀌지 않아 다시 시도할 계기가 없었다 → 버려진 조회가 끝나면 재시도 표지를
+  // 올려 현재 세대로 다시 조회한다.
   const tlInflight = useRef<Set<number>>(new Set());
+  const [tlRetry, setTlRetry] = useState(0);
   const timeOptionsKey = JSON.stringify(timeOptions ?? {});
   useEffect(() => {
     if (selYear == null || !profile || timelineCache[selYear] || tlInflight.current.has(selYear)) return;
@@ -1345,10 +1455,15 @@ export function LuckPanel({
       .catch(() => { /* 무시: 실패 시 영역 미표시 */ })
       .finally(() => {
         tlInflight.current.delete(year);
+        if (tlEpoch.current !== epoch) {
+          // 이 조회는 옛 세대 것이라 버려졌다 — 로딩 표시는 그대로 두고 현재 세대로 다시 조회한다.
+          setTlRetry((n) => n + 1);
+          return;
+        }
         setLoadingTimeline((cur) => (cur === year ? null : cur));
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selYear, profile, timeOptionsKey, timelineCache]);
+  }, [selYear, profile, timeOptionsKey, timelineCache, tlRetry]);
   if (!lc) return null;
 
   const jiao = (lc.trace?.exact_jiao_un_dates as string[] | undefined) ?? [];

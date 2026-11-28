@@ -37,12 +37,34 @@ export interface DailyMonthIljuFlow {
   note: string;
 }
 
+/** 요약 칸의 세 칸 중 하나(docs/17 §39) — 한 축의 좋은 쪽 / 조심할 쪽 짧은 구. */
+export interface DailyFlowChip {
+  axis: string; // 일·돈·사람·몸·연애
+  good: string;
+  watch: string;
+}
+
+/**
+ * 올해의 흐름·이번 달 흐름 패널의 요약 칸(docs/17 §39, 2026-11-28).
+ * 패널 위쪽에 이것만 보이고 종전 문장은 '자세히 보기'로 접힌다. 서버가 현재 사전으로 채운다 —
+ * 요약이 없는 보드(구 서버)는 종전 구조로 그린다.
+ */
+export interface DailyFlowBrief {
+  headline: string; // 결론 한 줄
+  quip?: string | null; // 한마디(놀림·응원) — 날짜로 바뀐다
+  chips: DailyFlowChip[];
+  action?: string | null; // 월: 이번 달 할 일
+  timeline?: string[]; // 연: 가장 센 때 + 전환
+  ilju_notes?: DailyMonthIljuFlow[]; // 연: 올해 지지와 걸리는 일주만
+}
+
 export interface DailyMonthStemFlow {
   day_stem_ko: string;
   common: string; // 천간 공통 흐름(십성 쌍 + 행동 + 12운성 + 다음 달·내년)
   ilju_notes: DailyMonthIljuFlow[]; // 일주별 흐름 — 일지↔월운 지지 관계가 있는 일주만(없으면 빈 배열)
   next_preview?: string | null; // 다음 달 미리보기 — 월운 전환 7일 전부터, 그 밖은 null
   same_group_note?: string | null; // 단식 같은 결 강조(docs/17 §26) — 같은 군인 달에만, 과거 계약은 null
+  brief?: DailyFlowBrief | null; // 요약 칸(docs/17 §39)
 }
 
 /** 올해의 결(단식, docs/17 §26) — 일간 1개. 길흉 없음(양면 어휘). */
@@ -62,6 +84,8 @@ export interface DailyYearStemFlow {
   ilju_notes?: DailyMonthIljuFlow[];
   /** 조건 줄 — 신강약·필요한 기운·지지 충형 글자·과다 기운(조건 보유는 사용자 판단). */
   conditions?: string[];
+  /** 요약 칸(docs/17 §39). */
+  brief?: DailyFlowBrief | null;
 }
 
 export interface DailyTop5 {

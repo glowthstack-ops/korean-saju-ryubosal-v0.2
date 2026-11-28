@@ -15,9 +15,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -40,7 +41,7 @@ from saju_shared_types.event_engine import EventKeyV2, TenGodGroup
 from saju_shared_types.event_engine import TenGod as _TenGodRoman
 from saju_shared_types.event_taxonomy_v2 import LEGACY_EVENT_KEY_MAP
 from saju_shared_types.events import EventKey, EventPolarity, EventType
-from saju_shared_types.folk_direction import FolkTabooDict
+from saju_shared_types.folk_direction import RANGE_TEMPLATE_KEYS, FolkTabooDict
 from saju_shared_types.marriage_timing import MarriageStage
 from saju_shared_types.region_element import RegionGeoFeature
 from saju_shared_types.sinsal_direction import SinsalDirectionDict
@@ -227,7 +228,23 @@ class IljuItem(_AliasModel):
     reviewed: bool
 
 
-class TenGodTextItem(_AliasModel):
+class _SceneVocabMixin(_AliasModel):
+    """생활 장면 어휘 필드(선택, 2026-11-28 — doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §7).
+
+    서술 전용이며 점수·판정에 관여하지 않는다. scenes=본인이 자기 일로 확인할 생활 장면,
+    mechanism=성립 조건에서 참인 원리 한 줄(일반 규칙이 서지 않으면 비운다), how_to_treat=주변
+    사람이 대하는 법, tease=놀림 소재 한 줄(판정·조언 아님 — 말투는 페르소나가 입힌다).
+    """
+
+    scenes: list[Annotated[str, Field(min_length=15)]] | None = Field(
+        default=None, min_length=1, max_length=3,
+    )
+    mechanism: str | None = Field(default=None, min_length=15)
+    how_to_treat: str | None = Field(default=None, alias="howToTreat", min_length=15)
+    tease: str | None = Field(default=None, min_length=10)
+
+
+class TenGodTextItem(_SceneVocabMixin):
     """십성 해석 항목 (interpretations/ten_gods_text.json) — 일간 중심·상황 의존."""
 
     ten_god: str = Field(alias="tenGod")
@@ -259,7 +276,7 @@ class TwelveStageTextItem(_AliasModel):
     natal_by_palace: dict[str, str]
 
 
-class RelationTextItem(_AliasModel):
+class RelationTextItem(_SceneVocabMixin):
     """관계 해석 항목 (interpretations/relations_text.json) — relations.json id와 1:1.
 
     role=auxiliary는 보조 자료 — 단독으로 결론을 단정할 수 없다(암합·신살,
@@ -290,7 +307,7 @@ class SinsalByPosition(_AliasModel):
     personal: str = Field(min_length=10)
 
 
-class SinsalTextItem(_AliasModel):
+class SinsalTextItem(_SceneVocabMixin):
     """신살 해석 항목 (interpretations/sinsal_text.json) — 전 항목 보조 자료 강제.
 
     flip_side 의무(2026-06-12 사용자 확정): 길신의 그림자(예: 천을귀인 과다=나태)와
@@ -318,9 +335,10 @@ class SinsalTextItem(_AliasModel):
         "子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥",
     ], str] | None = Field(default=None, alias="byBranch")
     advice: str | None = None
+    # 장면 어휘 필드(scenes·mechanism·howToTreat·tease)는 `_SceneVocabMixin` 에서 온다.
 
 
-class StemTextItem(_AliasModel):
+class StemTextItem(_SceneVocabMixin):
     """천간 물상 항목 (interpretations/stems_branches_text.json)."""
 
     char: str = Field(min_length=1, max_length=1)
@@ -332,7 +350,7 @@ class StemTextItem(_AliasModel):
     reviewed: bool
 
 
-class BranchTextItem(_AliasModel):
+class BranchTextItem(_SceneVocabMixin):
     """지지 물상 항목 (interpretations/stems_branches_text.json)."""
 
     char: str = Field(min_length=1, max_length=1)
@@ -428,6 +446,8 @@ class DohwaTextFile(_AliasModel):
     note: str | None = None
     types: list[DohwaTypeText] = Field(min_length=4, max_length=4)
     combos: list[DohwaComboText] = Field(min_length=5, max_length=5)
+    # 1.2.0(2026-11-28) — 도화가 성립하지 않는 명식에 붙이는 한 줄("없다=끄는 힘이 없다"가 아님).
+    absent_note: str | None = Field(default=None, alias="absentNote", min_length=15)
 
 
 class PeerMobilityTextItem(_AliasModel):
@@ -1004,7 +1024,7 @@ class RepetitionTextFile(_AliasModel):
     palace: list[RepetitionPalaceItem] = Field(default_factory=list)
 
 
-class TenGodGroupTraitItem(_AliasModel):
+class TenGodGroupTraitItem(_SceneVocabMixin):
     """십성다자 성향 1건 (interpretations/ten_god_group_traits.json, 2026-10-27).
 
     같은 십성군이 많아도 두 갈래(face_a/face_b)로 상반되게 드러날 수 있어 둘을 함께 싣는다.
@@ -1021,6 +1041,16 @@ class TenGodGroupTraitItem(_AliasModel):
     )
     lean_a: str | None = Field(default=None, alias="leanA", min_length=10)
     reviewed: bool
+    # 1.2.0(2026-11-28 생활 장면 어휘 층 P1-2) — 서술 전용 선택 칸. scenes(믹스인)=그 군이 많을 때의
+    # 장면, scenes_absent=그 군이 표면에 없을 때의 장면, study=배우고 익히는 방식과 권하는 방법,
+    # parting=다툼·이별에서 드러나는 방식, tease_absent·advice_absent=부재 쪽 놀림 소재·권하는 행동.
+    scenes_absent: list[Annotated[str, Field(min_length=15)]] | None = Field(
+        default=None, alias="scenesAbsent", min_length=1, max_length=3,
+    )
+    study: str | None = Field(default=None, min_length=15)
+    parting: str | None = Field(default=None, min_length=15)
+    tease_absent: str | None = Field(default=None, alias="teaseAbsent", min_length=10)
+    advice_absent: str | None = Field(default=None, alias="adviceAbsent", min_length=10)
 
 
 class TenGodGroupTraitsFile(_AliasModel):
@@ -1036,6 +1066,10 @@ class StemsBranchesTextFile(_AliasModel):
     note: str | None = None
     stems: list[StemTextItem] = Field(min_length=10, max_length=10)
     branches: list[BranchTextItem] = Field(min_length=12, max_length=12)
+    # 1.1.0(2026-11-28) — 그 오행이 지나치게 많거나 표면에 없을 때의 놀림 소재(판정·조언 아님).
+    element_teases: dict[Literal["木", "火", "土", "金", "水"], str] | None = Field(
+        default=None, alias="elementTeases",
+    )
 
 
 class FavorabilityTextFile(_AliasModel):
@@ -1297,11 +1331,105 @@ class VoidTenGodItem(_AliasModel):
     evidence_status: str | None = None
 
 
+class StrengthTraitItem(_SceneVocabMixin):
+    """신강·신약 쪽별 성향 서술 1건 (interpretations/strength_traits.json, 2026-11-28).
+
+    bands=그 쪽에 속하는 강약 등급(7단계), contrast=반대쪽과 나란히 놓고 보는 한 줄. 서술 전용이며
+    강약 판정·용신에 관여하지 않는다. 시주 미상으로 등급이 미확정이면 쓰지 않는다(배선 쪽 가드).
+    """
+
+    side: Literal["weak", "balanced", "strong"]
+    bands: list[str] = Field(min_length=1)
+    contrast: str | None = Field(default=None, min_length=15)
+    reviewed: bool
+
+
+class StrengthTraitsFile(_AliasModel):
+    version: str
+    note: str | None = None
+    # 양간·음간에 따른 기울기 한 줄(경향 서술).
+    yin_yang_lean: str | None = Field(default=None, alias="yinYangLean", min_length=15)
+    items: list[StrengthTraitItem] = Field(min_length=3, max_length=3)
+
+
+class ContrastReaction(_AliasModel):
+    """같은 상황에서의 반응 1건 — when 은 엔진 판정 조건(문법은 `_CONTRAST_WHEN_RE`)."""
+
+    when: str
+    label: str = Field(min_length=2)
+    text: str = Field(min_length=10)
+
+
+class ContrastSceneItem(_AliasModel):
+    """같은 상황, 다른 반응 1건 (interpretations/contrast_scenes.json, 2026-11-28)."""
+
+    id: str
+    situation: str = Field(min_length=5)
+    reactions: list[ContrastReaction] = Field(min_length=2)
+    reviewed: bool
+
+
+class ContrastScenesFile(_AliasModel):
+    version: str
+    note: str | None = None
+    items: list[ContrastSceneItem] = Field(min_length=1)
+
+
+class FlowBriefChip(_AliasModel):
+    """요약 칸 한 축의 짧은 구 — 잘 풀리는 쪽(good)·조심할 쪽(watch)."""
+
+    good: str = Field(min_length=3, max_length=14)
+    watch: str = Field(min_length=3, max_length=14)
+
+
+class FlowBriefQuips(_AliasModel):
+    """한마디 — tease(성향 놀림, 없을 수 있음)·cheer(응원, 1개 이상)."""
+
+    tease: list[str] = Field(default_factory=list, max_length=4)
+    cheer: list[str] = Field(min_length=1, max_length=4)
+
+
+class FlowBriefFile(_AliasModel):
+    """오늘의 운세 패널 요약 칸 사전(interpretations/flow_brief_text.json, docs/17 §39).
+
+    chips=십성 → 축 → 짧은 구(축 구성은 문구 사전 `god_axes` 와 같아야 한다), quips=십성 → 한마디.
+    화면 전용 문체 층이라 판정·점수에 관여하지 않는다.
+    """
+
+    schema_name: str | None = Field(default=None, alias="schema")
+    version: str
+    reviewed: bool
+    note: str | None = None
+    chips: dict[str, dict[str, FlowBriefChip]]
+    quips: dict[str, FlowBriefQuips]
+
+
+class VoidGeneralText(_AliasModel):
+    """원국 공망 총론(2026-11-28 생활 장면 어휘 층 P1-4) — 성향 서술 전용.
+
+    공망의 활성·완화 판정(충발·전실·합)은 기존 의미론 그대로이며 이 문구는 관여하지 않는다.
+    """
+
+    text: str = Field(min_length=15)
+    scenes: list[Annotated[str, Field(min_length=15)]] = Field(min_length=1, max_length=3)
+    advice: str = Field(min_length=10)
+    reviewed: bool
+
+
+class VoidPalaceItem(_SceneVocabMixin):
+    """공망 궁위별 성향 서술 1건(year/month/hour) — 일주는 공망 기준이라 항목이 없다."""
+
+    palace: Literal["year", "month", "hour"]
+    reviewed: bool
+
+
 class VoidTenGodTextFile(_AliasModel):
     version: str
     reviewed: bool
     note: str | None = None
     items: list[VoidTenGodItem] = Field(min_length=10, max_length=10)
+    general: VoidGeneralText | None = None
+    palaces: list[VoidPalaceItem] | None = None
 
 
 class RelationsTextFile(_AliasModel):
@@ -3117,6 +3245,9 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/twelve_stages_text.json": TwelveStagesTextFile,
     "interpretations/relation_palace_pairs_text.json": RelationPalacePairsFile,
     "interpretations/void_ten_god_text.json": VoidTenGodTextFile,
+    "interpretations/strength_traits.json": StrengthTraitsFile,
+    "interpretations/contrast_scenes.json": ContrastScenesFile,
+    "interpretations/flow_brief_text.json": FlowBriefFile,
     "interpretations/relations_text.json": RelationsTextFile,
     "interpretations/sinsal_text.json": SinsalTextFile,
     "interpretations/dohwa_text.json": DohwaTextFile,
@@ -3784,6 +3915,55 @@ _YEAR_SINSAL_BANNED = (
 )
 
 
+#: 장면 어휘 필드에 쓰지 않는 단정 어휘(doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §7).
+_SCENE_ASSERTIVE_WORDS: tuple[str, ...] = ("반드시", "무조건", "틀림없이", "확실히", "100%")
+#: 장면·놀림 칸에 쓰지 않는 진단명(2026-11-28 데굴님 확인) — 건강·신체 소재는 "잠이 보약인 쪽"
+#: 같은 일상어 놀림으로만 쓴다.
+_SCENE_DIAGNOSIS_WORDS: tuple[str, ...] = (
+    "ADHD", "우울증", "조울", "공황", "불면증", "수면장애", "성격장애", "강박증", "증후군",
+    "과잉행동", "회피형", "불안형",
+)
+
+
+def _scene_text_errors(head: str, name: str, fields: list[tuple[str, str | None]]) -> list[str]:
+    """장면 어휘 칸 공용 검사 — 단정 어휘·진단명 금지. fields=(칸 이름, 문장) 목록."""
+    errors: list[str] = []
+    for field, text in fields:
+        if not text:
+            continue
+        for bad in _SCENE_ASSERTIVE_WORDS:
+            if bad in text:
+                errors.append(f"{head}: {name} {field} 에 단정 어휘 '{bad}'")
+        for bad in _SCENE_DIAGNOSIS_WORDS:
+            if bad in text:
+                errors.append(f"{head}: {name} {field} 에 진단명 '{bad}'")
+    return errors
+
+
+def _scene_mixin_fields(item: _SceneVocabMixin) -> list[tuple[str, str | None]]:
+    """믹스인 네 칸을 (칸 이름, 문장) 목록으로 편다."""
+    return [
+        *(("scenes", s) for s in (item.scenes or [])), ("mechanism", item.mechanism),
+        ("howToTreat", item.how_to_treat), ("tease", item.tease),
+    ]
+
+
+def _lint_sinsal_text(file: SinsalTextFile) -> list[str]:
+    """sinsal_text.json — 이름 중복 금지, 장면 어휘 필드(scenes·mechanism·howToTreat·tease)의
+    단정 어휘·진단명 금지·장면 중복 금지."""
+    head = "interpretations/sinsal_text.json"
+    errors: list[str] = []
+    names = [it.name for it in file.items]
+    for name in sorted({n for n in names if names.count(n) > 1}):
+        errors.append(f"{head}: 이름 중복 — {name}")
+    for it in file.items:
+        scenes = it.scenes or []
+        if len(set(scenes)) != len(scenes):
+            errors.append(f"{head}: {it.name} scenes 에 같은 문장이 중복")
+        errors.extend(_scene_text_errors(head, it.name, _scene_mixin_fields(it)))
+    return errors
+
+
 def _lint_year_sinsal_text(file: YearSinsalTextFile) -> list[str]:
     """year_sinsal_text.json — 기준 자리 3종 정확 커버리지, 12신살 이름 유효·중복 금지,
     결과 확정·공포 어휘 금지(서술 전용 층)."""
@@ -3963,6 +4143,7 @@ def _lint_dohwa_text(file: DohwaTextFile) -> list[str]:
             errors.append(f"{head}: {c.group} 라벨은 '{c.group}도화'여야 한다(현재 {c.label})")
         if set(c.ten_gods) != _DOHWA_GROUP_TEN_GODS.get(c.group, set()):
             errors.append(f"{head}: {c.group} 소속 십성 불일치 — {c.ten_gods}")
+    errors.extend(_scene_text_errors(head, "absentNote", [("absentNote", file.absent_note)]))
     return errors
 
 
@@ -4044,6 +4225,20 @@ def _lint_ten_god_group_traits(file: TenGodGroupTraitsFile) -> list[str]:
         for w in _LOVE_TYPE_BANNED:
             if w in text:
                 errors.append(f"{head}: {i.group} 문구에 금지 어휘 '{w}'")
+        # 1.2.0 장면 칸 — 단정 어휘·진단명·낙인 어휘 금지, 있음/부재 장면 중복 금지.
+        scene_fields = [
+            *_scene_mixin_fields(i), *(("scenesAbsent", s) for s in (i.scenes_absent or [])),
+            ("study", i.study), ("parting", i.parting),
+            ("teaseAbsent", i.tease_absent), ("adviceAbsent", i.advice_absent),
+        ]
+        errors.extend(_scene_text_errors(head, i.group, scene_fields))
+        for field, scene in scene_fields:
+            for w in _LOVE_TYPE_BANNED:
+                if scene and w in scene:
+                    errors.append(f"{head}: {i.group} {field} 에 금지 어휘 '{w}'")
+        every = [*(i.scenes or []), *(i.scenes_absent or [])]
+        if len(set(every)) != len(every):
+            errors.append(f"{head}: {i.group} 장면 문장이 중복")
     return errors
 
 
@@ -4141,10 +4336,14 @@ def _lint_ilju_wealth_claims(item: IljuItem) -> list[str]:
 
 def _lint_ten_gods_text(file: TenGodsTextFile) -> list[str]:
     """ten_gods_text.json — 십성 10종 정확 커버리지."""
+    head = "interpretations/ten_gods_text.json"
     got = {item.ten_god for item in file.items}
     if got != set(_TEN_GOD_NAMES):
-        return [f"interpretations/ten_gods_text.json: 십성 커버리지 불일치 — {sorted(got)}"]
-    return []
+        return [f"{head}: 십성 커버리지 불일치 — {sorted(got)}"]
+    errors: list[str] = []
+    for item in file.items:
+        errors.extend(_scene_text_errors(head, item.ten_god, _scene_mixin_fields(item)))
+    return errors
 
 
 def _lint_twelve_stages_text(file: TwelveStagesTextFile) -> list[str]:
@@ -4202,6 +4401,136 @@ def _lint_void_ten_god_text(file: VoidTenGodTextFile) -> list[str]:
                     errors.append(f"{head}: {it.ten_god}.{fld} 단정 어휘 '{bad}'")
         if it.evidence_status not in (None, "강의 주장", "비교 가설", "사례 검증"):
             errors.append(f"{head}: {it.ten_god} evidence_status 값 오류 '{it.evidence_status}'")
+    if file.general is not None:
+        errors.extend(_scene_text_errors(head, "general", [
+            ("text", file.general.text), ("advice", file.general.advice),
+            *(("scenes", sc) for sc in file.general.scenes),
+        ]))
+    if file.palaces is not None:
+        if sorted(pl.palace for pl in file.palaces) != ["hour", "month", "year"]:
+            errors.append(f"{head}: palaces 는 year·month·hour 각 1건이어야 한다(일주는 공망 기준)")
+        for pl in file.palaces:
+            errors.extend(_scene_text_errors(head, f"palace:{pl.palace}", _scene_mixin_fields(pl)))
+    return errors
+
+
+#: 강약 등급 7단계 — strength_traits.json 의 bands 가 빠짐없이 한 번씩 덮어야 한다.
+_STRENGTH_BANDS: tuple[str, ...] = (
+    "태신약", "신약", "중화신약", "중화", "중화신강", "신강", "태신강",
+)
+
+
+#: contrast_scenes.json 반응 조건 문법 — 십성군 많음/표면에 없음, 개별 십성.
+_CONTRAST_WHEN_RE = re.compile(
+    r"^(group:(비겁|식상|재성|관성|인성):(excess|absent)"
+    r"|god:(비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인))$"
+)
+
+
+def _lint_contrast_scenes(file: ContrastScenesFile) -> list[str]:
+    """contrast_scenes.json — id 중복 금지, when 문법, 한 상황 안 when 중복 금지,
+    단정 어휘·진단명·낙인 어휘 금지."""
+    head = "interpretations/contrast_scenes.json"
+    errors: list[str] = []
+    ids = [it.id for it in file.items]
+    for dup in sorted({i for i in ids if ids.count(i) > 1}):
+        errors.append(f"{head}: id 중복 — {dup}")
+    for it in file.items:
+        whens = [r.when for r in it.reactions]
+        if len(set(whens)) != len(whens):
+            errors.append(f"{head}: {it.id} 에 같은 when 이 중복")
+        for r in it.reactions:
+            if not _CONTRAST_WHEN_RE.match(r.when):
+                errors.append(f"{head}: {it.id} when 문법 오류 — {r.when}")
+        fields: list[tuple[str, str | None]] = [
+            ("situation", it.situation), *((f"reaction[{r.when}]", r.text) for r in it.reactions),
+        ]
+        errors.extend(_scene_text_errors(head, it.id, fields))
+        for field, text in fields:
+            for w in _LOVE_TYPE_BANNED:
+                if text and w in text:
+                    errors.append(f"{head}: {it.id} {field} 에 금지 어휘 '{w}'")
+    return errors
+
+
+#: 요약 칸 문구에 쓰지 않는 명리 용어 — 오늘의 운세 노출 문장 원칙(docs/17 §26: 십성군 이름도 금지).
+#: 앞 10개가 십성 이름이다(커버리지 검사에 쓴다).
+_FLOW_BRIEF_TERMS: tuple[str, ...] = (
+    "비견", "겁재", "식신", "상관", "편재", "정재", "편관", "정관", "편인", "정인",
+    "비겁", "식상", "재성", "관성", "인성", "용신", "희신", "기신", "구신", "한신",
+    "천간", "지지", "십성", "일간", "세운", "월운", "대운",
+)
+#: 놀림(tease)이 건드리면 안 되는 닥치는 일 — 놀림은 성향만 대상으로 한다(docs/17 §39).
+_FLOW_BRIEF_TEASE_BANNED: tuple[str, ...] = (
+    "손실", "해고", "이별", "단절", "중단", "사고", "통증", "빚", "소송", "문책", "징계",
+)
+#: 무게가 큰 십성 — 놀림을 두지 않는다(응원만).
+_FLOW_BRIEF_NO_TEASE: frozenset[str] = frozenset({"겁재", "편관", "정관"})
+_FLOW_BRIEF_QUIP_MAX = 40
+
+
+def _lint_flow_brief(file: FlowBriefFile, directory: Path) -> list[str]:
+    """flow_brief_text.json — 십성 10 커버리지, 축 구성이 문구 사전 `god_axes` 와 일치, 명리 용어·
+    단정 어휘·진단명 금지, 한마디 길이 상한, `{when}` 외 자리표시자 금지, 놀림 제한."""
+    head = "interpretations/flow_brief_text.json"
+    errors: list[str] = []
+    gods = set(_FLOW_BRIEF_TERMS[:10])
+    if set(file.chips) != gods:
+        errors.append(f"{head}: chips 십성 10 커버리지 불일치 — {sorted(set(file.chips) ^ gods)}")
+    if set(file.quips) != gods:
+        errors.append(f"{head}: quips 십성 10 커버리지 불일치 — {sorted(set(file.quips) ^ gods)}")
+    templates = directory / "daily_fortune" / "daily_phrase_templates.json"
+    if templates.exists():
+        axes = json.loads(templates.read_text(encoding="utf-8"))["simple_layer"]["god_axes"]
+        for god, cells in file.chips.items():
+            if god in axes and list(cells) != list(axes[god]):
+                errors.append(
+                    f"{head}: chips {god} 축 {list(cells)} ≠ god_axes {list(axes[god])}"
+                )
+    texts: list[tuple[str, str, str]] = []  # (이름, 칸, 문장)
+    for god, cells in file.chips.items():
+        for axis, chip in cells.items():
+            texts += [(f"{god}/{axis}", "good", chip.good), (f"{god}/{axis}", "watch", chip.watch)]
+    for god, pool in file.quips.items():
+        if god in _FLOW_BRIEF_NO_TEASE and pool.tease:
+            errors.append(f"{head}: quips {god} 는 놀림을 두지 않는다(응원만)")
+        for kind, lines in (("tease", pool.tease), ("cheer", pool.cheer)):
+            for line in lines:
+                texts.append((god, kind, line))
+                if len(line) > _FLOW_BRIEF_QUIP_MAX:
+                    errors.append(
+                        f"{head}: quips {god} {kind} {len(line)}자 > {_FLOW_BRIEF_QUIP_MAX}"
+                    )
+                leftover = line.replace("{when}", "")
+                if "{" in leftover or "}" in leftover:
+                    errors.append(f"{head}: quips {god} {kind} 에 {{when}} 외 자리표시자")
+                if kind == "tease":
+                    for bad in _FLOW_BRIEF_TEASE_BANNED:
+                        if bad in line:
+                            errors.append(f"{head}: quips {god} tease 가 닥치는 일 '{bad}' 을 놀림")
+    for name, field, text in texts:
+        for term in _FLOW_BRIEF_TERMS:
+            if term in text:
+                errors.append(f"{head}: {name} {field} 에 명리 용어 '{term}'")
+        errors.extend(_scene_text_errors(head, name, [(field, text)]))
+    return errors
+
+
+def _lint_strength_traits(file: StrengthTraitsFile) -> list[str]:
+    """strength_traits.json — 세 쪽(weak·balanced·strong) 각 1건, 등급 7단계 정확 커버리지,
+    장면 칸 단정 어휘·진단명 금지."""
+    head = "interpretations/strength_traits.json"
+    errors: list[str] = []
+    if sorted(it.side for it in file.items) != ["balanced", "strong", "weak"]:
+        errors.append(f"{head}: side 는 weak·balanced·strong 각 1건이어야 한다")
+    bands = [b for it in file.items for b in it.bands]
+    if sorted(bands) != sorted(_STRENGTH_BANDS):
+        errors.append(f"{head}: bands 가 강약 등급 7단계를 한 번씩 덮지 않음 — {bands}")
+    for it in file.items:
+        errors.extend(_scene_text_errors(
+            head, it.side, [*_scene_mixin_fields(it), ("contrast", it.contrast)],
+        ))
+    errors.extend(_scene_text_errors(head, "file", [("yinYangLean", file.yin_yang_lean)]))
     return errors
 
 
@@ -4227,6 +4556,17 @@ def _lint_stems_branches_text(file: StemsBranchesTextFile) -> list[str]:
             errors.append(
                 f"interpretations/stems_branches_text.json: {b.char} 띠 {b.zodiac} ≠ {expected}"
             )
+    head = "interpretations/stems_branches_text.json"
+    for stem_item in file.stems:
+        errors.extend(_scene_text_errors(head, stem_item.char, _scene_mixin_fields(stem_item)))
+    for branch_item in file.branches:
+        errors.extend(
+            _scene_text_errors(head, branch_item.char, _scene_mixin_fields(branch_item))
+        )
+    for tease_element, tease in (file.element_teases or {}).items():
+        errors.extend(
+            _scene_text_errors(head, f"elementTeases.{tease_element}", [("tease", tease)])
+        )
     return errors
 
 
@@ -4274,6 +4614,10 @@ def _lint_relations_text(directory: Path, file: RelationsTextFile) -> list[str]:
                 f"interpretations/relations_text.json: {item.id} natalTrait 질환어에 "
                 f"'{_ILLNESS_NOTE}' 표기 필요"
             )
+    for item in file.items:
+        errors.extend(_scene_text_errors(
+            "interpretations/relations_text.json", item.id, _scene_mixin_fields(item),
+        ))
     return errors
 
 
@@ -4646,7 +4990,7 @@ def _lint_sinsal_direction(file: SinsalDirectionDict) -> list[str]:
 
 
 def _lint_folk_taboo(file: FolkTabooDict) -> list[str]:
-    """folk_taboo_direction.json — 5종 키 고정·문구 템플릿 치환자·금지 문형·적용 행위 검사."""
+    """folk_taboo_direction.json — 5종 키·문구 템플릿 치환자·금지 문형·적용 행위·범위 규칙 검사."""
     errors: list[str] = []
     rel = "folk_taboo_direction.json"
     keys = [t.key for t in file.taboos]
@@ -4678,6 +5022,29 @@ def _lint_folk_taboo(file: FolkTabooDict) -> list[str]:
             errors.append(f"{rel}: {t.key}(GROUND) avoid_actions 에 이사·이동이 있으면 안 된다")
     if "120보" not in file.distance_note:
         errors.append(f"{rel}: distance_note 는 120보 근거리 규칙을 담아야 한다")
+    # 24방위 범위(2026-11-24, docs/19 §5-6): 흉방별 범위 규칙 고정 + 문구 템플릿 치환자.
+    expected_extent = {
+        "samsal": "branch_arc", "daejanggun": "cardinal_palace", "taese": "single_branch",
+        "sepa": "single_branch", "son": "none",
+    }
+    for t in file.taboos:
+        if expected_extent.get(t.key) != t.extent:
+            errors.append(
+                f"{rel}: {t.key} extent 는 {expected_extent.get(t.key)} 여야 한다 — {t.extent}"
+            )
+    range_placeholders = {
+        "branch_arc": ("{center8}", "{full}", "{from8}", "{from_m}", "{to8}", "{to_m}"),
+        "cardinal_palace": ("{center8}", "{full}", "{center_m}"),
+        "single_branch_cardinal": ("{center8}", "{center_m}"),
+        "single_branch_inter": ("{center8}", "{center_m}", "{adjacent8}"),
+    }
+    if sorted(file.range_templates) != sorted(RANGE_TEMPLATE_KEYS):
+        errors.append(f"{rel}: range_templates 키 불일치 — {sorted(file.range_templates)}")
+    for key, placeholders in range_placeholders.items():
+        template = file.range_templates.get(key, "")
+        for ph in placeholders:
+            if ph not in template:
+                errors.append(f"{rel}: range_templates.{key} 에 {ph} 치환자 없음")
     return errors
 
 
@@ -4743,6 +5110,14 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_exam_stage_traits(parsed))
         elif isinstance(parsed, AxisArrivalLensFile):
             errors.extend(_lint_axis_arrival_lens(parsed, _structure_pattern_ids(directory)))
+        elif isinstance(parsed, SinsalTextFile):
+            errors.extend(_lint_sinsal_text(parsed))
+        elif isinstance(parsed, StrengthTraitsFile):
+            errors.extend(_lint_strength_traits(parsed))
+        elif isinstance(parsed, ContrastScenesFile):
+            errors.extend(_lint_contrast_scenes(parsed))
+        elif isinstance(parsed, FlowBriefFile):
+            errors.extend(_lint_flow_brief(parsed, directory))
         elif isinstance(parsed, YearSinsalTextFile):
             errors.extend(_lint_year_sinsal_text(parsed))
         elif isinstance(parsed, RelationshipTendencyTextFile):
