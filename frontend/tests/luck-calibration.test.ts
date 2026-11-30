@@ -96,6 +96,8 @@ describe("deficiency pair option contract (CAL-P1-c)", () => {
 import {
   DOMAIN_OPTIONS,
   EVENT_OPTIONS,
+  EXPERIENCE_GUIDE,
+  OVERALL_OPTIONS,
   YONGSIN_EVENT_OPTIONS,
   normalizeEventRating,
 } from "@/lib/calibration";
@@ -117,5 +119,38 @@ describe("no-signal rating contract (CAL-QA)", () => {
     expect(normalizeEventRating("not_occurred")).toBe("not_occurred");
     expect(normalizeEventRating("no_domain_activity")).toBe("no_domain_activity");
     expect(normalizeEventRating("na")).toBe("unknown");
+  });
+});
+
+// 체감·결과가 어긋나는 응답 2종(docs/14 §10, 2026-11-30) — 용신 검증·현실 캘리브레이션 공용.
+describe("hard_growth · calm_idle rating contract", () => {
+  it("event options of both calibrations offer hard_growth, not calm_idle", () => {
+    for (const opts of [YONGSIN_EVENT_OPTIONS, EVENT_OPTIONS]) {
+      const values = opts.map((o) => o.value);
+      expect(values).toContain("hard_growth");
+      expect(values).not.toContain("calm_idle"); // 사건 단위에는 '별일 없음'이 맞지 않는다
+      expect(opts.find((o) => o.value === "hard_growth")?.label).toBe("힘들었지만 얻은 게 있었다");
+    }
+  });
+  it("year-level options offer both, and neutral stays a separate zero-point answer", () => {
+    const byValue = new Map(OVERALL_OPTIONS.map((o) => [o.value, o.label]));
+    expect(byValue.get("hard_growth")).toBe("힘들었지만 얻은 게 있었다");
+    expect(byValue.get("calm_idle")).toBe("평온했고 별일 없었다");
+    expect(byValue.get("neutral")).toBe("그럭저럭이었다");
+    expect(new Set(byValue.values()).size).toBe(OVERALL_OPTIONS.length); // 라벨 중복 없음
+  });
+  it("domain options add hard_growth and keep no_domain_activity as the unscored 'nothing' answer", () => {
+    const values = DOMAIN_OPTIONS.map((o) => o.value);
+    expect(values).toContain("hard_growth");
+    expect(values).not.toContain("calm_idle");
+    expect(values).toContain("no_domain_activity");
+  });
+  it("normalize keeps the new values when restoring saved answers", () => {
+    expect(normalizeEventRating("hard_growth")).toBe("hard_growth");
+    expect(normalizeEventRating("calm_idle")).toBe("calm_idle");
+  });
+  it("guide names both answers", () => {
+    expect(EXPERIENCE_GUIDE).toContain("힘들었지만 얻은 게 있었다");
+    expect(EXPERIENCE_GUIDE).toContain("평온했고 별일 없었다");
   });
 });

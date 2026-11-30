@@ -1,8 +1,9 @@
 "use client";
 
 // 설정 — 페르소나(계정 전역)와 물상해석(사주별)을 나중에 편집·삭제한다.
+// ?subject=<id> 로 들어오면(사주목록 카드) 그 사주를 고른 채 '사주별 추가 정보·캘리브레이션'으로 스크롤한다.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { StepMulsang } from "@/components/onboarding/StepMulsang";
 import { StepPersona } from "@/components/onboarding/StepPersona";
@@ -46,12 +47,31 @@ export default function SettingsPage() {
   const [mulsangSaved, setMulsangSaved] = useState(false);
   const [readingFont, setReadingFont] = useState<ReadingFontSize>("base");
   const [error, setError] = useState<string | null>(null);
+  const subjectSectionRef = useRef<HTMLElement | null>(null);
+  // ?subject= 진입 시 한 번만 스크롤한다(사주를 바꿔 고를 때마다 튀지 않게).
+  const [scrollToSubject, setScrollToSubject] = useState(false);
 
   useEffect(() => {
     if (!isLoggedIn) return;
     getPersona().then(setPersona).catch(() => {});
-    listSubjects().then(setSubjects).catch(() => {});
+    listSubjects()
+      .then((list) => {
+        setSubjects(list);
+        // 사주목록 카드에서 넘어온 사주를 미리 고른다 — 목록에 없는 id 는 무시(추측 금지).
+        const param = new URLSearchParams(window.location.search).get("subject");
+        if (param && list.some((s) => s.subject_id === param)) {
+          setActiveId(param);
+          setScrollToSubject(true);
+        }
+      })
+      .catch(() => {});
   }, [isLoggedIn]);
+
+  useEffect(() => {
+    if (!scrollToSubject) return;
+    subjectSectionRef.current?.scrollIntoView({ block: "start" });
+    setScrollToSubject(false);
+  }, [scrollToSubject]);
 
   // 읽기 글자 크기는 기기별 표시 옵션(localStorage) — 마운트 시 1회 로드.
   useEffect(() => {
@@ -161,8 +181,16 @@ export default function SettingsPage() {
         </button>
       </section>
 
-      <section className="space-y-3 rounded-lg bg-white p-6 shadow-sm">
-        <h1 className="text-lg font-bold">사주별 물상 해석 추가 입력</h1>
+      <section
+        ref={subjectSectionRef}
+        id="subject-extra"
+        className="scroll-mt-4 space-y-3 rounded-lg bg-white p-6 shadow-sm"
+      >
+        <h1 className="text-lg font-bold">사주별 추가 정보 · 캘리브레이션</h1>
+        <p className="text-xs text-gray-500">
+          등록할 때 건너뛴 선택 입력(하는 일·분야·혼인 상태·거주지)과 캘리브레이션(용신 확정·현실 보정)을
+          사주별로 추가 입력할 수 있어요.
+        </p>
         {subjects.length === 0 ? (
           <p className="text-sm text-gray-500">등록된 사주가 없어요.</p>
         ) : (
@@ -202,7 +230,19 @@ export default function SettingsPage() {
                 >
                   {mulsangSaved ? "저장됨 ✓" : "물상 저장"}
                 </button>
-                <div className="border-t pt-3">
+                <div className="space-y-2 border-t pt-3">
+                  <a
+                    href={`/manse/result?subject=${activeId}#sec-calibration`}
+                    className="flex items-center justify-between rounded-lg border border-gray-300 bg-gray-50 px-4 py-3 hover:bg-gray-100"
+                  >
+                    <span>
+                      <span className="block text-sm font-semibold">용신 확정</span>
+                      <span className="mt-0.5 block text-xs text-gray-500">
+                        만세력 화면의 용신 검증 문항에 답하면 용신이 확정돼요.
+                      </span>
+                    </span>
+                    <span className="text-gray-400">›</span>
+                  </a>
                   <a
                     href={`/reality-calibration?subject=${activeId}`}
                     className="flex items-center justify-between rounded-lg border border-gray-300 bg-gray-50 px-4 py-3 hover:bg-gray-100"

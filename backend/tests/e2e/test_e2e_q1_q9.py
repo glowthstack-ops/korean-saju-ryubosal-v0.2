@@ -108,7 +108,8 @@ def test_full_pipeline(question: str, expected_type: str, route: str) -> None:
         # 대화형 단건 입력 **회귀 예산** = 가드 − 3,000(후행 지시문·시스템 예약분) 규칙(2026-10-23).
         # 2026-10-27 데굴님 결정(품질 최우선)으로 가드 28,000→38,000 이 되어 예산도 25,000→35,000.
         # 같은 영역 후보·다른 영역 신호·반복 구조 블록이 더해져 timing_search 가 25,769 까지 붙었다.
-        assert res.input_tokens is not None and res.input_tokens <= 35_000
+        # 2026-11-30 데굴님 결정으로 가드 38,000→50,000 — 같은 규칙으로 예산 35,000→47,000.
+        assert res.input_tokens is not None and res.input_tokens <= 47_000
 
 
 def test_all_nine_types_covered() -> None:

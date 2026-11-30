@@ -225,3 +225,59 @@ def test_full_flow_register_subject_profile_persona() -> None:
 
     # 정리: 삭제
     assert _request("DELETE", f"/api/v2/subjects/{sid}", headers=auth).status_code == 204
+
+
+@pytestmark_db
+def test_profile_occupation_status_roundtrip() -> None:
+    """직업 상태 1차 필드(docs/11 3-0, 2026-11-30).
+
+    상태만 저장·조회, 종전 형식 호환, 무효 값 422.
+    """
+    import uuid
+
+    token = _request(
+        "POST", "/api/v2/auth/register",
+        json={"login_id": f"os{uuid.uuid4().hex[:9]}", "pin": "123456"},
+    ).json()["token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    sid = _request(
+        "POST", "/api/v2/subjects", headers=auth,
+        json={"kind": "self", "label": "상태", "birth": _BIRTH},
+    ).json()["subject_id"]
+    basic = {
+        "birth_date": "1990-05-05", "calendar_type": "solar",
+        "birth_place": {"city": "서울"}, "gender": "M", "display_name": "테스터",
+    }
+
+    def put(extended: dict | None) -> httpx.Response:
+        return _request(
+            "PUT", f"/api/v2/profile/{sid}", headers=auth,
+            json={"basic": basic, "extended": extended, "confirmed_yongsin": None},
+        )
+
+    # 등록 화면의 선택 입력 — 상태 칩만(분야·고용형태 없음) + 혼인 상태.
+    r = put({"occupation": {"status": "homemaker"}, "marital_status": "기혼"})
+    assert r.status_code == 200, r.text
+    got = _request("GET", f"/api/v2/profile/{sid}", headers=auth).json()["extended"]
+    assert got["occupation"]["status"] == "homemaker"
+    assert got["occupation"]["category_id"] is None
+    assert got["marital_status"] == "기혼"
+    assert _request("GET", f"/api/v2/subjects/{sid}", headers=auth).json()["mulsang_registered"]
+
+    # 상태 + 분야(신설 O19) + 고용형태.
+    r = put({"occupation": {"status": "business_owner", "category_id": "O19",
+                            "employment_form": "자영업"}})
+    assert r.status_code == 200, r.text
+    # 종전 형식(분야만)도 그대로 저장된다.
+    assert put({"occupation": {"category_id": "O18"}}).status_code == 200
+    # 닫힌 집합 밖의 상태·분야, 상태도 분야도 없는 직업은 거부.
+    assert put({"occupation": {"status": "jobless"}}).status_code == 422
+    assert put({"occupation": {"category_id": "O21"}}).status_code == 422
+    assert put({"occupation": {"employment_form": "정규직"}}).status_code == 422
+    # 거부된 요청이 저장값을 건드리지 않는다.
+    kept = _request("GET", f"/api/v2/profile/{sid}", headers=auth).json()["extended"]
+    assert kept["occupation"] == {
+        "status": None, "category_id": "O18", "detail": None, "employment_form": None,
+    }
+
+    assert _request("DELETE", f"/api/v2/subjects/{sid}", headers=auth).status_code == 204

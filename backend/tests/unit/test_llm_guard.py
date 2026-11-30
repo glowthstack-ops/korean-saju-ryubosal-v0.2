@@ -17,7 +17,8 @@ def test_limit_table_matches_spec() -> None:
     """docs/09 8장 한도표 8행이 그대로 수록된다(임의 상향 금지의 기준점)."""
     # v2.2.1 개정표 + 2026-07-22 승인(사실 원장 블록: chat 20k→22k).
     # 2026-10-27 데굴님 결정(품질 최우선): 28,000→38,000(실측 최대 33,096tok + 위험 예약 2,000).
-    assert CALL_LIMITS["chat_single"].max_input_tokens == 38_000
+    # 2026-11-30 데굴님 결정: 38,000→50,000(채팅·테마사주 모두 — 실측 트림 전 최대 46,199tok).
+    assert CALL_LIMITS["chat_single"].max_input_tokens == 50_000
     # 출력 토큰 상한 = thinking + 가시 출력 합산(Gemini) — thinking 잠식 방지 상향.
     assert CALL_LIMITS["chat_single"].max_output_tokens == 5_000
     assert CALL_LIMITS["chat_single"].max_output_chars == 1_500
@@ -29,10 +30,12 @@ def test_limit_table_matches_spec() -> None:
     # 2026-10-25 데굴님 승인: 풀이 섹션 20,000→22,000(세운 grounding·월주 상대 관점 블록 추가분).
     # 2026-10-27 데굴님 결정: 22,000→26,000(실측 최대 21,635tok — 한도의 98%).
     # 2026-11-19 데굴님 결정: 26,000→36,000(실측 최대 29,545tok — Y-04·Y-08 등 초과 실패).
-    assert CALL_LIMITS["report_focus_section"].max_input_tokens == 36_000
-    assert CALL_LIMITS["report_full_section"].max_input_tokens == 36_000
-    # 2026-10-15: 궁합 상대 운 표 섹션(RP-06·RP-07·RP-06-Y*)만 입력 두 배(2026-11-19: 72,000).
-    assert CALL_LIMITS["report_focus_section_pair"].max_input_tokens == 72_000
+    # 2026-11-30 데굴님 결정: 36,000→50,000(채팅과 같은 값).
+    assert CALL_LIMITS["report_focus_section"].max_input_tokens == 50_000
+    assert CALL_LIMITS["report_full_section"].max_input_tokens == 50_000
+    # 2026-10-15: 궁합 상대 운 표 섹션(RP-06·RP-07·RP-06-Y*)만 입력 두 배(2026-11-30: 100,000).
+    pair = CALL_LIMITS["report_focus_section_pair"].max_input_tokens
+    assert pair == 100_000 == 2 * CALL_LIMITS["report_focus_section"].max_input_tokens
     assert CALL_LIMITS["consistency_check"].max_output_tokens == 500
     # 일주별 오늘의 운세 배치 교정(2026-07-23 계획 승인) — 60건 JSONL 1회/일.
     assert CALL_LIMITS["daily_fortune_polish"].max_input_tokens == 30_000

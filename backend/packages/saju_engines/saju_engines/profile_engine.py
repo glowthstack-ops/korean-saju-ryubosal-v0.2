@@ -21,6 +21,7 @@ from saju_shared_types.profile import (
     ChartVariantState,
     Children,
     ExtendedProfile,
+    Occupation,
 )
 
 # 12지지 순서(시진) — 子시 23:00 시작.
@@ -155,25 +156,63 @@ _EMPLOYMENT_FORM_STATUS: dict[str, str] = {
     "프리랜서": "freelancer", "자영업": "business_owner", "법인대표": "business_owner",
 }
 # 고용형태로 표현되지 않는 구조적 분류(공직·학생·무직)는 category_id가 employment_form보다 우선.
+# 상태 필드 도입(2026-11-30) 전 저장분을 읽는 규칙이다 — O17·O18 은 신규 선택지에서 빠졌다.
 _CATEGORY_STATUS: dict[str, str] = {
     "O02": "public_official", "O17": "student", "O18": "unemployed",
 }
+# 긴장·통제 직군 규칙(career_mobility_outcome.special_occupation_clash)은 분야 id 로 판정한다.
+# 상태를 공직으로 고르고 분야를 비운 입력은 종전의 'O02 선택'과 같은 입력이므로 O02 로 읽는다.
+_STATUS_DEFAULT_CATEGORY: dict[str, str] = {"public_official": "O02"}
+# 비정직원 취업 보강(chat_service._NONREGULAR_FORMS)은 고용형태로 판정한다. 상태를 프리랜서로
+# 고르고 고용형태를 비운 입력은 종전의 '고용형태=프리랜서'와 같은 입력이다.
+_STATUS_DEFAULT_FORM: dict[str, str] = {"freelancer": "프리랜서"}
 
 
 def derive_occupation_status(
-    employment_form: str | None, category_id: str | None
+    employment_form: str | None, category_id: str | None, status: str | None = None,
 ) -> str | None:
-    """프로필 → user_profile_event_gate occupation_status 문자열을 파생한다.
+    """프로필 → user_profile_event_gate occupation_status 문자열을 정한다.
 
-    공직(O02)·학생(O17)·무직(O18)은 고용형태로 표현되지 않는 구조적 분류라 category_id가
-    employment_form보다 우선한다(예: 공무원 정규직 → public_official). 그 외에는 고용형태로
+    사용자가 고른 상태(`status`, docs/11 3-0)가 있으면 그 값이 그대로 게이트 입력이다(2026-11-30).
+    없으면 상태 필드 도입 전 저장분으로 보고 종전 규칙으로 파생한다 — 공직(O02)·학생(O17)·
+    무직(O18)은 고용형태로 표현되지 않는 구조적 분류라 category_id가 employment_form보다
+    우선하고(예: 공무원 정규직 → public_official), 그 외에는 고용형태로
     employee/freelancer/business_owner를 정한다. 어디에도 안 걸리면 None(게이트 미적용 — 규칙11).
+
+    Args:
+        employment_form: 고용형태(한글 6종) 또는 None.
+        category_id: 분야 id(O01~O20) 또는 None.
+        status: 사용자가 고른 직업 상태(OccupationStatus) 또는 None.
+
+    Returns:
+        occupation_status 문자열 또는 None.
     """
+    if status:
+        return status
     if category_id in _CATEGORY_STATUS:
         return _CATEGORY_STATUS[category_id]
     if employment_form in _EMPLOYMENT_FORM_STATUS:
         return _EMPLOYMENT_FORM_STATUS[employment_form]
     return None
+
+
+def occupation_signals(
+    occupation: Occupation | None,
+) -> tuple[str | None, str | None, str | None]:
+    """직업 입력 1건 → (고용형태, occupation_status, 분야 id) — 게이트·직군 규칙 입력.
+
+    상태만 고른 입력이 종전 입력(분야·고용형태로 같은 뜻을 적던 것)과 같은 규칙을 타도록 빈 칸을
+    채운다 — 공직 상태의 분야 기본값 O02, 프리랜서 상태의 고용형태 기본값 '프리랜서'. 사용자가
+    분야·고용형태를 직접 골랐으면 그 값을 쓴다.
+    """
+    if occupation is None:
+        return None, None, None
+    status = derive_occupation_status(
+        occupation.employment_form, occupation.category_id, occupation.status,
+    )
+    form = occupation.employment_form or _STATUS_DEFAULT_FORM.get(status or "")
+    category = occupation.category_id or _STATUS_DEFAULT_CATEGORY.get(status or "")
+    return form, status, category
 
 
 # 혼인 상태 → user_profile_event_gate relationship_status.
@@ -210,12 +249,10 @@ def profile_event_signals(
         profile = ProfileStore().load(subject_id)
         if profile and profile.extended:
             ext = profile.extended
-            occ = ext.occupation
-            form = occ.employment_form if occ else None
-            category = occ.category_id if occ else None
+            form, status, category = occupation_signals(ext.occupation)
             return (
                 form,
-                derive_occupation_status(form, category),
+                status,
                 derive_relationship_status(ext.marital_status),
                 category,
             )
@@ -230,10 +267,21 @@ class OccupationTaxonomy:
             (dictionaries_dir / "occupation_taxonomy.json").read_text("utf-8")
         )
         self._items: dict[str, dict] = {i["id"]: i for i in data["items"]}
+        self._statuses: dict[str, str] = {
+            s["key"]: s["ko"] for s in data.get("statuses", [])
+        }
 
     def category(self, category_id: str) -> dict | None:
         """분류 1건(없으면 None)."""
         return self._items.get(category_id)
+
+    def status_label(self, status: str) -> str | None:
+        """직업 상태 키 → 한글 라벨(사전에 없으면 None)."""
+        return self._statuses.get(status)
+
+    def selectable_ids(self) -> list[str]:
+        """신규 입력에서 고를 수 있는 분야 id — 상태로 옮긴 O17·O18(selectable:false) 제외."""
+        return [i for i, item in self._items.items() if item.get("selectable", True)]
 
     def form_bias(self, category_id: str, event_key: str) -> str | None:
         """E3: 해당 직업에서 가중할 발현 형태명(예: O14+relocation → '출장·파견')."""
@@ -244,7 +292,8 @@ class OccupationTaxonomy:
         """E6 contextModifier 입력 — 직업 기반(±10 한도). 미입력이면 빈 dict(보정 0)."""
         if extended is None or extended.occupation is None:
             return {}
-        item = self._items.get(extended.occupation.category_id) or {}
+        # 분야는 선택 입력이다(2026-11-30) — 상태만 있으면 분야 보정 없음.
+        item = self._items.get(extended.occupation.category_id or "") or {}
         return {
             k: max(-10, min(10, int(v)))
             for k, v in item.get("contextModifiers", {}).items()
@@ -400,12 +449,20 @@ def profile_facts_lines(extended: ExtendedProfile | None, domain: str | None) ->
     lines: list[str] = []
     if "occupation" in fields and extended.occupation:
         occ = extended.occupation
-        parts = [_occupation_label(occ.category_id)]
-        if occ.detail:
-            parts.append(occ.detail)
-        if occ.employment_form:
-            parts.append(occ.employment_form)
-        lines.append("직업: " + " · ".join(p for p in parts if p))
+        # 상태(직장인·주부·은퇴 등) → 분야 → 상세 → 고용형태 순. 같은 말이 두 번 실리지 않게
+        # 중복은 뺀다(상태 '프리랜서' + 고용형태 '프리랜서').
+        parts: list[str] = []
+        status_ko = _occupation_taxonomy().status_label(occ.status) if occ.status else None
+        for part in (
+            status_ko,
+            _occupation_label(occ.category_id) if occ.category_id else None,
+            occ.detail,
+            occ.employment_form,
+        ):
+            if part and part not in parts:
+                parts.append(part)
+        if parts:
+            lines.append("직업: " + " · ".join(parts))
     if "marital_status" in fields and extended.marital_status:
         lines.append(f"혼인 상태: {extended.marital_status}")
     if "children" in fields and extended.children and extended.children.count:

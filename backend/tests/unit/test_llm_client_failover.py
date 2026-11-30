@@ -194,8 +194,12 @@ def test_guard_blocks_oversize_before_any_call(monkeypatch: pytest.MonkeyPatch) 
 
     monkeypatch.setitem(llm_client._PROVIDERS, "gemini", must_not_call)
     monkeypatch.setitem(llm_client._PROVIDERS, "openai", must_not_call)
+    # 한도(2026-11-30 chat_single 50,000)보다 큰 입력 — 한도 값이 바뀌어도 따라가게 표에서 읽는다.
+    from saju_engines.llm_guard import CALL_LIMITS
+
+    oversize = CALL_LIMITS["chat_single"].max_input_tokens + 2_000
     with pytest.raises(TokenBudgetExceeded):
-        llm_client.generate_reading("가" * 40_000)
+        llm_client.generate_reading("가" * oversize)
 
 
 def test_failover_emits_observability(monkeypatch: pytest.MonkeyPatch) -> None:

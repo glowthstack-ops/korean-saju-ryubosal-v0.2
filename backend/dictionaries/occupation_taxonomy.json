@@ -1,10 +1,44 @@
 {
-  "version": "1.0.0",
-  "note": "직업 분류 O01~O18(docs/11 3-1 — 닫힌 분류, 자유 텍스트 금지). 물상 매핑은 전 항목 reviewed:false — 도메인 검수 전 출시 금지. formBias는 E3 발현 형태 보정, contextModifiers는 E6 modifier(±10 한도) 입력.",
+  "version": "1.2.0",
+  "note": "직업 상태 8종(statuses — docs/11 3-0, 사건 종류 분기 입력) + 분야 분류 O01~O20(docs/11 3-1 — 닫힌 분류, 자유 텍스트 금지). 2026-11-30 개정: 상태를 1차 입력으로 신설, O17·O18 은 상태로 옮겨 selectable:false(저장분 호환용으로만 유지), O15 에서 농림수산을 O19 로 분리, O20 신설, O14 라벨에 배달 추가. 같은 날 라벨 정리: 분야는 회사 업종이 아니라 '본인이 하는 일' 기준 — O01 의 기획은 경영기획(조직 내 관리·문서)으로, 서비스 기획·PO 는 O09 로 읽도록 O01·O09 라벨 변경. 물상 매핑은 전 항목 reviewed:false — 도메인 검수 전 출시 금지. formBias는 E3 발현 형태 보정, contextModifiers는 E6 modifier(±10 한도) 입력.",
+  "statuses": [
+    {
+      "key": "employee",
+      "ko": "직장인"
+    },
+    {
+      "key": "public_official",
+      "ko": "공무원·군인·경찰"
+    },
+    {
+      "key": "business_owner",
+      "ko": "사업·자영업"
+    },
+    {
+      "key": "freelancer",
+      "ko": "프리랜서"
+    },
+    {
+      "key": "student",
+      "ko": "학생·수험생"
+    },
+    {
+      "key": "unemployed",
+      "ko": "구직 중"
+    },
+    {
+      "key": "homemaker",
+      "ko": "주부"
+    },
+    {
+      "key": "retired",
+      "ko": "은퇴"
+    }
+  ],
   "items": [
     {
       "id": "O01",
-      "ko": "사무/행정/기획",
+      "ko": "사무/행정/경영기획",
       "imagery": [
         "정관",
         "정인"
@@ -111,7 +145,7 @@
     },
     {
       "id": "O09",
-      "ko": "IT/개발/엔지니어링",
+      "ko": "IT/개발/서비스기획",
       "imagery": [
         "식상",
         "편인"
@@ -174,7 +208,7 @@
     },
     {
       "id": "O14",
-      "ko": "운송/물류/항공/여행",
+      "ko": "운송/물류/배달/항공/여행",
       "imagery": [
         "역마",
         "편재"
@@ -189,7 +223,7 @@
     },
     {
       "id": "O15",
-      "ko": "건설/부동산/농림수산",
+      "ko": "건설/부동산",
       "imagery": [
         "토",
         "목"
@@ -224,7 +258,9 @@
         "education_admission": 8,
         "career_change": -5
       },
-      "reviewed": false
+      "reviewed": false,
+      "selectable": false,
+      "movedToStatus": "student"
     },
     {
       "id": "O18",
@@ -232,7 +268,30 @@
       "imagery": [],
       "formBias": {},
       "contextModifiers": {},
-      "reviewed": false
+      "reviewed": false,
+      "selectable": false,
+      "movedToStatus": "unemployed"
+    },
+    {
+      "id": "O19",
+      "ko": "농림/축산/수산",
+      "imagery": [
+        "토",
+        "목"
+      ],
+      "formBias": {},
+      "contextModifiers": {},
+      "reviewed": false,
+      "note": "O15 에서 분리(2026-11-30). 물상은 분리 전 값 승계 — 부동산 전용 보정(매매·계약)은 가져오지 않음."
+    },
+    {
+      "id": "O20",
+      "ko": "시설관리/경비/청소/단순노무",
+      "imagery": [],
+      "formBias": {},
+      "contextModifiers": {},
+      "reviewed": false,
+      "note": "신설(2026-11-30). 물상 매핑 미정 — 보정 없음."
     }
   ]
 }

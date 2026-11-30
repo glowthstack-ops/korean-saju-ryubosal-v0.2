@@ -10,6 +10,7 @@ import {
   CALIB_DOMAINS,
   DOMAIN_OPTIONS,
   EVENT_OPTIONS,
+  EXPERIENCE_GUIDE,
   OVERALL_OPTIONS,
   normalizeEventRating,
 } from "@/lib/calibration";
@@ -156,6 +157,10 @@ export function StepRealityCalibration({ subjectId, onDone, mode = "full" }: Pro
         </p>
       )}
       <p className="text-zinc-600">{q.note}</p>
+      {/* 체감과 결과가 어긋나는 해의 판단 기준(docs/14 §10) — 용신 검증과 같은 문장. */}
+      <p className="rounded bg-indigo-50 px-2.5 py-2 text-[11px] leading-relaxed text-indigo-800">
+        {EXPERIENCE_GUIDE}
+      </p>
       {q.years.map((y) => {
         const ys = state[y.year] ?? _EMPTY;
         return (
@@ -171,8 +176,8 @@ export function StepRealityCalibration({ subjectId, onDone, mode = "full" }: Pro
             {/* ① 실제 있었던 일 — 이 단계의 본 목적이라 맨 앞(CAL-R1). 결과/월은 체크한 사건에만 */}
             <p className="text-[10px] font-medium text-zinc-400">실제 있었던 일(모두 체크)</p>
             <p className="text-[10px] text-zinc-400">
-              체크한 일에만 &lsquo;몇 월쯤·결과가 어땠나&rsquo;를 추가로 물어요. 결과: 좋았다/힘들었다 =
-              그 일의 결과 기준 · 아직 판단 어렵다 = 기억이 흐림
+              체크한 일에만 &lsquo;몇 월쯤·결과가 어땠나&rsquo;를 추가로 물어요. 결과는 그 일의 결과 기준 ·
+              힘들었지만 얻은 게 있었다 = 과정은 힘들어도 남은 게 있음 · 아직 판단 어렵다 = 기억이 흐림
             </p>
             <div className="space-y-2">
               {y.events.map((ev) => {

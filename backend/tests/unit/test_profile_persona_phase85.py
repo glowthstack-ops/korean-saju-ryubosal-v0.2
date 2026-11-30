@@ -122,10 +122,13 @@ def test_multiple_birth_order_validation() -> None:
 # ── T8.5.3 — occupation 분류·E3/E6 연동 ──────────────────────────
 
 
-def test_occupation_taxonomy_full_18() -> None:
-    """O01~O18 닫힌 분류 전체 + 물상 매핑 존재."""
+def test_occupation_taxonomy_full_20() -> None:
+    """O01~O20 닫힌 분류 전체 + 물상 매핑 존재.
+
+    2026-11-30 — O19·O20 신설, O17·O18 은 저장분 호환.
+    """
     tax = OccupationTaxonomy(_DICTS)
-    for i in range(1, 19):
+    for i in range(1, 21):
         assert tax.category(f"O{i:02d}") is not None
     o14 = tax.category("O14")
     assert o14 is not None and o14["imagery"] == ["역마", "편재"]

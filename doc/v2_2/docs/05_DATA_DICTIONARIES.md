@@ -27,10 +27,13 @@ src/dictionaries/
     sinsal_text.json        # 신살 — 의미/발현 영역/주의점 (공포 조장 금지 톤)
     love_types.json         # 연애 유형 5종(십성군) — 심리·중시·공략·주의·부재 결, 분류기 love_type.py 서술 재료(2026-10-25), 사랑에 빠졌을 때·미련(2026-10-27)
     strength_traits.json      # 신강·신약 쪽별 장면·대하는 법·놀림 소재·대비 한 줄(강약 등급 7단계 → weak/balanced/strong, 2026-11-28 생활 장면 어휘 층)
-    contrast_scenes.json      # 같은 상황, 다른 반응 — 상황별 십성군·십성 반응(when 문법 group:/god:, 2026-11-28)
+    contrast_scenes.json      # 같은 상황, 다른 반응 — 상황별 반응(when 문법 group:/god:, 2026-11-28 · element:/polarity:/side: 추가·상황 6종, 2026-11-30)
+    element_traits.json       # 오행 5종 많음·표면에 없음 장면·권하는 행동·대하는 법·놀림 + 읽는 법(principle) — 타고난 치우침의 성향 서술(용신 보완 행동과 대상이 다름, 2026-11-30)
+    element_ten_god_style.json # 오행 × 십성군 결 25칸 — 십성군이 선 오행에 따른 드러나는 방식 한 줄(십성군 '많음' 장면 줄에 병기, 2026-11-30)
+    spouse_palace_tendency.json # 배우자궁(일지) 성향 보조 — 4인자·계절(2026-07-07) + 일지 본기 십성별 바라는 상대 7건·읽는 법(1.1.0, 2026-11-30)
     ten_god_group_traits.json # 십성다자 5군 — 두 갈래 발현(faceA/faceB)·참기 어려운 상황·갈래 기울기 조건(1.1.0 leanAWhenAbsent/leanA, 2026-11-03), 원국 해석 발췌 서술 재료(2026-10-27)
     repetition_text.json    # 반복 구조 — 십성 10(1.2.0, 1차 결)·천간 반복 10(기본 방향·과할 때)·지지 반복 12·자형 4(辰午酉亥: 중심·살아나면·지나치면)·사용 원칙 6·궁위별 가능성 영역(1.1.0: 亥×연월일시, 2026-10-28)
-    stems_branches_text.json# 천간 10·지지 12 물상 — 모든 비유의 원천 재료
+    stems_branches_text.json# 천간 10·지지 12 물상 — 모든 비유의 원천 재료 + 지지 12 드러내는 방식(mode)·장면·대하는 법·놀림, 기둥 읽는 법(pillarReadingRule) (1.2.0, 2026-11-30). ilju.json 은 1.2.0 에서 일주별 장면 칸(scenes·howToTreat·tease) 추가
   favorability_rules.json   # 용신/희신/기신/구신/한신 보정
   daily_fortune/            # ★ 일주별 오늘의 운세 (docs/17, 챠트리스 휘발성 콘텐츠) — 2026-07-23 신설
     daily_event_catalog.json    # 생활 사건 28종(good12/caution10/support6) — 십성·관계 세분·오행 affinity, 동의어 그룹
@@ -57,7 +60,7 @@ src/dictionaries/
   remedy.json               # 개운/보완 6분기 (시기회피/주의행동/오행 생활화... — docs/08 D-3)
   terminology.json          # 명리 용어 교육용 사전 (Q11 — 실측 71건)
   time_expressions.json     # 시점 표현 어휘 (오늘/내일/모레/글피, 하반기, 인생단계... — docs/08 C)
-  occupation_taxonomy.json  # 직업 분류 O01~O18 + 물상 매핑 (docs/11 3-1, reviewed:false 시작)
+  occupation_taxonomy.json  # 직업 상태 8종 + 분야 분류 O01~O20 물상 매핑 (docs/11 3-0·3-1, reviewed:false 시작)
   persona_lexicon.json      # 페르소나 종결어미/난이도 규칙/성별·연령 어휘 (docs/11 5-3)
   honorific_presets.json    # 호칭 프리셋 + 금칙어 필터 (docs/11)
   defaults.json             # 분야별 기본 기간 (연애 6개월 등)

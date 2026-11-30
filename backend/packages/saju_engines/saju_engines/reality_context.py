@@ -26,7 +26,7 @@ _FIT_SOFT = 20.0  # 약한 적합
 class RealityContext:
     """현실 맥락(전부 optional — 미입력은 life_fit 0, 차단 금지)."""
 
-    # student/employee/business_owner/freelancer/unemployed/retired
+    # student/employee/public_official/business_owner/freelancer/unemployed/retired/homemaker
     occupation_status: str | None = None
     relationship_status: str | None = None    # single/dating/married/divorced
     relocation_planned: bool = False          # 이사 계획

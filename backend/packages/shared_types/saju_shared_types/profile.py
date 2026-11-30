@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Direction8 = Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
@@ -49,14 +49,53 @@ class BasicProfile(BaseModel):
     display_name: str = Field(min_length=2, max_length=10)
 
 
-class Occupation(BaseModel):
-    """직업 — 닫힌 분류(O01~O18, 자유 텍스트 아님)."""
+# 직업 상태(docs/11 3-0, 2026-11-30) — 닫힌 8종. 값은 user_profile_event_gate 의
+# occupation_status 와 같은 문자열이다(파생 없이 그대로 게이트 입력). 한글 라벨은
+# occupation_taxonomy.json 의 statuses 가 소유한다.
+OccupationStatus = Literal[
+    "employee", "public_official", "business_owner", "freelancer",
+    "student", "unemployed", "homemaker", "retired",
+]
 
-    category_id: str = Field(pattern=r"^O(0[1-9]|1[0-8])$")
+
+class Occupation(BaseModel):
+    """직업 — 상태(1차, 닫힌 8종) + 분야(닫힌 분류 O01~O20, 자유 텍스트 아님).
+
+    2026-11-30 개정: 사건 종류 분기(프로필 게이트)가 쓰는 값은 '상태'인데 종전에는 분야·고용형태에서
+    간접 파생해 분야만 고른 입력은 분기가 적용되지 않았다. `status` 를 직접 받는다. 분야
+    (`category_id`)는 일하는 상태의 보조 정보라 선택이다. 종전 저장분(분야만 있음)은 그대로
+    유효하며 `profile_engine.derive_occupation_status` 가 종전 규칙으로 읽는다.
+    O17(학생)·O18(주부/무직/구직/은퇴)은 상태로 옮겨 신규 선택지에서 빠졌지만 저장분 호환을 위해
+    패턴에는 남긴다.
+    """
+
+    status: OccupationStatus | None = None
+    category_id: str | None = Field(default=None, pattern=r"^O(0[1-9]|1[0-9]|20)$")
     detail: str | None = Field(default=None, max_length=30)
     employment_form: (
         Literal["정규직", "계약직", "프리랜서", "자영업", "법인대표", "무급가족종사"] | None
     ) = None
+
+    @field_validator("detail", mode="before")
+    @classmethod
+    def _single_line_detail(cls, value: object) -> object:
+        """자유 기술을 한 줄로 정리한다 — 줄바꿈·제어 문자 제거, 공백 한 칸, 빈 값은 None.
+
+        detail 은 LLM 입력의 [사용자 정보] 사실 줄에 그대로 실린다. 줄바꿈이 들어가면 한 줄짜리
+        사실이 여러 줄로 갈라져 다른 블록처럼 읽힐 수 있어 저장 전에 막는다. 길이 상한(30자)은
+        정리 뒤에 본다.
+        """
+        if not isinstance(value, str):
+            return value
+        cleaned = " ".join("".join(ch if ch.isprintable() else " " for ch in value).split())
+        return cleaned or None
+
+    @model_validator(mode="after")
+    def _status_or_category(self) -> Occupation:
+        """상태·분야가 모두 비면 직업 정보가 아니다 — 미입력은 occupation=None 으로 보낸다."""
+        if self.status is None and self.category_id is None:
+            raise ValueError("occupation은 status 또는 category_id 중 하나가 필요")
+        return self
 
 
 class Residence(BaseModel):

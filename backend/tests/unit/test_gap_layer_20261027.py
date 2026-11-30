@@ -492,12 +492,14 @@ def test_remedy_question_has_no_secondary_blocks() -> None:
     assert "[같은 기간 다른 영역 신호 — " not in p
 
 
-@pytest.mark.parametrize(("fail_times", "fam_max"), [(1, 4), (2, 3)])
+@pytest.mark.parametrize(("fail_times", "fam_max"), [(1, 4), (2, 4), (3, 3)])
 def test_token_guard_keeps_secondary_signals(
     monkeypatch: pytest.MonkeyPatch, fail_times: int, fam_max: int,
 ) -> None:
     # 2026-10-27 데굴님: 확실한 다른 영역 신호를 토큰 때문에 버리면 풀이 문제 — Tier 0 은 두 블록을
     # 건드리지 않고, Tier 1(본문 축소)에서만 같은 영역 후보를 3건으로 줄인다. 다른 영역 줄은 유지.
+    # 2026-11-30: 맨 앞에 Tier 0-a(생활 장면 발췌 삭제)가 생겨 단계가 하나 늘었다 — 1회 실패=
+    # Tier 0-a, 2회=Tier 0(둘 다 4건 유지), 3회=Tier 1(3건).
     from saju_api.services import chat_service
     from saju_engines import context_reducer as cr
     from saju_engines.llm_guard import TokenBudgetExceeded
@@ -533,7 +535,7 @@ def test_token_guard_keeps_secondary_signals(
 def test_chat_single_limit_raised() -> None:
     from saju_engines.llm_guard import CALL_LIMITS
 
-    assert CALL_LIMITS["chat_single"].max_input_tokens == 38_000
+    assert CALL_LIMITS["chat_single"].max_input_tokens == 50_000  # 2026-11-30 상향
 
 
 def test_love_notes_not_repeated_across_candidates() -> None:

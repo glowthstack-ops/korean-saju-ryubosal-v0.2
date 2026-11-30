@@ -6,6 +6,7 @@ import { submitCalibration, type FeedbackAnswer } from "@/lib/api";
 import {
   CALIB_DOMAINS,
   DOMAIN_OPTIONS,
+  EXPERIENCE_GUIDE,
   OVERALL_OPTIONS,
   STATIC_DEFICIENCY_OPTIONS,
   TRAIT_OPTIONS,
@@ -355,6 +356,10 @@ export function CalibrationPanel({
         &lsquo;실제 사건 · 결과&rsquo;만 골라도 충분해요. 기억나지 않으면 &lsquo;잘 모르겠다&rsquo;를
         고르세요(점수에서 제외).
       </p>
+      {/* 체감과 결과가 어긋나는 해의 판단 기준(docs/14 §10) — 문항 위에 한 번. */}
+      <p className="mb-3 rounded bg-indigo-50 px-2.5 py-2 text-[11px] leading-relaxed text-indigo-800">
+        {EXPERIENCE_GUIDE}
+      </p>
       <ol className="space-y-4">
         {[...baseQuestions, ...probeQuestions].map((q) => {
           const a = answers[q.id];
@@ -505,7 +510,8 @@ export function CalibrationPanel({
                 <>
                   <p className="mt-2 text-[10px] font-medium text-gray-400">그 해 실제 사건 · 결과</p>
                   <p className="text-[10px] text-gray-400">
-                    좋았다/힘들었다 = 결과 기준 · 그런 일 없었다 = 사건 자체가 없었음 · 아직 판단 어렵다 = 기억이 흐림
+                    결과 기준으로 골라 주세요 · 힘들었지만 얻은 게 있었다 = 과정은 힘들어도 남은 게 있음 · 그런 일
+                    없었다 = 사건 자체가 없었음 · 아직 판단 어렵다 = 기억이 흐림
                   </p>
                   <ul className="mt-0.5 space-y-2">
                     {q.events.map((ev) => {
