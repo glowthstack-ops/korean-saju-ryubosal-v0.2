@@ -33,7 +33,7 @@ src/dictionaries/
     spouse_palace_tendency.json # 배우자궁(일지) 성향 보조 — 4인자·계절(2026-07-07) + 일지 본기 십성별 바라는 상대 7건·읽는 법(1.1.0, 2026-11-30)
     ten_god_group_traits.json # 십성다자 5군 — 두 갈래 발현(faceA/faceB)·참기 어려운 상황·갈래 기울기 조건(1.1.0 leanAWhenAbsent/leanA, 2026-11-03), 원국 해석 발췌 서술 재료(2026-10-27)
     repetition_text.json    # 반복 구조 — 십성 10(1.2.0, 1차 결)·천간 반복 10(기본 방향·과할 때)·지지 반복 12·자형 4(辰午酉亥: 중심·살아나면·지나치면)·사용 원칙 6·궁위별 가능성 영역(1.1.0: 亥×연월일시, 2026-10-28)
-    stems_branches_text.json# 천간 10·지지 12 물상 — 모든 비유의 원천 재료 + 지지 12 드러내는 방식(mode)·장면·대하는 법·놀림, 기둥 읽는 법(pillarReadingRule) (1.2.0, 2026-11-30). ilju.json 은 1.2.0 에서 일주별 장면 칸(scenes·howToTreat·tease) 추가
+    stems_branches_text.json# 천간 10·지지 12 물상 — 모든 비유의 원천 재료 + 지지 12 드러내는 방식(mode)·장면·대하는 법·놀림, 기둥 읽는 법(pillarReadingRule) (1.2.0, 2026-11-30). ilju.json 은 1.2.0 에서 일주별 장면 칸(scenes·howToTreat·tease) 추가, 1.3.0(2026-12-01)에서 오늘의 운세 카드 표시용 줄(dailyScenes·dailyHowToTreat — 해요체, docs/17 §41) 추가·서사 5건 교정
   favorability_rules.json   # 용신/희신/기신/구신/한신 보정
   daily_fortune/            # ★ 일주별 오늘의 운세 (docs/17, 챠트리스 휘발성 콘텐츠) — 2026-07-23 신설
     daily_event_catalog.json    # 생활 사건 28종(good12/caution10/support6) — 십성·관계 세분·오행 affinity, 동의어 그룹
@@ -313,6 +313,14 @@ compiled/
 - 점수층(실험 OFF): `detect_wealth_activations(natal_complement=True)` → '식상생재(원국 보완)'(원국 식상/재성 10%+ 한쪽 + 운 천간 다른 한쪽, 가중 0.10·기존 식상생재 중복 감쇠 공유). 엔진 `enable_wealth_natal_complement`, 플래그 `SAJU_WEALTH_NATAL_COMPLEMENT_ENABLED`, `casebook_replay --wealth-natal-complement`, `scripts/measure_wealth_complement.py`.
 - 측정(2026-10-29): 85사례 전 지표 불변(재물 행 1건 맞는 방향 이동), 원장 13명 — 월 t85 정밀도 0.087→0.071·t95 0.250→0.143(후보 달만 증가), top-k 불변 → 점수층 OFF, 서술층 ON.
 - 검증 픽스처: 1973-01-12 남(신왕재왕) · 1972-01-12 남(신약재약) · 1972-07-12 남(신약재왕) · 1973-04-12 남(원국 재성만) · 1973-10-12 남(원국 식상만) · 1975-01-12 남(식상·재성 부재, 인성·관성) · 1970-01-12/1971-01-12 남(경계 문구 관성·신약 변형). 사전 reviewed:false.
+
+### interpretations/wealth_growth_text.json — 재물을 키우는 행동 층 (2026-12-01 데굴님 제공 규칙)
+
+- 규격 `doc/v2_2/EXPERT_RULES_20261201.md`. 정재 천간의 장생지(양순음역, `JANGSAENG_BRANCH`)가 일간에게 갖는 십성으로 재물을 키우는 행동을 고른다 — 어느 일간이 어느 십성인지는 엔진이 계산하고 사전에는 표가 없다.
+- 구조 `WealthGrowthTextFile`: `principle` / `gods`(정관·정인·겁재·상관 — `group`·`short`·`action`·`guard`·`daily`) / `natal`(day·other·absent) / `arrival`(daewoon·year·month·day·burden). `daily` 는 오늘의 운세 화면 문장(해요체, docs/17 §42).
+- lint `_lint_wealth_growth_text`: 십성 커버리지가 엔진 계산과 일치 / `group` 이 그 십성의 군 / 단정·수익 확정 어휘 금지 / `daily` 해요체·명리 용어 없음·80자 이내.
+- `saju_engines.wealth_growth`: `wealth_growth`(계산) · `wealth_growth_lines`(원국 두 줄 — `wealth_vessel_lines` 가 관점 줄 앞에 실음) · `arrival_text`·`wealth_growth_period_lines`(대운→세운→월운→일운 기간 블록) · `wealth_growth_daewoon_lines` · `daily_wealth_tip`. 플래그 `SAJU_WEALTH_GROWTH_ENABLED`(기본 ON, 서술 전용).
+- 검증 픽스처(2026-12-01 탐색, 10시·서울·남): 1980-01-01(癸·寅 상관·자리 없음) · 1980-01-03(乙·寅 겁재·구신) · 1980-01-04(丙·子 정관·월지·일지·관성 50%) · 1980-02-06(己·申 상관·연지) · 1980-02-10(癸·寅·월지) · 1980-02-14(丁巳 일주) · 1977-03-06(壬·酉 정인·丁酉 대운 2027–2037).
 
 ### interpretations/hidden_latent_text.json — 지장간 잠복 십성의 기간별 발현 판정 서술층 (2026-11-10 데굴님 결정)
 
