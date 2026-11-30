@@ -4302,6 +4302,24 @@ def serialize_with_guard(
         return text, guard.check_input(text, reserve_tokens=reserve_tokens)
     except TokenBudgetExceeded:
         pass
+    # Tier 0-a(2026-11-30) — 생활 장면 발췌(kind="scene")를 가장 먼저 덜어 낸다. 장면은 사람됨을
+    # 묻는 질문용 서술 재료라 엔진 신호(신살·방위·삼재·후보·근거)보다 뒤 순위다. 장면 줄은 고정
+    # prefix 의 맨 끝이라 덜어 내도 그 앞 prefix 바이트는 그대로다(공급자 캐시의 공통 앞부분 유지).
+    # 실측(운영 플래그, 3명식×6질문 17건): 장면 2차 뒤 트림 전 합계가 평균 37,009→38,568tok 로 늘어
+    # 이직 질문 3건이 Tier 0 로도 안 줄고 Tier 1(후보·근거 축소)까지 갔다 — 서술 재료가 엔진 신호를
+    # 밀어내지 않게 한다.
+    ci_scene = payload.chart_interpretation
+    if ci_scene is not None and any(e.kind == SCENE_KIND for e in ci_scene.excerpts):
+        payload = payload.model_copy(update={
+            "chart_interpretation": ci_scene.model_copy(update={
+                "excerpts": [e for e in ci_scene.excerpts if e.kind != SCENE_KIND],
+            }),
+        })
+        text = serialize_llm_input(payload)
+        try:
+            return text, guard.check_input(text, reserve_tokens=reserve_tokens)
+        except TokenBudgetExceeded:
+            pass
     # Tier 0(트림 우선순위) — 신살 보조 텍스트(modifier·채널 색채)를 캐시 prefix보다 **먼저** 제거.
     # 신살은 보조 레이어라 토큰 압박 시 가장 먼저 버린다 → 무거운 질문에서도 고정 prefix(excerpt)·
     # 후보 본문은 보존돼 캐시 불변(test_fixed_prefix)·풀이 품질을 지킨다(§10-2).

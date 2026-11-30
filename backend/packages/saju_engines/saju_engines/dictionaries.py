@@ -200,34 +200,6 @@ class IljuClaimClause(_AliasModel):
     ]
 
 
-class IljuWealthClaim(_AliasModel):
-    """일주 문장 1개의 재물 주장 태그 (ilju.json 1.1.0 — 2026-10-13)."""
-
-    field: Literal["imagery", "narrative", "traits.light", "traits.shadow"]
-    # 원문 그대로 — imagery·traits 는 전문 일치, narrative 는 문장 포함.
-    text: str = Field(min_length=4)
-    type: IljuWealthClaimType
-    ability_kind: IljuAbilityKind | None = None
-    clauses: list[IljuClaimClause] = Field(default_factory=list)
-    # 무관한 장점이 함께 빠지는 복합 문장 — 분리 감수 필요 표시(명리적 부정 판정이 아니다).
-    split_review: bool = False
-
-
-class IljuItem(_AliasModel):
-    """60갑자 일주 해석 항목 (interpretations/ilju.json)."""
-
-    ganji: str = Field(min_length=2, max_length=2)
-    animal: IljuAnimal
-    imagery: str = Field(min_length=10)
-    narrative: str = Field(min_length=100)
-    traits: IljuTraits
-    spouse_palace_note: str = Field(min_length=10)
-    computed: IljuComputed
-    basis: str = Field(min_length=10)
-    wealth_claims: list[IljuWealthClaim] = Field(default_factory=list)
-    reviewed: bool
-
-
 class _SceneVocabMixin(_AliasModel):
     """생활 장면 어휘 필드(선택, 2026-11-28 — doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §7).
 
@@ -242,6 +214,37 @@ class _SceneVocabMixin(_AliasModel):
     mechanism: str | None = Field(default=None, min_length=15)
     how_to_treat: str | None = Field(default=None, alias="howToTreat", min_length=15)
     tease: str | None = Field(default=None, min_length=10)
+
+
+class IljuWealthClaim(_AliasModel):
+    """일주 문장 1개의 재물 주장 태그 (ilju.json 1.1.0 — 2026-10-13)."""
+
+    field: Literal["imagery", "narrative", "traits.light", "traits.shadow"]
+    # 원문 그대로 — imagery·traits 는 전문 일치, narrative 는 문장 포함.
+    text: str = Field(min_length=4)
+    type: IljuWealthClaimType
+    ability_kind: IljuAbilityKind | None = None
+    clauses: list[IljuClaimClause] = Field(default_factory=list)
+    # 무관한 장점이 함께 빠지는 복합 문장 — 분리 감수 필요 표시(명리적 부정 판정이 아니다).
+    split_review: bool = False
+
+
+class IljuItem(_SceneVocabMixin):
+    """60갑자 일주 해석 항목 (interpretations/ilju.json).
+
+    장면 칸(scenes·howToTreat·tease — 1.2.0, 2026-11-30)은 서술 전용이며 narrative·traits 와 별개다.
+    """
+
+    ganji: str = Field(min_length=2, max_length=2)
+    animal: IljuAnimal
+    imagery: str = Field(min_length=10)
+    narrative: str = Field(min_length=100)
+    traits: IljuTraits
+    spouse_palace_note: str = Field(min_length=10)
+    computed: IljuComputed
+    basis: str = Field(min_length=10)
+    wealth_claims: list[IljuWealthClaim] = Field(default_factory=list)
+    reviewed: bool
 
 
 class TenGodTextItem(_SceneVocabMixin):
@@ -360,6 +363,8 @@ class BranchTextItem(_SceneVocabMixin):
     imagery: str
     keywords: list[str] = Field(min_length=1)
     reviewed: bool
+    # 1.2.0(2026-11-30) — 그 지지가 뜻을 세상에 내놓는 방식 한 구절("…(으)로 편다"에 들어갈 부사구).
+    mode: str | None = Field(default=None, min_length=4, max_length=40)
 
 
 class FavorabilityTextItem(_AliasModel):
@@ -1051,6 +1056,10 @@ class TenGodGroupTraitItem(_SceneVocabMixin):
     parting: str | None = Field(default=None, min_length=15)
     tease_absent: str | None = Field(default=None, alias="teaseAbsent", min_length=10)
     advice_absent: str | None = Field(default=None, alias="adviceAbsent", min_length=10)
+    # 1.3.0(2026-11-30) — enabled_by=그 군을 세상에서 쓰이게 받쳐 주는 군(극하는 관계를 쓰임으로
+    # 읽음), share_out=그 군이 넘칠 때 덜어서 밖에 내놓는 법. 서술 전용.
+    enabled_by: str | None = Field(default=None, alias="enabledBy", min_length=15)
+    share_out: str | None = Field(default=None, alias="shareOut", min_length=15)
 
 
 class TenGodGroupTraitsFile(_AliasModel):
@@ -1066,10 +1075,104 @@ class StemsBranchesTextFile(_AliasModel):
     note: str | None = None
     stems: list[StemTextItem] = Field(min_length=10, max_length=10)
     branches: list[BranchTextItem] = Field(min_length=12, max_length=12)
-    # 1.1.0(2026-11-28) — 그 오행이 지나치게 많거나 표면에 없을 때의 놀림 소재(판정·조언 아님).
-    element_teases: dict[Literal["木", "火", "土", "金", "水"], str] | None = Field(
-        default=None, alias="elementTeases",
+    # 1.2.0(2026-11-30) — 기둥 읽는 법 한 줄(천간=품은 뜻, 지지=내놓는 방식). 오행 놀림은
+    # element_traits.json 으로 옮겼다.
+    pillar_reading_rule: str | None = Field(
+        default=None, alias="pillarReadingRule", min_length=20,
     )
+
+
+_ElementChar = Literal["木", "火", "土", "金", "水"]
+_GroupName = Literal["비겁", "식상", "재성", "관성", "인성"]
+
+
+class ElementTraitItem(_AliasModel):
+    """오행 1개의 많음·표면에 없음 성향 서술 (interpretations/element_traits.json, 2026-11-30).
+
+    많음 = 그 오행에 해당하는 십성군의 가시 글자 3개 이상, 표면에 없음 = 천간·지지에 그 오행이
+    0개(시주가 있을 때만). 판정은 엔진 값이며 이 사전은 문장만 준다 — 점수·용신에 관여하지 않는다.
+    """
+
+    element: _ElementChar
+    scenes_excess: list[Annotated[str, Field(min_length=15)]] = Field(
+        alias="scenesExcess", min_length=1, max_length=3,
+    )
+    advice_excess: str = Field(alias="adviceExcess", min_length=15)
+    how_to_treat_excess: str | None = Field(
+        default=None, alias="howToTreatExcess", min_length=15,
+    )
+    tease_excess: str = Field(alias="teaseExcess", min_length=10)
+    scenes_absent: list[Annotated[str, Field(min_length=15)]] = Field(
+        alias="scenesAbsent", min_length=1, max_length=3,
+    )
+    advice_absent: str = Field(alias="adviceAbsent", min_length=15)
+    how_to_treat_absent: str | None = Field(
+        default=None, alias="howToTreatAbsent", min_length=15,
+    )
+    tease_absent: str = Field(alias="teaseAbsent", min_length=10)
+    reviewed: bool
+
+
+class ElementTraitsFile(_AliasModel):
+    version: str
+    note: str | None = None
+    # 읽는 법 — 없는 기운은 하기 싫은 일에 가깝고, 손볼 곳은 넘치는 쪽이라는 원칙 한 줄.
+    principle: str = Field(min_length=20)
+    items: list[ElementTraitItem] = Field(min_length=5, max_length=5)
+
+
+class ElementTenGodStyleItem(_AliasModel):
+    """십성군이 어떤 오행으로 서 있느냐에 따른 결 1건(오행=성향, 십성=드러나는 방식)."""
+
+    element: _ElementChar
+    group: _GroupName
+    text: str = Field(min_length=20)
+
+
+class ElementTenGodStyleFile(_AliasModel):
+    """오행 × 십성군 결 사전 (interpretations/element_ten_god_style.json, 2026-11-30) — 25칸."""
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    items: list[ElementTenGodStyleItem] = Field(min_length=25, max_length=25)
+
+
+class SpousePalaceFourFactor(_AliasModel):
+    branches: list[str] = Field(min_length=1)
+    label: str
+    text: str = Field(min_length=20)
+
+
+class SpousePalaceSeason(_AliasModel):
+    key: str
+    branches: list[str] = Field(min_length=1)
+    label: str
+    text: str = Field(min_length=20)
+
+
+class SpousePalaceTenGodItem(_AliasModel):
+    """일지 본기 십성별 '바라는 상대' 서술 1건(2026-11-30) — 성별 구분 없이 쓴다."""
+
+    ten_gods: list[
+        Literal["비견", "겁재", "식신", "상관", "편재", "정재", "편관", "정관", "편인", "정인"]
+    ] = Field(alias="tenGods", min_length=1)
+    label: str = Field(min_length=5)
+    text: str = Field(min_length=30)
+    reviewed: bool
+
+
+class SpousePalaceTendencyFile(_AliasModel):
+    """배우자궁(일지) 성향 보조 사전 (interpretations/spouse_palace_tendency.json)."""
+
+    version: str
+    reviewed: bool
+    note: str | None = None
+    four_factor: SpousePalaceFourFactor
+    season: list[SpousePalaceSeason] = Field(min_length=2, max_length=2)
+    # 1.1.0(2026-11-30) — 일지 본기 십성별 바라는 상대와 그 읽는 법 한 줄.
+    ten_god_principle: str | None = Field(default=None, min_length=20)
+    ten_god: list[SpousePalaceTenGodItem] | None = None
 
 
 class FavorabilityTextFile(_AliasModel):
@@ -1341,6 +1444,15 @@ class StrengthTraitItem(_SceneVocabMixin):
     side: Literal["weak", "balanced", "strong"]
     bands: list[str] = Field(min_length=1)
     contrast: str | None = Field(default=None, min_length=15)
+    # 1.1.0(2026-11-30) — 겉으로 보이는 모습과 속이 어긋나는 지점 한 줄.
+    facade: str | None = Field(default=None, min_length=15)
+    reviewed: bool
+
+
+class PolarityTraitItem(_SceneVocabMixin):
+    """양간·음간 쪽 성향 서술 1건(2026-11-30) — 일간의 음양만으로 고른다(강약과 별개)."""
+
+    polarity: Literal["양", "음"]
     reviewed: bool
 
 
@@ -1350,6 +1462,7 @@ class StrengthTraitsFile(_AliasModel):
     # 양간·음간에 따른 기울기 한 줄(경향 서술).
     yin_yang_lean: str | None = Field(default=None, alias="yinYangLean", min_length=15)
     items: list[StrengthTraitItem] = Field(min_length=3, max_length=3)
+    polarity: list[PolarityTraitItem] | None = Field(default=None, min_length=2, max_length=2)
 
 
 class ContrastReaction(_AliasModel):
@@ -3246,6 +3359,9 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/relation_palace_pairs_text.json": RelationPalacePairsFile,
     "interpretations/void_ten_god_text.json": VoidTenGodTextFile,
     "interpretations/strength_traits.json": StrengthTraitsFile,
+    "interpretations/element_traits.json": ElementTraitsFile,
+    "interpretations/element_ten_god_style.json": ElementTenGodStyleFile,
+    "interpretations/spouse_palace_tendency.json": SpousePalaceTendencyFile,
     "interpretations/contrast_scenes.json": ContrastScenesFile,
     "interpretations/flow_brief_text.json": FlowBriefFile,
     "interpretations/relations_text.json": RelationsTextFile,
@@ -4230,6 +4346,7 @@ def _lint_ten_god_group_traits(file: TenGodGroupTraitsFile) -> list[str]:
             *_scene_mixin_fields(i), *(("scenesAbsent", s) for s in (i.scenes_absent or [])),
             ("study", i.study), ("parting", i.parting),
             ("teaseAbsent", i.tease_absent), ("adviceAbsent", i.advice_absent),
+            ("enabledBy", i.enabled_by), ("shareOut", i.share_out),
         ]
         errors.extend(_scene_text_errors(head, i.group, scene_fields))
         for field, scene in scene_fields:
@@ -4301,6 +4418,12 @@ def _lint_ilju(file: IljuFile) -> list[str]:
                 f" ≠ {_BRANCH_ZODIAC[item.ganji[1]]}"
             )
         errors += _lint_ilju_wealth_claims(item)
+        scene_fields = _scene_mixin_fields(item)
+        errors.extend(_scene_text_errors("interpretations/ilju.json", item.ganji, scene_fields))
+        errors.extend(_stigma_errors("interpretations/ilju.json", item.ganji, scene_fields))
+        scenes = item.scenes or []
+        if len(set(scenes)) != len(scenes):
+            errors.append(f"interpretations/ilju.json: {item.ganji} scenes 에 같은 문장이 중복")
     return errors
 
 
@@ -4420,10 +4543,14 @@ _STRENGTH_BANDS: tuple[str, ...] = (
 )
 
 
-#: contrast_scenes.json 반응 조건 문법 — 십성군 많음/표면에 없음, 개별 십성.
+#: contrast_scenes.json 반응 조건 문법 — 십성군 많음/표면에 없음, 개별 십성, 오행 많음/표면에 없음,
+#: 일간 음양(polarity), 강약 쪽(side — 중화는 대상이 아니다).
 _CONTRAST_WHEN_RE = re.compile(
     r"^(group:(비겁|식상|재성|관성|인성):(excess|absent)"
-    r"|god:(비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인))$"
+    r"|god:(비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인)"
+    r"|element:(木|火|土|金|水):(excess|absent)"
+    r"|polarity:(양|음)"
+    r"|side:(weak|strong))$"
 )
 
 
@@ -4528,9 +4655,102 @@ def _lint_strength_traits(file: StrengthTraitsFile) -> list[str]:
         errors.append(f"{head}: bands 가 강약 등급 7단계를 한 번씩 덮지 않음 — {bands}")
     for it in file.items:
         errors.extend(_scene_text_errors(
-            head, it.side, [*_scene_mixin_fields(it), ("contrast", it.contrast)],
+            head, it.side,
+            [*_scene_mixin_fields(it), ("contrast", it.contrast), ("facade", it.facade)],
         ))
     errors.extend(_scene_text_errors(head, "file", [("yinYangLean", file.yin_yang_lean)]))
+    if file.polarity is not None:
+        if sorted(p.polarity for p in file.polarity) != ["양", "음"]:
+            errors.append(f"{head}: polarity 는 양·음 각 1건이어야 한다")
+        for pol in file.polarity:
+            errors.extend(
+                _scene_text_errors(head, f"polarity:{pol.polarity}", _scene_mixin_fields(pol))
+            )
+    return errors
+
+
+#: 장면 층 새 사전에 공통으로 쓰지 않는 낙인·성별 어휘(2026-11-30) — 성별 구분 없이 쓴다.
+_SCENE_STIGMA_WORDS: tuple[str, ...] = (
+    *_LOVE_TYPE_BANNED, "남자", "여자", "남성", "여성", "남편", "아내", "시집", "장가",
+)
+_ELEMENT_ORDER: tuple[str, ...] = ("木", "火", "土", "金", "水")
+
+
+#: '아내'는 "찾아내다"·"깎아내리다"처럼 다른 낱말 속에 흔히 들어 있어, 낱말 첫머리일 때만 잡는다.
+_SCENE_STIGMA_WORD_START: frozenset[str] = frozenset({"아내"})
+
+
+def _stigma_errors(head: str, name: str, fields: list[tuple[str, str | None]]) -> list[str]:
+    """낙인·성별 어휘 검사 — fields=(칸 이름, 문장) 목록."""
+    errors: list[str] = []
+    for field, text in fields:
+        if not text:
+            continue
+        for w in _SCENE_STIGMA_WORDS:
+            hit = (
+                re.search(rf"(?<![가-힣]){w}", text) is not None
+                if w in _SCENE_STIGMA_WORD_START else w in text
+            )
+            if hit:
+                errors.append(f"{head}: {name} {field} 에 금지 어휘 '{w}'")
+    return errors
+
+
+def _lint_element_traits(file: ElementTraitsFile) -> list[str]:
+    """element_traits.json — 오행 5종 각 1건, 많음/없음 장면 중복 금지, 단정·진단명·낙인 어휘
+    금지."""
+    head = "interpretations/element_traits.json"
+    errors: list[str] = []
+    if sorted(it.element for it in file.items) != sorted(_ELEMENT_ORDER):
+        errors.append(f"{head}: 오행 5종(木·火·土·金·水) 각 1건이어야 한다")
+    errors.extend(_scene_text_errors(head, "file", [("principle", file.principle)]))
+    for it in file.items:
+        fields: list[tuple[str, str | None]] = [
+            *(("scenesExcess", s) for s in it.scenes_excess), ("adviceExcess", it.advice_excess),
+            ("howToTreatExcess", it.how_to_treat_excess), ("teaseExcess", it.tease_excess),
+            *(("scenesAbsent", s) for s in it.scenes_absent), ("adviceAbsent", it.advice_absent),
+            ("howToTreatAbsent", it.how_to_treat_absent), ("teaseAbsent", it.tease_absent),
+        ]
+        errors.extend(_scene_text_errors(head, it.element, fields))
+        errors.extend(_stigma_errors(head, it.element, fields))
+        every = [*it.scenes_excess, *it.scenes_absent]
+        if len(set(every)) != len(every):
+            errors.append(f"{head}: {it.element} 장면 문장이 중복")
+    return errors
+
+
+def _lint_element_ten_god_style(file: ElementTenGodStyleFile) -> list[str]:
+    """element_ten_god_style.json — (오행, 십성군) 25칸을 빠짐없이 한 번씩, 금지 어휘 검사."""
+    head = "interpretations/element_ten_god_style.json"
+    errors: list[str] = []
+    keys = [(it.element, it.group) for it in file.items]
+    expected = {(e, g) for e in _ELEMENT_ORDER for g in _DOHWA_GROUP_TEN_GODS}
+    if set(keys) != expected or len(keys) != len(set(keys)):
+        errors.append(f"{head}: (오행, 십성군) 25칸을 한 번씩 덮어야 한다")
+    for it in file.items:
+        fields: list[tuple[str, str | None]] = [("text", it.text)]
+        errors.extend(_scene_text_errors(head, f"{it.element}·{it.group}", fields))
+        errors.extend(_stigma_errors(head, f"{it.element}·{it.group}", fields))
+    return errors
+
+
+def _lint_spouse_palace_tendency(file: SpousePalaceTendencyFile) -> list[str]:
+    """spouse_palace_tendency.json — 십성 절은 10십성을 빠짐없이 한 번씩, 금지 어휘 검사."""
+    head = "interpretations/spouse_palace_tendency.json"
+    errors: list[str] = []
+    if file.ten_god is None:
+        return errors
+    gods = [g for it in file.ten_god for g in it.ten_gods]
+    all_gods = {g for members in _DOHWA_GROUP_TEN_GODS.values() for g in members}
+    if set(gods) != all_gods or len(gods) != len(set(gods)):
+        errors.append(f"{head}: ten_god 절이 10십성을 한 번씩 덮지 않음 — {gods}")
+    errors.extend(
+        _scene_text_errors(head, "file", [("ten_god_principle", file.ten_god_principle)])
+    )
+    for it in file.ten_god:
+        fields: list[tuple[str, str | None]] = [("label", it.label), ("text", it.text)]
+        errors.extend(_scene_text_errors(head, it.label, fields))
+        errors.extend(_stigma_errors(head, it.label, fields))
     return errors
 
 
@@ -4563,10 +4783,10 @@ def _lint_stems_branches_text(file: StemsBranchesTextFile) -> list[str]:
         errors.extend(
             _scene_text_errors(head, branch_item.char, _scene_mixin_fields(branch_item))
         )
-    for tease_element, tease in (file.element_teases or {}).items():
-        errors.extend(
-            _scene_text_errors(head, f"elementTeases.{tease_element}", [("tease", tease)])
-        )
+        errors.extend(_scene_text_errors(head, branch_item.char, [("mode", branch_item.mode)]))
+    errors.extend(
+        _scene_text_errors(head, "file", [("pillarReadingRule", file.pillar_reading_rule)])
+    )
     return errors
 
 
@@ -5116,6 +5336,12 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_strength_traits(parsed))
         elif isinstance(parsed, ContrastScenesFile):
             errors.extend(_lint_contrast_scenes(parsed))
+        elif isinstance(parsed, ElementTraitsFile):
+            errors.extend(_lint_element_traits(parsed))
+        elif isinstance(parsed, ElementTenGodStyleFile):
+            errors.extend(_lint_element_ten_god_style(parsed))
+        elif isinstance(parsed, SpousePalaceTendencyFile):
+            errors.extend(_lint_spouse_palace_tendency(parsed))
         elif isinstance(parsed, FlowBriefFile):
             errors.extend(_lint_flow_brief(parsed, directory))
         elif isinstance(parsed, YearSinsalTextFile):

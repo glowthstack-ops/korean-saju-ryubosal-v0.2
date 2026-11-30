@@ -52,7 +52,11 @@ CALL_LIMITS: dict[str, CallLimit] = {
     # 최대 33,096tok —
     # 연애·이직 질문 6건 전부와 '올해 운세' 2건이 28k를 넘어 Tier 0 에서 신살·방위·삼재·다른 영역
     # 신호가 잘려 나가고 있었다. 위험 예약분(2,000)과 여유 10% 를 더해 38,000(출력·thinking 불변).
-    "chat_single": CallLimit(38_000, 5_000, max_output_chars=1_500),
+    # 2026-11-30 데굴님 결정("인풋 토큰 한도는 50,000까지 증량해. 이건 AI채팅상담과 테마사주 모두
+    # 적용해줘"): 38,000→50,000. 실측(dry-run, 운영 플래그, 3명식×6질문 17건, 본문+예약): 생활 장면
+    # 2차 전에도 9건이 38,000 을 넘어(최대 44,470tok) Tier 0 에서 신살·방위·삼재 보조층이 빠지고
+    # '10년 흐름' 2건은 Tier 1(후보·근거 축소)까지 갔다. 2차 뒤 최대 46,199tok(출력·thinking 불변).
+    "chat_single": CallLimit(50_000, 5_000, max_output_chars=1_500),
     # 2026-10-15 데굴님 결정: 동반자가 들어간 대화(chat_compare — 비교·함께보기·동반자 단독 질문)는
     # 입력 제한을 두지 않는다. 가드 자체는 절대 원칙 9 로 남기되 상한을 공급자 컨텍스트 한도
     # (llm_config primary.context_limit = 1,000,000)로 맞춰 Tier 트림이 사실상 발동하지 않는다.
@@ -79,14 +83,18 @@ CALL_LIMITS: dict[str, CallLimit] = {
     # 빠뜨렸다. 재측정(4명식×전 상품, 본문+시스템+페르소나, 운영 플래그): 최대 29,545tok(RPT_YEAR
     # Y-08), 26,000 초과 섹션 = Y-04·Y-08·J-06·W-07·RL-06·F-20b. 실행 시 이어쓰기 문맥 약 260tok +
     # 여유 20% → 36,000(출력 상한·thinking 불변). 회귀 = test_report_section_token_budget_20261119.
-    "report_focus_section": CallLimit(36_000, 8_000, max_output_chars=4_500),
+    # 2026-11-30 데굴님 결정(채팅과 함께 50,000 — 위 chat_single 주석): 36,000→50,000. 생활 장면
+    # 2차로 고정 prefix 가 늘어 RPT_FOCUS 20섹션 본문 최대 22,543→27,004tok(기본 플래그, 시스템·
+    # 페르소나 별도) — 초과 실패가 나기 전에 채팅과 같은 값으로 맞춘다(출력·thinking 불변).
+    "report_focus_section": CallLimit(50_000, 8_000, max_output_chars=4_500),
     # 2026-10-15 데굴님 결정: 애정·관계운 궁합 모드에서 상대 운 표(연도·월)가 함께 붙는 섹션
     # (RP-06·RP-07·RP-06-Y*)만 입력 상한 두 배(40,000). 출력·글자수는 집중 섹션과 동일.
     # 2026-10-25: 기준 섹션 22,000 상향에 따라 두 배 불변식 유지(40,000 → 44,000).
     # 2026-10-27: 기준 섹션 26,000 상향에 따라 두 배 불변식 유지(44,000 → 52,000).
     # 2026-11-19: 기준 섹션 36,000 상향에 따라 두 배 불변식 유지(52,000 → 72,000).
-    "report_focus_section_pair": CallLimit(72_000, 8_000, max_output_chars=4_500),
-    "report_full_section": CallLimit(36_000, 8_000, max_output_chars=4_500),
+    # 2026-11-30: 기준 섹션 50,000 상향에 따라 두 배 불변식 유지(72,000 → 100,000).
+    "report_focus_section_pair": CallLimit(100_000, 8_000, max_output_chars=4_500),
+    "report_full_section": CallLimit(50_000, 8_000, max_output_chars=4_500),
     "consistency_check": CallLimit(8_000, 500),
     # 일주별 오늘의 운세 60건 배치 문장 교정(JSONL, 하루 1회) — 2026-07-23 계획 승인분.
     # 출력 예산: 60건 × 레코드 상한(헤드라인 120자·장소 60자·로또 80자 + JSON 구조) 실측

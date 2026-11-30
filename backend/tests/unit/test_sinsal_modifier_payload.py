@@ -138,15 +138,36 @@ def test_drop_sinsal_aux_noop_without_sinsal(chart, candidates, bundles, scorer)
 
 
 def test_trim_drops_sinsal_before_excerpts(chart, candidates, bundles, scorer) -> None:
-    """토큰 초과 시 신살 보조가 먼저 빠지고 고정 prefix(해석 발췌)는 보존된다(Tier0)."""
+    """토큰 초과 시 신살 보조가 해석 발췌보다 먼저 빠지고 고정 prefix 는 보존된다(Tier0).
+
+    2026-11-30: 그 앞에 Tier 0-a 가 생겨 순서는 생활 장면 발췌 → 신살 보조 → (Tier 1)해석 발췌다.
+    장면을 뺀 입력을 기준으로 '장면만 빼서는 아직 넘치고 신살 보조까지 빼면 맞는' 예약분을 잡는다.
+    """
     from saju_engines.context_reducer import _drop_sinsal_aux
     from saju_engines.llm_guard import CALL_LIMITS, estimate_tokens
+    from saju_engines.scene_vocab import SCENE_KIND
     payload = build_llm_input("올해 이직운 어때?", _intent(), chart, candidates, bundles, scorer,
                               today=date(2026, 6, 11))
     if not any(c.sinsal_modifiers or c.sinsal_channel_note for c in payload.event_candidates):
         return  # 신살이 없으면 트림 우선순위 무관(스킵)
-    n_tok = estimate_tokens(serialize_llm_input(_drop_sinsal_aux(payload)))
+    ci = payload.chart_interpretation
+    assert ci is not None
+    no_scene = payload.model_copy(update={
+        "chart_interpretation": ci.model_copy(update={
+            "excerpts": [e for e in ci.excerpts if e.kind != SCENE_KIND],
+        }),
+    })
+    n_tok = estimate_tokens(serialize_llm_input(_drop_sinsal_aux(no_scene)))
     reserve = CALL_LIMITS["chat_single"].max_input_tokens - n_tok - 5  # 초과·no_sinsal 통과 유도
+    assert estimate_tokens(serialize_llm_input(no_scene)) + reserve > CALL_LIMITS[
+        "chat_single"
+    ].max_input_tokens  # 장면만 빼서는 아직 넘친다
     text, _ = serialize_with_guard(payload, "chat_single", reserve_tokens=reserve)
-    assert "신살 보조" not in text and "시기색채" not in text  # 신살 먼저 제거
+    assert "신살 보조" not in text and "시기색채" not in text  # 신살 보조 제거
     assert ("보조 — 단독 판정" in text) or ("명식 해석" in text)  # excerpt(prefix) 보존
+    # 반례: 장면만 빼면 맞는 예약분에서는 신살 보조가 남는다(장면이 먼저 빠진다).
+    fit = CALL_LIMITS["chat_single"].max_input_tokens - estimate_tokens(
+        serialize_llm_input(no_scene)
+    )
+    kept, _ = serialize_with_guard(payload, "chat_single", reserve_tokens=fit)
+    assert kept == serialize_llm_input(no_scene)

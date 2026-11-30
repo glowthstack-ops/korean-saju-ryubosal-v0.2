@@ -275,12 +275,13 @@ def test_stem_scenes_cover_all_ten_and_branches_only_where_authored() -> None:
     for stem in data["stems"]:
         assert 2 <= len(stem["scenes"]) <= 3 and stem["howToTreat"] and stem["tease"], stem["char"]
         assert stem["imagery"] and stem["narrative"]  # 물상 칸은 그대로
+    # 지지 장면은 1.2.0(2026-11-30)부터 12개 전부 저작 — test_scene_vocabulary_second_20261130.py.
     authored = {b["char"] for b in data["branches"] if "scenes" in b}
-    assert authored == {"酉", "辰", "未"}
+    assert {"酉", "辰", "未"} <= authored
     # 반례: 외모 단정 소재는 놀림으로도 싣지 않는다(己 — 눈 크기).
     gi = next(s for s in data["stems"] if s["char"] == "己")
     assert "눈이 작" not in json.dumps(gi, ensure_ascii=False)
-    assert set(data["elementTeases"]) == {"水"}
+    assert "elementTeases" not in data  # 오행 놀림은 element_traits.json 으로 옮겼다(2026-11-30)
 
 
 def test_strength_traits_cover_seven_bands_once() -> None:

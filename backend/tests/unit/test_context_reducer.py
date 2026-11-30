@@ -257,3 +257,38 @@ def test_daewoon_status_marker_and_guard(chart, candidates, bundles, scorer) -> 
     text = serialize_llm_input(payload)
     assert "← 현재 대운(오늘 포함, 엔진 판정)" in text
     assert "재추정하지 말고 표기를 그대로 따를 것" in text
+
+
+def test_guard_drops_scene_excerpts_before_engine_signals(
+    chart, candidates, bundles, scorer,
+) -> None:
+    """Tier 0-a(2026-11-30) — 한도를 넘으면 생활 장면 발췌부터 덜어 낸다(후보·근거·신살은 그대로).
+
+    장면은 사람됨을 묻는 질문용 서술 재료라 엔진 신호보다 먼저 빠져야 한다. 반례: 한도에 딱 맞으면
+    장면을 그대로 둔다.
+    """
+    from saju_engines.context_reducer import serialize_llm_input
+    from saju_engines.llm_guard import estimate_tokens
+    from saju_engines.scene_vocab import SCENE_KIND, SCENE_VOCAB_USE_RULE
+
+    payload = build_llm_input("올해 이직운 어때?", _intent(), chart, candidates, bundles, scorer)
+    ci = payload.chart_interpretation
+    assert ci is not None and any(e.kind == SCENE_KIND for e in ci.excerpts)
+    full = serialize_llm_input(payload)
+    assert SCENE_VOCAB_USE_RULE in full
+    limit = CALL_LIMITS["chat_single"].max_input_tokens
+    fit = limit - estimate_tokens(full)
+    assert fit > 0
+    # 반례: 딱 맞으면 그대로 통과 — 장면 줄이 남는다.
+    same, _ = serialize_with_guard(payload, "chat_single", reserve_tokens=fit)
+    assert same == full
+    # 한 토큰 넘치면 장면 줄(사용 규칙 포함)만 빠지고 나머지 본문은 그대로다.
+    text, tokens = serialize_with_guard(payload, "chat_single", reserve_tokens=fit + 1)
+    without = payload.model_copy(update={
+        "chart_interpretation": ci.model_copy(update={
+            "excerpts": [e for e in ci.excerpts if e.kind != SCENE_KIND],
+        }),
+    })
+    assert text == serialize_llm_input(without)
+    assert SCENE_VOCAB_USE_RULE not in text and tokens < estimate_tokens(full)
+    assert len(without.event_candidates) == len(payload.event_candidates)
