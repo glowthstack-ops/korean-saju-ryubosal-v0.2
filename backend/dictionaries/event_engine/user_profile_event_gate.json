@@ -5,7 +5,9 @@
   "service_field_mapping": {
     "note": "우리 ExtendedProfile에서 파생. moving_intent·education_status·business_status는 별도 필드가 없어 직업/혼인/거주에서 추정하거나 unknown.",
     "occupation_status": {
-      "source": "구조적 분류(O02 공직/O17 학생/O18 무직)는 category_id 우선, 그 외는 employment_form으로 employee/freelancer/business_owner 결정",
+      "source": "사용자가 고른 직업 상태(occupation.status, docs/11 3-0 — 2026-11-30)가 있으면 그 값 그대로. 없으면 상태 필드 도입 전 저장분으로 보고 종전 규칙으로 파생: 구조적 분류(O02 공직/O17 학생/O18 무직)는 category_id 우선, 그 외는 employment_form으로 employee/freelancer/business_owner 결정",
+      "status_values": ["employee", "public_official", "business_owner", "freelancer", "student", "unemployed", "homemaker", "retired"],
+      "status_note": "homemaker(주부)는 직업 분기 미적용(중립) — 충돌 해결기 no_business_context 도 세우지 않는다. retired(은퇴)는 career_signal_for_retired 태그만(no_business_context 미적용). 상태 필드 도입 전에는 retired 를 만드는 입력이 없어 은퇴 규칙이 도달 불가였다. 공직 상태에 분야가 비면 분야를 O02 로, 프리랜서 상태에 고용형태가 비면 '프리랜서'로 읽는다(profile_engine.occupation_signals — 종전 입력과 같은 규칙 적용).",
       "map": {
         "정규직": "employee",
         "계약직": "employee",
@@ -51,6 +53,7 @@
     "career_signal_for_employee": "이직·승진·직무변경으로 우선 해석 — 같은 기간 이사·이동 후보(≥50)가 함께 있으면 취업 신호를 이직(career_change)으로, 아니면 승진(promotion)으로(2026-11-07 데굴님)",
     "career_signal_for_public_official": "재직 공직자는 취업 신호를 승진으로 해석하고, 승진·인사는 승진시험·발령·근무지 전보(이동)를 동반 가능성으로 함께 본다(자료 7-3·12-4)",
     "career_signal_for_unemployed": "job_gain(취업) 우선 해석 — 이직 신호(career_change)도 취업으로 읽는다(옮길 직장이 없음, 2026-11-07)",
+    "career_signal_for_homemaker": "분기 없음(중립) — 직업 사건 종류를 바꾸지 않고 후보를 그대로 둔다. 사실 줄(직업: 주부)만 LLM 에 실어 서술을 상황에 맞춘다(2026-11-30)",
     "career_signal_for_retired": "직책보다 사회활동·계약·자문으로 전환 — 다만 재취업·아르바이트·늦은 나이 취업도 배제하지 않는다(2026-11-07)",
     "wealth_signal_for_business_owner": "매출·거래처·계약(business_expansion)으로 우선 해석",
     "wealth_signal_for_employee": "급여·보너스·지출·투자 변동으로 우선 해석",
@@ -78,6 +81,7 @@
     "career_signal_for_unemployed": [
       "PROFILE_career_change_to_job_gain"
     ],
+    "career_signal_for_homemaker": [],
     "career_signal_for_retired": [
       "PROFILE_retired_late_career"
     ],

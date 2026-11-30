@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalibrationPanel, YongsinPanel } from "@/components/manse/CalibrationPanel";
 import type { AnswerMap } from "@/lib/calibration";
 import { FloatingToc, type TocItem } from "@/components/manse/FloatingToc";
@@ -151,6 +151,16 @@ export default function ManseResultPage() {
         .catch((e) => setError(e instanceof Error ? e.message : "계산 실패"));
     });
   }, [router, referenceDate]);
+
+  // 해시(#sec-…)로 들어온 경우(설정 화면의 '용신 확정' 링크 등) — 구역은 계산이 끝나야 렌더되므로
+  // 브라우저 기본 해시 스크롤이 닿지 않는다. 첫 결과가 그려진 뒤 한 번만 옮긴다.
+  const hashScrolled = useRef(false);
+  useEffect(() => {
+    if (!result || !profile || hashScrolled.current) return;
+    hashScrolled.current = true;
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [result, profile]);
 
   const reset = async () => {
     await clearProfile();

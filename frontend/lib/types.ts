@@ -109,10 +109,23 @@ export const DEFAULT_PERSONA: PersonaConfig = {
   user_honorific: { type: "preset", preset_id: "name_nim" },
 };
 
+// 직업 상태(docs/11 3-0, 2026-11-30) — 닫힌 8종. 백엔드 게이트 입력(occupation_status)과 같은 값.
+export type OccupationStatus =
+  | "employee"
+  | "public_official"
+  | "business_owner"
+  | "freelancer"
+  | "student"
+  | "unemployed"
+  | "homemaker"
+  | "retired";
+
 // 물상해석(2단계 프로필) — docs/11 3장. 전 필드 선택.
 export interface ExtendedProfile {
   occupation?: {
-    category_id: string; // O01~O18
+    // 상태(1차)·분야(선택) 중 하나는 있어야 한다(둘 다 없으면 occupation 자체를 null 로 보낸다).
+    status?: OccupationStatus | null;
+    category_id?: string | null; // 분야 O01~O20(O17·O18 은 종전 저장분에만 남는다)
     detail?: string | null;
     employment_form?:
       | "정규직"

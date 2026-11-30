@@ -2517,7 +2517,9 @@ def _rank_context(
             flags.add("career_context_exists")
         # 비사업자 플래그는 직업이 **입력된** 비사업자에게만(2026-11-08) — 종전엔 None 에도 세워져
         # 미입력 사용자의 사업 시작 후보가 재성+비겁 신호 때 −10 을 받았다(미입력≠중립 위반).
-        if occupation_status is not None and occupation_status != "business_owner":
+        # 주부·은퇴(2026-11-30 상태 필드 신설)는 직업 분기 중립 — 이 플래그도 세우지 않는다
+        # (주부=분기 미적용, 은퇴=은퇴 규칙 태그만). 종전부터 있던 상태의 동작은 그대로다.
+        if occupation_status not in (None, "business_owner", "homemaker", "retired"):
             flags.add("no_business_context")
     # 출산 플래그는 '상대 확인 안 됨'(미입력 포함) 안전 기본값이라 시점 무관(게이트와 같은 기준).
     # 주의: priority_rule 의 over(childbirth −10)는 게이트가 먼저 출산→창작으로 바꿔 발동하지

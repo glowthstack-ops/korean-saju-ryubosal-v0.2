@@ -225,23 +225,34 @@ EVENT_RATING_SCORE: dict[str, int | None] = {"positive": 1, "negative": -1, "na"
 
 # ── 해상도 개선(docs/14) — 정도+반반 2축 분해 ────────────────────────────
 # ExperienceRating: 좋고 나쁨의 정도 + '반반(혼재)'. neutral(무던)≠mixed(혼재)를 분리한다.
+# 2026-11-30(docs/14 §10) — 체감(편함/힘듦)과 결과(얻음/제자리)가 어긋나는 두 상태를 더한다:
+#   hard_growth = 힘들었지만 얻은 게 있었다(용·희신운의 전형 — 떠밀려 움직여 힘들어도 자원이 들어옴)
+#   calm_idle   = 평온했고 별일 없었다(기·구신운의 앞 단계일 수 있음 — 정체돼 당장은 편함)
+# 종전 한 축(좋았다=+, 힘들었다=−)으로는 앞의 것이 −나 0으로 흩어지고 뒤의 것은 정보가 남지 않았다.
 ExperienceRating = Literal[
-    "very_positive", "positive", "neutral", "mixed", "negative", "very_negative", "unknown"
+    "very_positive", "positive", "hard_growth", "neutral", "mixed", "calm_idle",
+    "negative", "very_negative", "unknown",
 ]
+#: 힘들었지만 얻은 게 있었다 — '좋았다'와 같은 크기의 용·희신 쪽 증거(초기값, 응답 축적 뒤 재측정).
+HARD_GROWTH = "hard_growth"
+#: 평온했고 별일 없었다 — 기·구신 쪽 **약한** 증거(초기값). 한신운처럼 그냥 무난한 해도 같은 답이
+#: 나올 수 있어 절반 크기로만 넣는다.
+CALM_IDLE = "calm_idle"
 # 극성 축(정도) — mixed는 0(좋고 나쁨 상쇄), unknown/na는 None(채점 제외).
 EXPERIENCE_POLARITY: dict[str, float | None] = {
-    "very_positive": 2.0, "positive": 1.0, "neutral": 0.0, "mixed": 0.0,
-    "negative": -1.0, "very_negative": -2.0, "unknown": None,
+    "very_positive": 2.0, "positive": 1.0, HARD_GROWTH: 1.0, "neutral": 0.0, "mixed": 0.0,
+    CALM_IDLE: -0.5, "negative": -1.0, "very_negative": -2.0, "unknown": None,
 }
 # 변동성 축 — mixed만 1(충·형·합·교운·대운전환 신호). 그 외 0.
 EXPERIENCE_VOLATILITY: dict[str, float] = {
-    "very_positive": 0.0, "positive": 0.0, "neutral": 0.0, "mixed": 1.0,
-    "negative": 0.0, "very_negative": 0.0, "unknown": 0.0,
+    "very_positive": 0.0, "positive": 0.0, HARD_GROWTH: 0.0, "neutral": 0.0, "mixed": 1.0,
+    CALM_IDLE: 0.0, "negative": 0.0, "very_negative": 0.0, "unknown": 0.0,
 }
 # FE 영역별 상태 → 내부 값(연도 전체/사건 강도는 7상태 그대로 사용).
 # CAL-QA: '특별한 일 없었음'은 무신호(no_domain_activity) — 모름(unknown)과 구분.
 DOMAIN_RATING_FROM_UI: dict[str, str] = {
     "좋음": "positive", "보통": "neutral", "반반": "mixed", "힘듦": "negative", "모름": "unknown",
+    "힘들지만 얻음": "hard_growth",
     "특별한 일 없었음": "no_domain_activity",
 }
 

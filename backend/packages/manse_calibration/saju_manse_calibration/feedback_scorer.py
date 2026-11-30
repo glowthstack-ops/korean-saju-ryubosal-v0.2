@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from saju_shared_types.calibration import (
+    CALM_IDLE,
     MAJOR_CATEGORIES,
     MAJOR_DOMAINS,
     NO_SIGNAL_RATINGS,
@@ -34,8 +35,12 @@ def _score_domains(
     scores: dict[str, float],
     hits: dict[str, int],
     totals: dict[str, int],
+    weak: dict[str, int],
 ) -> None:
-    """영역별 극성(주축) + 변동성을 모델 도메인 기대와 대조해 누적한다(no_signal 제외)."""
+    """영역별 극성(주축) + 변동성을 모델 도메인 기대와 대조해 누적한다(no_signal 제외).
+
+    weak 는 '평온했고 별일 없었다'(calm_idle)로 센 근거 수 — 판정 문턱에서 절반만 센다.
+    """
     for model_type, dom_exp in q.domain_expectations.items():
         if model_type not in scores:
             continue
@@ -60,6 +65,8 @@ def _score_domains(
                 # (delta 0이라 scores에는 영향 없음 — evidence/match_rate만 왜곡되던 것을 바로잡음.)
                 if upol != 0 and ep != 0:
                     totals[model_type] += 1
+                    if rating == CALM_IDLE:
+                        weak[model_type] += 1
                     if delta > 0:
                         hits[model_type] += 1
             ev_vol = exp.expected_volatility
@@ -71,14 +78,21 @@ def _score_domains(
                     scores[model_type] += bonus
 
 
-def score_feedback(expected: str, user_score: float | None) -> float:
-    """예측 vs 사용자 응답 매칭 점수(명세 §15.7). unknown(None)은 0."""
+def score_feedback(expected: str, user_score: float | None, *, calm: bool = False) -> float:
+    """예측 vs 사용자 응답 매칭 점수(명세 §15.7). unknown(None)은 0.
+
+    calm=True 는 '평온했고 별일 없었다'(calm_idle) 응답이다. 혼재·변동 기대(mixed/volatile)는
+    '세게 겪었다'는 크기(abs)에 가점하는 항이라, 아무 일도 없었다는 답에는 가점하지 않는다 —
+    변동을 예상한 해석과 평온했다는 체감은 맞는 것이 아니다(docs/14 §10).
+    """
     if user_score is None:
         return 0.0
     if expected == "positive":
         return float(user_score)
     if expected == "negative":
         return float(-user_score)
+    if calm:
+        return 0.0
     if expected == "mixed":
         return 0.5 * abs(user_score)
     if expected == "volatile":
@@ -293,16 +307,24 @@ def score_calibration(
     scores: dict[str, float] = {mt: 0.0 for mt in models}
     hits: dict[str, int] = {mt: 0 for mt in models}
     totals: dict[str, int] = {mt: 0 for mt in models}
+    # '평온했고 별일 없었다'로 센 근거 수(docs/14 §10) — 점수가 절반인 약한 증거라 판정 문턱의
+    # 근거 수에도 절반만 센다. 안 그러면 평온한 해만 답해도 근거 '건수'가 차서 확정·유력이 된다.
+    weak: dict[str, int] = {mt: 0 for mt in models}
 
-    def accrue(model_type: str, expected: str, user_score: float, weight: float) -> None:
+    def accrue(
+        model_type: str, expected: str, user_score: float, weight: float, calm: bool = False,
+    ) -> None:
         if model_type not in scores:
             return
-        delta = score_feedback(expected, user_score) * weight
+        delta = score_feedback(expected, user_score, calm=calm) * weight
         scores[model_type] += delta
         # 방향성 없는 응답(보통/반반 → user_score 0)은 일치율 분모에서 제외(unknown과 동일 취급).
         # '신호 없음'을 '반대'로 세어 match_rate가 부당하게 낮아지던 문제를 바로잡는다.
-        if user_score != 0:
+        # 평온 응답이 혼재·변동 기대와 만난 경우도 방향을 논할 수 없어 분모에서 뺀다(가점 0).
+        if user_score != 0 and not (calm and expected in ("mixed", "volatile")):
             totals[model_type] += 1
+            if calm:
+                weak[model_type] += 1
             if delta > 0:
                 hits[model_type] += 1
 
@@ -320,7 +342,7 @@ def score_calibration(
         # ── 영역별 극성(주축) + 변동성 — docs/14 P1. domain_ratings가 있을 때만 가법 추가한다.
         # no_signal 도메인은 채점 제외(neutral과 구분). 발생 여부는 여기서 채점하지 않는다(결정②).
         if ans.domain_ratings and q.domain_expectations:
-            _score_domains(q, ans, scores, hits, totals)
+            _score_domains(q, ans, scores, hits, totals, weak)
         # CAL-QA(docs/14 §8) — 무신호 이벤트 응답(not_occurred + 레거시 na→무신호 매핑)은
         # 값이 0점인 것으로 부족하고 **브랜치 선택에서도 제외**해야 한다. 안 그러면
         # '그런 일 없었다'만 고른 응답이 이벤트 브랜치를 열어 연도 전체 평점 폴백을
@@ -332,7 +354,8 @@ def score_calibration(
         if q.events and scoreable_event_ratings:
             # 이벤트형 — 이벤트별 경험(그래이드) × 강도를 모델별 기대 극성과 대조(보조).
             for ev in q.events:
-                user_score = experience_polarity(scoreable_event_ratings.get(ev.event_key))
+                ev_rating = scoreable_event_ratings.get(ev.event_key)
+                user_score = experience_polarity(ev_rating)
                 if user_score is None:  # na/모름 → 제외
                     continue
                 weight = 1.5 if ev.category in MAJOR_CATEGORIES else 1.0
@@ -340,15 +363,16 @@ def score_calibration(
                 if intensity:  # 1~3 강도 — 미세 가중(없으면 1.0로 불변)
                     weight *= 1.0 + 0.1 * (max(1, min(3, intensity)) - 1)
                 for model_type, expected in ev.expected_by_model.items():
-                    accrue(model_type, expected, user_score, weight)
+                    accrue(model_type, expected, user_score, weight, ev_rating == CALM_IDLE)
             continue
         # 레거시 — 연도 전체 평점(비이벤트형 질문 호환). 7상태(mixed 포함) 극성으로 채점.
         user_score = experience_polarity(ans.overall_rating)
         if user_score is None:  # 기억나지 않음 → 점수 제외
             continue
         weight = 1.5 if (set(ans.selected_events) & MAJOR_DOMAINS) else 1.0
+        calm = ans.overall_rating == CALM_IDLE
         for model_type, expected in q.expected_effect_by_model.items():
-            accrue(model_type, expected, user_score, weight)
+            accrue(model_type, expected, user_score, weight, calm)
 
     if not models or all(t == 0 for t in totals.values()):
         return CalibrationResult(
@@ -399,16 +423,23 @@ def score_calibration(
     evidence_count = totals[best]
     match_rate = round(hits[best] / totals[best], 4) if totals[best] else 0.0
     gap = (best_w - second_w) / (abs(best_w) + 1e-6)
+    # 판정 문턱용 근거 수 — 평온 응답은 2건을 1건으로(내림). 일치율·표시 건수는 그대로 둔다.
+    threshold_evidence = evidence_count - weak[best] + weak[best] // 2
 
     if best_w <= 0:
         status = "uncertain"
         explanation.append("긍정 근거가 부족합니다(primary 모델 점수 비양수).")
-    elif evidence_count >= 4 and match_rate >= 0.75 and gap >= 0.15:
+    elif threshold_evidence >= 4 and match_rate >= 0.75 and gap >= 0.15:
         status = "calibrated"
-    elif evidence_count >= 3 and match_rate >= 0.60:
+    elif threshold_evidence >= 3 and match_rate >= 0.60:
         status = "probable"
     else:
         status = "uncertain"
+    if weak[best]:
+        explanation.append(
+            f"평온 응답 {weak[best]}건은 약한 근거 — 판정 근거 수 {threshold_evidence}"
+            f"(전체 {evidence_count})"
+        )
 
     m = models[best]
 

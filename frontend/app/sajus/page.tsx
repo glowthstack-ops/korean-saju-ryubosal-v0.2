@@ -1,6 +1,7 @@
 "use client";
 
 // 사주목록(관리) — 별명·생년월일시·용신/물상 등록여부 표시, 추가/수정/삭제.
+// 카드의 '추가 정보·캘리브레이션'은 설정 화면의 사주별 입력 영역(/settings?subject=)으로 보낸다.
 // 삭제는 스낵바 '되돌리기'로 취소 가능(미취소 시 일정 시간 후 실제 삭제 반영).
 // 선택된 카드에는 만세력·테마사주·AI채팅상담 이동 버튼을 카드 내부에 인라인으로 보여준다(딤드 레이어 없음).
 // 비로그인 진입(URL 직접 입력)은 안내 없이 홈으로 돌려보내며 사이드바(계정 패널)를 연다.
@@ -150,6 +151,7 @@ export default function SajusPage() {
               }
               onDelete={startDelete}
               onEditRelation={setRelationTarget}
+              onExtra={(x) => router.push(`/settings?subject=${x.subject_id}`)}
               footer={
                 selected?.subjectId === s.subject_id ? (
                   <div>

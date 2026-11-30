@@ -57,7 +57,7 @@ src/dictionaries/
   remedy.json               # 개운/보완 6분기 (시기회피/주의행동/오행 생활화... — docs/08 D-3)
   terminology.json          # 명리 용어 교육용 사전 (Q11 — 실측 71건)
   time_expressions.json     # 시점 표현 어휘 (오늘/내일/모레/글피, 하반기, 인생단계... — docs/08 C)
-  occupation_taxonomy.json  # 직업 분류 O01~O18 + 물상 매핑 (docs/11 3-1, reviewed:false 시작)
+  occupation_taxonomy.json  # 직업 상태 8종 + 분야 분류 O01~O20 물상 매핑 (docs/11 3-0·3-1, reviewed:false 시작)
   persona_lexicon.json      # 페르소나 종결어미/난이도 규칙/성별·연령 어휘 (docs/11 5-3)
   honorific_presets.json    # 호칭 프리셋 + 금칙어 필터 (docs/11)
   defaults.json             # 분야별 기본 기간 (연애 6개월 등)

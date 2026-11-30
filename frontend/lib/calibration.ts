@@ -1,14 +1,25 @@
 // 캘리브레이션 해상도(docs/14) 공용 enum·매핑·정규화. 용신·현실 문항이 공유한다.
 // 내부 저장값은 항상 ExperienceRating — UI 노출 라벨과 분리한다(레거시 positive/negative/na 호환).
 
+// 2026-11-30(docs/14 §10) — 체감(편함/힘듦)과 결과(얻음/제자리)가 어긋나는 두 상태:
+//   hard_growth = 힘들었지만 얻은 게 있었다(용·희신 쪽 증거, +1)
+//   calm_idle   = 평온했고 별일 없었다(기·구신 쪽 약한 증거, −0.5)
 export type ExperienceRating =
   | "very_positive"
   | "positive"
+  | "hard_growth"
   | "neutral"
   | "mixed"
+  | "calm_idle"
   | "negative"
   | "very_negative"
   | "unknown";
+
+// 문항 위에 한 번 싣는 판단 기준 — 용신·현실 캘리브레이션 공용(같은 문장).
+export const EXPERIENCE_GUIDE =
+  "좋았다·힘들었다만으로 고르기 어려운 해가 있어요. 떠밀려 움직이느라 힘들어도 얻는 게 남는 때가 " +
+  "도움이 되는 운(용신운)에 가깝고, 당장은 편해도 남는 게 없거나 쌓아 둔 걸 쓰게 되는 때가 " +
+  "부담이 되는 운(기신운)에 가까워요. '힘들었지만 얻은 게 있었다'·'평온했고 별일 없었다'도 골라 보세요.";
 
 // CAL-QA(docs/14 §8) — 무신호 상태. '기억 안 남(unknown)'과 구분되는 실제 무신호 값.
 // 채점·분모 제외(백엔드 보장), 응답 blob에는 값 그대로 축적된다.
@@ -23,13 +34,15 @@ export const CALIB_DOMAINS: { key: string; label: string }[] = [
   { key: "health", label: "건강/컨디션" },
 ];
 
-// 연도/문항 전체 체감 — 7상태.
+// 연도/문항 전체 체감 — 9상태. neutral 은 0점 중립('그럭저럭'), calm_idle 은 별일 없이 평온.
 export const OVERALL_OPTIONS: { value: ExperienceRating; label: string }[] = [
   { value: "very_positive", label: "매우 좋았다" },
   { value: "positive", label: "대체로 좋았다" },
-  { value: "neutral", label: "평이했다" },
+  { value: "hard_growth", label: "힘들었지만 얻은 게 있었다" },
+  { value: "neutral", label: "그럭저럭이었다" },
+  { value: "calm_idle", label: "평온했고 별일 없었다" },
   { value: "mixed", label: "좋고 나쁨이 섞였다" },
-  { value: "negative", label: "대체로 힘들었다" },
+  { value: "negative", label: "대체로 힘들기만 했다" },
   { value: "very_negative", label: "매우 힘들었다" },
   { value: "unknown", label: "잘 모르겠다" },
 ];
@@ -38,6 +51,7 @@ export const OVERALL_OPTIONS: { value: ExperienceRating; label: string }[] = [
 // 비활성 신호로 저장되며 채점에는 들어가지 않는다.
 export const DOMAIN_OPTIONS: { value: CalibrationRating; label: string }[] = [
   { value: "positive", label: "좋음" },
+  { value: "hard_growth", label: "힘들지만 얻음" },
   { value: "neutral", label: "보통" },
   { value: "mixed", label: "반반" },
   { value: "negative", label: "힘듦" },
@@ -48,7 +62,8 @@ export const DOMAIN_OPTIONS: { value: CalibrationRating; label: string }[] = [
 // 사건별 결과 — 4상태(발생을 전제한 결과 평가 — 현실 캘리브레이션의 '발생 체크 후 결과'용).
 export const EVENT_OPTIONS: { value: CalibrationRating; label: string }[] = [
   { value: "positive", label: "좋았다" },
-  { value: "negative", label: "힘들었다" },
+  { value: "hard_growth", label: "힘들었지만 얻은 게 있었다" },
+  { value: "negative", label: "힘들기만 했다" },
   { value: "mixed", label: "좋고 나쁨이 섞였다" },
   { value: "unknown", label: "아직 판단 어렵다" },
 ];
@@ -58,7 +73,8 @@ export const EVENT_OPTIONS: { value: CalibrationRating; label: string }[] = [
 // CAL-P2 판단). 현실 캘리브레이션(StepRealityCalibration)은 발생 체크가 따로 있어 미사용.
 export const YONGSIN_EVENT_OPTIONS: { value: CalibrationRating; label: string }[] = [
   { value: "positive", label: "좋았다" },
-  { value: "negative", label: "힘들었다" },
+  { value: "hard_growth", label: "힘들었지만 얻은 게 있었다" },
+  { value: "negative", label: "힘들기만 했다" },
   { value: "mixed", label: "좋고 나쁨이 섞였다" },
   { value: "not_occurred", label: "그런 일 없었다" },
   { value: "unknown", label: "아직 판단 어렵다" },
@@ -109,7 +125,8 @@ export type AnswerMap = Record<
 >;
 
 const _VALID: ReadonlySet<string> = new Set([
-  "very_positive", "positive", "neutral", "mixed", "negative", "very_negative", "unknown",
+  "very_positive", "positive", "hard_growth", "neutral", "mixed", "calm_idle", "negative",
+  "very_negative", "unknown",
   "no_domain_activity", "not_occurred", // CAL-QA 무신호 — 저장 값 유지(unknown과 혼합 금지)
 ]);
 

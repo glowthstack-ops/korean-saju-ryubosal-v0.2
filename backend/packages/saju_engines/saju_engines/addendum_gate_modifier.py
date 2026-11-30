@@ -94,7 +94,9 @@ class GateContext:
     # 종류별 글자 쌍 라벨(예: combine → '申-巳(시지)') — reason code 접미로 보존해
     # LLM이 공망지를 다른 지지로 오지목하지 않게 한다.
     void_pairs: dict[str, str] = field(default_factory=dict)
-    # student/employee/public_official/business_owner/freelancer/unemployed/retired
+    # student/employee/public_official/business_owner/freelancer/unemployed/retired/homemaker
+    # — 사용자가 고른 직업 상태(docs/11 3-0) 또는 종전 저장분의 파생값.
+    # homemaker 는 분기 없음(중립).
     occupation_status: str | None = None
     relationship_status: str | None = None  # single/dating/married/divorced
     # 시점 가드(2026-11-08): 후보 기간의 끝 연도가 이 연도보다 앞(과거)이면 입력된 프로필 상태

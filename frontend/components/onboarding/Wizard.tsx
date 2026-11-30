@@ -109,8 +109,9 @@ export function Wizard({ mode, subjectId, next }: { mode: Mode; subjectId?: stri
   // 신규(add)는 마지막에 현실 캘리브레이션 단계(step 4)를 더 둔다. edit/oneoff는 기존 그대로.
   const total = mode === "oneoff" ? 1 : mode === "add" ? 5 : 4;
 
-  // dest: add 모드 바로가기(테마사주/AI채팅) 목적지 — 저장 후 캘리브레이션 단계를 건너뛰고 이동.
-  async function finish(d: Draft, dest?: string) {
+  // dest: add 모드 바로가기(만세력/테마사주/AI채팅) 목적지 — 저장 후 캘리브레이션 단계를 건너뛰고 이동.
+  // 함수형은 저장으로 생긴 subject id 가 있어야 정해지는 주소(만세력 결과)용이다.
+  async function finish(d: Draft, dest?: string | ((subjectId: string) => string)) {
     if (!d.profile) return;
     setSaving(true);
     setError(null);
@@ -156,7 +157,7 @@ export function Wizard({ mode, subjectId, next }: { mode: Mode; subjectId?: stri
         setStep(4);
         return;
       }
-      router.push(dest ?? next);
+      router.push(typeof dest === "function" ? dest(subj.subject_id) : (dest ?? next));
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장 실패");
       setSaving(false);
@@ -180,11 +181,17 @@ export function Wizard({ mode, subjectId, next }: { mode: Mode; subjectId?: stri
           initialProfile={draft.profile ?? undefined}
           initialNickname={draft.nickname}
           chooseNext={mode === "add"}
+          // 선택 입력(혼인 상태·직업) — 물상해석(step 2)과 같은 draft.extended 를 쓴다.
+          extended={draft.extended}
+          onExtendedChange={(v) => setDraft((d) => ({ ...d, extended: v }))}
           onNext={(profile, nickname, action) => {
             const d = { ...draft, profile, nickname };
             setDraft(d);
             if (mode === "oneoff") finish(d);
-            // add 바로가기: 테마사주/AI채팅은 즉시 저장 후 해당 화면으로 이동.
+            // add 바로가기: 만세력/테마사주/AI채팅은 즉시 저장 후 해당 화면으로 이동.
+            // 만세력은 게이트웨이(사주 재선택)를 거치지 않고 그 사주의 결과 페이지로 직행한다.
+            else if (mode === "add" && action === "manse")
+              finish(d, (id) => `/manse/result?subject=${id}`);
             else if (mode === "add" && action === "theme") finish(d, "/themes");
             else if (mode === "add" && action === "chat") finish(d, "/chat");
             // calibrate(또는 edit의 "다음"): 용신확정부터 이어서 진행.

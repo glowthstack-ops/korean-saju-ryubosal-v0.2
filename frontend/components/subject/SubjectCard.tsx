@@ -3,6 +3,7 @@
 // 사주 1건 카드 — 별명 + 생년월일시 + 용신/물상 등록여부 인디케이터 + (옵션)액션 버튼.
 // 목록(관리)과 게이트웨이(선택) 양쪽에서 재사용한다. 액션은 props 콜백으로 주입.
 // footer: 카드 하단 추가 영역(예: 선택 카드의 서비스 이동 버튼) — 주입한 경우에만 렌더.
+// onExtra: 설정 화면의 '사주별 추가 정보·캘리브레이션' 입력 영역으로 가는 버튼(2026-11-30).
 
 import { hasRelation, relationLabel } from "@/lib/relations";
 import type { SubjectSummary } from "@/lib/types";
@@ -22,11 +23,12 @@ interface Props {
   onEdit?: (s: SubjectSummary) => void;
   onDelete?: (s: SubjectSummary) => void;
   onEditRelation?: (s: SubjectSummary) => void; // '나와의 관계' 칩 클릭(2026-10-14)
+  onExtra?: (s: SubjectSummary) => void; // 추가 정보(혼인·직업 등)·캘리브레이션 입력으로 이동
   footer?: React.ReactNode;
 }
 
 export function SubjectCard({
-  subject, active, onSelect, onEdit, onDelete, onEditRelation, footer,
+  subject, active, onSelect, onEdit, onDelete, onEditRelation, onExtra, footer,
 }: Props) {
   const clickable = !!onSelect;
   return (
@@ -66,8 +68,8 @@ export function SubjectCard({
         </div>
       </div>
 
-      {(onEdit || onDelete) && (
-        <div className="mt-3 flex gap-2 text-xs">
+      {(onEdit || onDelete || onExtra) && (
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
           {onEdit && (
             <button
               onClick={(e) => {
@@ -88,6 +90,17 @@ export function SubjectCard({
               className="rounded border border-red-200 px-2 py-1 text-red-500 hover:bg-red-50"
             >
               삭제
+            </button>
+          )}
+          {onExtra && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onExtra(subject);
+              }}
+              className="ml-auto rounded border px-2 py-1 text-gray-600 hover:bg-gray-50"
+            >
+              추가 정보·캘리브레이션 ›
             </button>
           )}
         </div>
