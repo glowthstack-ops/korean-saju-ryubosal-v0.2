@@ -268,6 +268,8 @@ from saju_engines.topic_builder import build_lifestyle_context, build_topic_cont
 from saju_engines.user_facts import user_facts_block
 from saju_engines.v2_scoring import V2ScoringError, build_v2_scoring
 from saju_engines.wealth_capacity import analyze_wealth_capacity
+from saju_engines.wealth_growth import DAEWOON_HEADER as WEALTH_GROWTH_DAEWOON_HEADER
+from saju_engines.wealth_growth import wealth_growth_daewoon_lines, wealth_growth_period_lines
 from saju_engines.wealth_lecture import (
     daewoon_readiness_lines,
     output_blocked_lines,
@@ -7796,6 +7798,10 @@ def chat(
             structural = structural + daewoon_readiness_lines(
                 year_result, year_digest_years[0], year_digest_years[-1],
             )
+            # 재물이 자리 잡는 대운(2026-12-01) — 대운 지지가 정재를 길러 내는 글자일 때.
+            structural = structural + wealth_growth_daewoon_lines(
+                year_result, year_digest_years[0], year_digest_years[-1],
+            )
             # 교운 방향 조언(2026-10-29 길흉 강의) — 교운기(엔진 가중 앞뒤 1~2년)에 걸릴 때만.
             structural = structural + daewoon_turn_lines(
                 year_result, year_digest_years[0], year_digest_years[-1],
@@ -7806,6 +7812,7 @@ def chat(
         if span_lt:
             structural = structural + [span_lt]
             structural = structural + daewoon_readiness_lines(year_result, _lt_lo_y, _lt_hi_y)
+            structural = structural + wealth_growth_daewoon_lines(year_result, _lt_lo_y, _lt_hi_y)
             structural = structural + daewoon_turn_lines(year_result, _lt_lo_y, _lt_hi_y)
     # P2a — pairwise(본인+동반자 1명)이고 동반자 birth가 확보되면 대상별 명식 블록을 가산 주입.
     # per_subject/chat_compare는 건드리지 않는다(본인 base 유지). birth 없으면 블록 생략(본인
@@ -8270,6 +8277,26 @@ def chat(
                 _wbest[_c.period] = max(_wbest.get(_c.period, 0), _c.score)
         trailing.extend(wealth_period_block(
             result, [(c.period, c.ganji, _wbest.get(c.period)) for c in payload.event_candidates],
+        ))
+    # 재물이 자리 잡는 때(2026-12-01 데굴님 제공 규칙) — 정재를 길러 내는 글자가 대운·세운·월운·
+    # 일운 지지로 들어오는 시기. 재물 질문과 총운 질문(원국 줄 '재물을 키우는 행동'이 실리는 범위와
+    # 같다)에 싣는다. 사건 후보로 뽑힌 기간만 보면 빠지므로 후보 기간 + 질문 시점 범위 + 연 단위
+    # 흐름의 해 전체를 본다. 대운 줄은 구조 블록이 이미 실었으면 되풀이하지 않는다.
+    if intent.domain in (Domain.WEALTH, Domain.GENERAL) and result is not None:
+        _wg_by_label: dict[str, str] = {}
+        for _wg_r in (result, result_for_llm, year_result):
+            _wg_lc = getattr(_wg_r, "luck_cycles", None)
+            if _wg_lc is not None:
+                for _wg_pl in (*_wg_lc.yearly_luck, *_wg_lc.monthly_luck, *_wg_lc.daily_luck):
+                    _wg_by_label.setdefault(_wg_pl.label, _wg_pl.ganji)
+        _wg_periods = [c.period for c in payload.event_candidates]
+        _wg_span = tr_year_span(intent.time_range)
+        if _wg_span is not None:
+            _wg_periods += [str(y) for y in range(_wg_span[0], _wg_span[1] + 1)]
+        _wg_periods += [str(y) for y in year_digest_years]
+        trailing.extend(wealth_growth_period_lines(
+            result, _wg_by_label, _wg_periods,
+            include_daewoon=not any(WEALTH_GROWTH_DAEWOON_HEADER in ln for ln in structural or []),
         ))
     # 연애·관계 운 결 — 이별운 강의 번역층(2026-10-29 데굴님 결정 ③: 관계 질문일 때만).
     if intent.domain is Domain.RELATIONSHIP and result is not None:

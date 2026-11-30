@@ -433,6 +433,32 @@ class DailyYearStemFlow(BaseModel):
     brief: DailyFlowBrief | None = None
 
 
+class DailyIljuScene(BaseModel):
+    """일주 장면 한마디(docs/17 §41, 2026-12-01) — 카드 아래 '이 일주는 이런 사람' 줄.
+
+    오늘의 흐름이 아니라 그 일주의 평소 모습이다(일주 사전 `ilju.json` 의 표시용 줄). 서비스가 응답
+    직전에 현재 사전으로 만들어 보드에 싣는다 — 엔진이 만든 보드(캐시·스냅샷)에는 없다(None).
+    점수·사건 선별·카드 문장에 관여하지 않는다.
+    """
+
+    ilju: str  # 한자 2자
+    line: str  # 오늘 보이는 한 줄 — 장면 줄과 놀림 줄을 날짜로 돌려 쓴다
+    kind: Literal["scene", "tease"]  # line 의 종류
+    more: list[str] = Field(default_factory=list)  # 펼치면 보이는 나머지 줄(장면 먼저, 놀림 마지막)
+    how_to_treat: str | None = None  # 주변 사람이 대하는 법 — 없는 일주는 None
+
+
+class DailyStemTip(BaseModel):
+    """일간별 고정 팁(docs/17 §42, 2026-12-01) — 일간 탭 아래 '재물을 키우는 습관' 한 줄.
+
+    일간만으로 정해지는 행동 문장이라 날짜와 무관하게 고정이다(오늘의 흐름 아님). 서비스가 응답
+    직전에 현재 사전으로 채운다 — 엔진 보드·캐시에는 없다(None).
+    """
+
+    day_stem_ko: str  # 일간 한글 1자 — 탭 그룹핑 키와 같다
+    wealth_tip: str
+
+
 class DailyTop5(BaseModel):
     """분야별 운 좋은 일주 Top5 — 값은 한자 일주 5개씩."""
 
@@ -476,3 +502,7 @@ class DailyFortuneBoard(BaseModel):
     # 방향 기준 줄(docs/17 §26-5, 2026-11-08) — 같은 결이 발판이 되는지 소모가 되는지는 내 명식
     # (용기신) 기준이라 일주 버킷은 판정하지 않고 안내만 한다. 사전 `simple_layer.direction_note`.
     year_direction_note: str | None = None
+    # 일주 장면 한마디(docs/17 §41) — 60일주. 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 None.
+    ilju_scenes: list[DailyIljuScene] | None = None
+    # 일간별 고정 팁(docs/17 §42) — 10일간. 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 None.
+    stem_tips: list[DailyStemTip] | None = None

@@ -28,12 +28,17 @@ from saju_engines.daily_ilju_fortune import (
     load_daily_dicts,
     load_daily_dicts_for,
 )
+from saju_engines.daily_ilju_scene import build_ilju_scenes
 from saju_engines.daily_text_policy import sanitize_board
+from saju_engines.wealth_growth import daily_wealth_tip
 from saju_shared_types.constants import BRANCH_KO, STEM_KO
 from saju_shared_types.daily_fortune import (
     DailyFortuneBoard,
     DailyFortuneSingle,
+    DailyIljuScene,
+    DailyStemTip,
 )
+from saju_shared_types.enums import Stem
 
 from .daily_beta_registry import (
     BetaDailyPoolRegistry,
@@ -137,8 +142,13 @@ def get_board(
     2026-11-28) — 패널은 세운·월운이 바뀔 때까지 고정이라 하루치 카드의 날짜 계약에 묶을 이유가
     없고, 이렇게 해야 패널 개편이 보드 재생성·LLM 교정 없이 배포 즉시 보인다. 카드(60일주)는
     캐시된 그대로다.
+
+    일주 장면 한마디(docs/17 §41, 2026-12-01)도 같은 방식으로 덧붙인다 — 카드 아래 '이 일주는 이런
+    사람' 줄은 오늘의 흐름이 아니라 일주의 평소 모습이라 카드 계약 밖에 둔다.
+    일간별 고정 팁('재물을 키우는 습관', §42)도 같다.
     """
-    return sanitize_board(_with_current_panels(_get_board_raw(cache, today)))
+    board = _with_current_panels(_get_board_raw(cache, today))
+    return sanitize_board(_with_stem_tips(_with_ilju_scenes(board)))
 
 
 @lru_cache(maxsize=4)
@@ -180,6 +190,48 @@ def _with_current_panels(board: DailyFortuneBoard) -> DailyFortuneBoard:
             [row.model_copy(deep=True) for row in value] if isinstance(value, list) else value
         )
     return board.model_copy(update=update) if update else board
+
+
+@lru_cache(maxsize=4)
+def _current_ilju_scenes(d: date) -> tuple[DailyIljuScene, ...]:
+    """그 날짜의 60일주 한마디를 현재 사전으로 만든다 — 날짜별 프로세스 캐시(결정론)."""
+    return tuple(build_ilju_scenes(d))
+
+
+def _with_ilju_scenes(board: DailyFortuneBoard) -> DailyFortuneBoard:
+    """보드에 일주 장면 한마디를 실은 복사본 — 실패하거나 줄이 없으면 원본 그대로(응답 우선).
+
+    카드(`fortunes`)는 건드리지 않는다. 캐시된 객체를 그대로 물리지 않도록 복사본을 싣는다.
+    """
+    try:
+        scenes = _current_ilju_scenes(board.fortune_date)
+    except Exception:  # noqa: BLE001 — 한마디 조립 실패가 오늘의 운세 전체를 막으면 안 된다
+        _logger.exception("daily ilju scene overlay 실패 — 한마디 없이 응답")
+        return board
+    if not scenes:
+        return board
+    return board.model_copy(update={"ilju_scenes": [s.model_copy(deep=True) for s in scenes]})
+
+
+@lru_cache(maxsize=1)
+def _current_stem_tips() -> tuple[DailyStemTip, ...]:
+    """일간 10종의 고정 팁을 현재 사전으로 만든다 — 날짜와 무관(프로세스 캐시)."""
+    return tuple(
+        DailyStemTip(day_stem_ko=STEM_KO[stem], wealth_tip=daily_wealth_tip(stem)) for stem in Stem
+    )
+
+
+def _with_stem_tips(board: DailyFortuneBoard) -> DailyFortuneBoard:
+    """보드에 일간별 고정 팁을 실은 복사본 — 실패하면 원본 그대로(응답 우선).
+
+    카드는 건드리지 않는다.
+    """
+    try:
+        tips = _current_stem_tips()
+    except Exception:  # noqa: BLE001 — 팁 조립 실패가 오늘의 운세 전체를 막으면 안 된다
+        _logger.exception("daily stem tip overlay 실패 — 팁 없이 응답")
+        return board
+    return board.model_copy(update={"stem_tips": [t.model_copy() for t in tips]})
 
 
 def _get_board_raw(

@@ -1,17 +1,21 @@
 "use client";
 
 // 일주 1개의 오늘 운세 카드 — 오늘의 제안·조언·사건 3개(%게이지)·오늘의 연애(강한 신호 시)·행운 장소·로또 문구.
+// 맨 아래 '이 일주는 이런 사람'(docs/17 §41)은 오늘의 흐름이 아니라 일주의 평소 모습이라 선으로 나눠 둔다 —
+// 한 줄만 늘 보이고 나머지 줄과 대하는 법은 '더 보기'로 접는다. 한마디가 없는 응답(구 서버)은 그리지 않는다.
 
-import type { DailyIljuFortune } from "@/lib/daily-fortune";
+import type { DailyIljuFortune, DailyIljuScene } from "@/lib/daily-fortune";
 
 const SLOT_ICON: Record<string, string> = { good: "🌟", caution: "⚠️", support: "🍀" };
 
 export function DailyFortuneCard({
   fortune,
   highlight = false,
+  scene = null,
 }: {
   fortune: DailyIljuFortune;
   highlight?: boolean;
+  scene?: DailyIljuScene | null;
 }) {
   return (
     <article
@@ -67,6 +71,27 @@ export function DailyFortuneCard({
         <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-700">
           {fortune.lotto_phrase}
         </p>
+      )}
+      {scene && (
+        <div className="mt-3 border-t border-gray-100 pt-3">
+          <p className="text-xs font-semibold text-gray-500">이 일주는 이런 사람</p>
+          <p className="mt-0.5 break-keep text-sm leading-relaxed text-gray-700">{scene.line}</p>
+          {(scene.more.length > 0 || scene.how_to_treat) && (
+            <details className="mt-1 text-xs text-gray-600">
+              <summary className="cursor-pointer select-none text-gray-400">더 보기</summary>
+              <ul className="mt-1 list-disc space-y-1 pl-4 leading-relaxed">
+                {scene.more.map((line) => (
+                  <li key={line} className="break-keep">{line}</li>
+                ))}
+              </ul>
+              {scene.how_to_treat && (
+                <p className="mt-2 break-keep rounded bg-gray-50 px-2 py-1 leading-relaxed">
+                  이렇게 대해 주세요 · {scene.how_to_treat}
+                </p>
+              )}
+            </details>
+          )}
+        </div>
       )}
     </article>
   );

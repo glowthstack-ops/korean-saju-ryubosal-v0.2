@@ -233,6 +233,9 @@ class IljuItem(_SceneVocabMixin):
     """60갑자 일주 해석 항목 (interpretations/ilju.json).
 
     장면 칸(scenes·howToTreat·tease — 1.2.0, 2026-11-30)은 서술 전용이며 narrative·traits 와 별개다.
+    표시용 줄(dailyScenes·dailyHowToTreat — 1.3.0, 2026-12-01)은 오늘의 운세 카드에 그대로 보이는
+    해요체 문장이다(docs/17 §41). scenes·howToTreat 와 같은 뜻·같은 순서이며, 채팅·리포트 프롬프트는
+    종전 평서체 칸을 쓴다.
     """
 
     ganji: str = Field(min_length=2, max_length=2)
@@ -244,6 +247,10 @@ class IljuItem(_SceneVocabMixin):
     computed: IljuComputed
     basis: str = Field(min_length=10)
     wealth_claims: list[IljuWealthClaim] = Field(default_factory=list)
+    daily_scenes: list[Annotated[str, Field(min_length=15)]] | None = Field(
+        default=None, alias="dailyScenes", min_length=1, max_length=3,
+    )
+    daily_how_to_treat: str | None = Field(default=None, alias="dailyHowToTreat", min_length=15)
     reviewed: bool
 
 
@@ -650,6 +657,50 @@ class WealthLectureTextFile(_AliasModel):
     version: str
     note: str | None = None
     items: list[WealthLectureTextItem] = Field(min_length=22, max_length=22)
+
+
+class WealthGrowthGodItem(_AliasModel):
+    """재물을 키우는 행동 1건(십성 하나) — wealth_growth_text.json gods."""
+
+    group: Literal["officer", "resource", "peer", "output"]
+    short: str = Field(min_length=5, max_length=30)  # 운 도래 문장에 넣는 짧은 구
+    action: str = Field(min_length=30)
+    guard: str = Field(min_length=30)  # 그 십성군이 넘치거나 그 오행이 기신·구신일 때
+    daily: str = Field(min_length=15)  # 오늘의 운세 화면 문장(해요체)
+
+
+class WealthGrowthNatalText(_AliasModel):
+    """정재를 길러 내는 글자의 원국 자리 문구 — 일지 / 그 밖의 자리 / 원국에 없음."""
+
+    day: str = Field(min_length=20)
+    other: str = Field(min_length=20)
+    absent: str = Field(min_length=20)
+
+
+class WealthGrowthArrivalText(_AliasModel):
+    """정재를 길러 내는 글자의 운 도래 문구 — 층별 4종 + 부담 오행일 때 덧붙이는 문장."""
+
+    daewoon: str = Field(min_length=20)
+    year: str = Field(min_length=20)
+    month: str = Field(min_length=20)
+    day: str = Field(min_length=20)
+    burden: str = Field(min_length=20)
+
+
+class WealthGrowthTextFile(_AliasModel):
+    """재물을 키우는 행동 층 문구 사전 (interpretations/wealth_growth_text.json, 2026-12-01).
+
+    정재 천간의 장생지가 일간에게 갖는 십성(정관·정인·겁재·상관)별 행동 문장. 서술 전용이며
+    어느 일간이 어느 십성인지는 엔진 상수로 계산한다(사전에 표를 두지 않는다).
+    """
+
+    version: str
+    note: str | None = None
+    principle: str = Field(min_length=30)
+    gods: dict[str, WealthGrowthGodItem]
+    natal: WealthGrowthNatalText
+    arrival: WealthGrowthArrivalText
+    reviewed: bool
 
 
 #: hidden_latent_text.json id 정확 커버리지(2026-11-10 지장간 잠복 십성 발현 층).
@@ -3373,6 +3424,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/love_separation_lecture_text.json": LoveSeparationTextFile,
     "interpretations/clash_relief_text.json": ClashReliefTextFile,
     "interpretations/wealth_lecture_text.json": WealthLectureTextFile,
+    "interpretations/wealth_growth_text.json": WealthGrowthTextFile,
     "interpretations/hidden_latent_text.json": HiddenLatentTextFile,
     "interpretations/storage_gate_text.json": StorageGateTextFile,
     "interpretations/exam_stage_traits.json": ExamStageTraitsFile,
@@ -3994,6 +4046,60 @@ def _lint_wealth_lecture_text(file: WealthLectureTextFile) -> list[str]:
     return errors
 
 
+#: 십성군 키 → 그 군에 드는 십성(재물을 키우는 행동 사전의 group 정합 검사용).
+_WEALTH_GROWTH_GROUP_GODS: dict[str, tuple[str, str]] = {
+    "officer": ("정관", "편관"), "resource": ("정인", "편인"),
+    "peer": ("비견", "겁재"), "output": ("식신", "상관"),
+}
+
+
+def _wealth_growth_expected_gods() -> set[str]:
+    """일간 10종에서 '정재 천간의 장생지 본기 십성'으로 나오는 십성 집합(엔진 상수로 계산)."""
+    out: set[str] = set()
+    for dm in Stem:
+        wealth_stem = next(t for t in Stem if str(ten_god(dm, t)) == "정재")
+        branch = JANGSAENG_BRANCH[wealth_stem]
+        main = next(e[0] for e in hidden_stems_for(branch) if e[1].value == "main")
+        out.add(str(ten_god(dm, Stem(main.value))))
+    return out
+
+
+def _lint_wealth_growth_text(file: WealthGrowthTextFile) -> list[str]:
+    """wealth_growth_text.json — 십성 커버리지가 엔진 계산과 일치, group 정합, 단정·수익 확정 어휘
+    금지, 화면 문장(daily)은 해요체·명리 용어 없음·길이 상한."""
+    head = "interpretations/wealth_growth_text.json"
+    errors: list[str] = []
+    expected = _wealth_growth_expected_gods()
+    if set(file.gods) != expected:
+        errors.append(
+            f"{head}: gods 커버리지가 엔진 계산과 다름 — {sorted(set(file.gods) ^ expected)}"
+        )
+    texts: list[tuple[str, str]] = [
+        ("principle", file.principle),
+        *((f"natal.{k}", v) for k, v in file.natal.model_dump().items()),
+        *((f"arrival.{k}", v) for k, v in file.arrival.model_dump().items()),
+    ]
+    for god, item in file.gods.items():
+        if god not in _WEALTH_GROWTH_GROUP_GODS.get(item.group, ()):
+            errors.append(f"{head}: gods {god} 의 group '{item.group}' 이 그 십성의 군이 아님")
+        texts += [
+            (f"{god}.short", item.short), (f"{god}.action", item.action),
+            (f"{god}.guard", item.guard), (f"{god}.daily", item.daily),
+        ]
+        if not item.daily.endswith("요."):
+            errors.append(f"{head}: gods {god} daily 가 해요체('요.')로 끝나지 않음")
+        if len(item.daily) > _ILJU_DAILY_LINE_MAX:
+            errors.append(f"{head}: gods {god} daily {len(item.daily)}자 > {_ILJU_DAILY_LINE_MAX}")
+        for term in _FLOW_BRIEF_TERMS:
+            if term in item.daily:
+                errors.append(f"{head}: gods {god} daily 에 명리 용어 '{term}'")
+    for name, text in texts:
+        for bad in ("반드시", "확실히", "틀림없이", "무조건", "당첨", "부자가 된다", "대박"):
+            if bad in text:
+                errors.append(f"{head}: {name} 문구에 단정 어휘 '{bad}'")
+    return errors
+
+
 def _lint_hidden_latent_text(file: HiddenLatentTextFile) -> list[str]:
     """hidden_latent_text.json — 10 id 정확 커버리지·단정/횡재 확정 어휘 금지(서술 전용 층)."""
     head = "interpretations/hidden_latent_text.json"
@@ -4424,6 +4530,58 @@ def _lint_ilju(file: IljuFile) -> list[str]:
         scenes = item.scenes or []
         if len(set(scenes)) != len(scenes):
             errors.append(f"interpretations/ilju.json: {item.ganji} scenes 에 같은 문장이 중복")
+        errors += _lint_ilju_daily_lines(item)
+    return errors
+
+
+#: 오늘의 운세 카드에 그대로 보이는 일주 표시용 줄의 길이 상한(docs/17 §41).
+_ILJU_DAILY_LINE_MAX = 80
+
+
+def _lint_ilju_daily_lines(item: IljuItem) -> list[str]:
+    """일주 표시용 줄(dailyScenes·dailyHowToTreat) 검사 — 오늘의 운세 카드 노출 문장(docs/17 §41).
+
+    장면 칸과 짝이 맞아야 하고(개수·대하는 법 유무), 해요체로 끝나며, 화면 문장 규칙(명리 용어·
+    단정 어휘·진단명·낙인 어휘 금지, 길이 상한)을 지킨다. 놀림 줄(tease)은 카드에 원문 그대로
+    보이므로 같은 규칙에 더해 닥치는 일을 놀리지 않는지 본다.
+    """
+    head = "interpretations/ilju.json"
+    errors: list[str] = []
+    daily = item.daily_scenes or []
+    if len(daily) != len(item.scenes or []):
+        errors.append(
+            f"{head}: {item.ganji} dailyScenes {len(daily)}줄 ≠ scenes {len(item.scenes or [])}줄"
+        )
+    if (item.daily_how_to_treat is None) != (item.how_to_treat is None):
+        errors.append(f"{head}: {item.ganji} dailyHowToTreat 유무가 howToTreat 와 다름")
+    if len(set(daily)) != len(daily):
+        errors.append(f"{head}: {item.ganji} dailyScenes 에 같은 문장이 중복")
+    shown: list[tuple[str, str | None]] = [
+        *(("dailyScenes", line) for line in daily), ("dailyHowToTreat", item.daily_how_to_treat),
+    ]
+    for field, text in shown:
+        if not text:
+            continue
+        if not text.endswith("요."):
+            errors.append(f"{head}: {item.ganji} {field} 가 해요체('요.')로 끝나지 않음 — {text}")
+    if daily:  # 표시용 줄이 있는 일주는 놀림 줄도 카드에 보인다
+        shown.append(("tease", item.tease))
+        for bad in _FLOW_BRIEF_TEASE_BANNED:
+            if item.tease and bad in item.tease:
+                errors.append(f"{head}: {item.ganji} tease 가 닥치는 일 '{bad}' 을 놀림")
+    for field, text in shown:
+        if not text:
+            continue
+        if len(text) > _ILJU_DAILY_LINE_MAX:
+            errors.append(
+                f"{head}: {item.ganji} {field} {len(text)}자 > {_ILJU_DAILY_LINE_MAX}"
+            )
+        for term in _FLOW_BRIEF_TERMS:
+            if term in text:
+                errors.append(f"{head}: {item.ganji} {field} 에 명리 용어 '{term}'")
+    daily_fields = [f for f in shown if f[0] != "tease"]
+    errors.extend(_scene_text_errors(head, item.ganji, daily_fields))
+    errors.extend(_stigma_errors(head, item.ganji, daily_fields))
     return errors
 
 
@@ -5322,6 +5480,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_clash_relief_text(parsed))
         elif isinstance(parsed, WealthLectureTextFile):
             errors.extend(_lint_wealth_lecture_text(parsed))
+        elif isinstance(parsed, WealthGrowthTextFile):
+            errors.extend(_lint_wealth_growth_text(parsed))
         elif isinstance(parsed, HiddenLatentTextFile):
             errors.extend(_lint_hidden_latent_text(parsed))
         elif isinstance(parsed, StorageGateTextFile):

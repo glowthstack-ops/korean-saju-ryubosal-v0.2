@@ -222,6 +222,15 @@ SCENE_VOCAB_ENABLED: bool = (
     os.environ.get("SAJU_SCENE_VOCAB_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 재물을 키우는 행동 층(2026-12-01 데굴님 제공 규칙) — 정재 천간의 장생지와 그 지지의 십성으로
+# 재물을 키우는 행동을 고르고, 그 글자가 원국에 놓인 자리의 시기와 대운·세운·월운·일운 도래를
+# 서술한다.
+# 서술 전용(점수·판정·후보 선별 불변). 끄면 줄이 붙지 않아 종전 프롬프트와 같다. 오늘의 운세 일간
+# 팁(화면 문장)은 이 플래그와 무관하게 서비스가 싣는다.
+WEALTH_GROWTH_ENABLED: bool = (
+    os.environ.get("SAJU_WEALTH_GROWTH_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 ENTRY_TENURE_NOTE_ENABLED: bool = (
     os.environ.get("SAJU_ENTRY_TENURE_NOTE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
@@ -392,6 +401,7 @@ def active_versions() -> dict[str, str | bool]:
         "compat_element_affinity_enabled": COMPAT_ELEMENT_AFFINITY_ENABLED,
         "season_fortune_line_enabled": SEASON_FORTUNE_LINE_ENABLED,
         "scene_vocab_enabled": SCENE_VOCAB_ENABLED,
+        "wealth_growth_enabled": WEALTH_GROWTH_ENABLED,
         # LLM 재호출은 설계상 존재하지 않는다(요청당 1회 고정) — 계측 계약으로 못박는다.
         "llm_retry_policy": "none",
     }

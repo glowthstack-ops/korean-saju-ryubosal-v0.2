@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { DailyFortuneCard } from "@/components/daily/DailyFortuneCard";
 import { MonthFlowPanel } from "@/components/daily/MonthFlowPanel";
 import { StemTabs } from "@/components/daily/StemTabs";
+import { StemWealthTip } from "@/components/daily/StemWealthTip";
 import { Top5Strip } from "@/components/daily/Top5Strip";
 import { YearFlowPanel } from "@/components/daily/YearFlowPanel";
 import {
@@ -91,6 +92,7 @@ export function DailyBoardClient({ initial }: { initial: DailyFortuneBoard | nul
 
       <section className="space-y-3">
         <StemTabs active={stem} onChange={(s) => { setStem(s); setHighlight(null); }} />
+        <StemWealthTip tip={board.stem_tips?.find((t) => t.day_stem_ko === stem)} />
         {yearFlow && (
           <YearFlowPanel
             key={`year-${stem}`}
@@ -115,6 +117,7 @@ export function DailyBoardClient({ initial }: { initial: DailyFortuneBoard | nul
               key={f.ilju}
               fortune={f}
               highlight={f.ilju === highlight || f.ilju === myIlju}
+              scene={board.ilju_scenes?.find((s) => s.ilju === f.ilju) ?? null}
             />
           ))}
         </div>

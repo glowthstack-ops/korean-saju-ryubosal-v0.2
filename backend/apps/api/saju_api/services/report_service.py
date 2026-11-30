@@ -239,6 +239,7 @@ from saju_engines.ten_god_label_audit import audit_ten_god_labels, facts_from_pi
 from saju_engines.topic_builder import MODULES as _TOPIC_MODULES
 from saju_engines.topic_builder import build_topic_context
 from saju_engines.wealth_capacity import analyze_wealth_capacity
+from saju_engines.wealth_growth import wealth_growth_daewoon_lines, wealth_growth_period_lines
 from saju_engines.wealth_lecture import (
     daewoon_readiness_lines,
     wealth_period_block,
@@ -2053,6 +2054,8 @@ class _ReportData:
 
             return [
                 *wealth_period_block(self.result, [(p, g, best.get(p)) for p, g in periods]),
+                # 재물이 자리 잡는 때(2026-12-01) — 섹션 후보 기간과 그 해의 세운·월운·겹치는 대운.
+                *wealth_growth_period_lines(self.result, self._ganji_by_label, _labels),
                 # 투자 매수 시점 참고(2026-11-18 데굴님 — 전문가 의견, 조언 전용).
                 *(
                     investment_month_advice_lines(list(periods))
@@ -2593,6 +2596,8 @@ class _ReportData:
                 ]
             # 재성 대운 받을 준비 — 앞 대운 끝 해와 겹치지 않게 이 대운 안쪽 해(y0+1)로 고정.
             lines += daewoon_readiness_lines(self.result, y0 + 1, y0 + 1)
+            # 재물이 자리 잡는 대운(2026-12-01) — 이 대운 지지가 정재를 길러 내는 글자일 때.
+            lines += wealth_growth_daewoon_lines(self.result, y0 + 1, y0 + 1)
             lines += daewoon_turn_lines(self.result, y0, y1)  # 교운 방향(2026-10-29 길흉 강의)
             lines += self.decade_structure_lines(y0, y1, dw.ganji)
             lines += self.decade_role_lines(y0, y1, dw.ganji)
