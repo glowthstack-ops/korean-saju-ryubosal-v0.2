@@ -5,7 +5,9 @@
 성공 조건
 - 60일주 전부에 표시용 줄(해요체)이 있고 장면 칸과 짝이 맞는다(개수·대하는 법 유무).
 - 카드에 보이는 줄은 사전에 있는 문장뿐이다(코드가 문장을 바꿔 쓰지 않는다).
-- 날짜가 같으면 같은 줄, 사흘이면 세 줄을 모두 돈다. 같은 날 60장이 전부 놀림 줄이 되지 않는다.
+- 날짜가 같으면 같은 줄, 풀 크기만큼의 날이면 모든 줄을 돈다. 일주마다 시작 위치가 달라 같은 날
+  같은 일간의 카드들이 같은 줄을 보이지 않는다. 2026-12-01(§43): 말맛 사전의 일주·일간·일지 놀림이
+  같은 회전에 들어가고 '더 보기'는 이어지는 세 줄이다.
 - 서비스가 캐시된 보드에 덧붙이되 카드 60장은 건드리지 않는다. 실패하면 한마디 없이 응답한다.
 - 새 장면과 어긋나던 일주 5건의 서사·구절이 장면 쪽으로 맞춰졌다.
 """
@@ -97,40 +99,79 @@ def test_lint_catches_bad_display_lines(ilju, mutate, needle: str) -> None:
 # ── 한마디 조립 ──────────────────────────────────────────────────────
 
 
+def _pool(item: dict) -> list[str]:
+    """그 일주 카드에 돌 수 있는 줄 전부 — 표시용 장면, 일주 놀림, 말맛 사전(일주·일간·일지) 순."""
+    base = [*item["dailyScenes"], item["tease"]]
+    return [*base, *(t for t in scene_mod.bank_teases(item["ganji"]) if t not in base)]
+
+
 def test_scenes_cover_sixty_ilju_from_dictionary_text(ilju) -> None:
-    """60일주 전부 한마디가 있고, 보이는 문장은 전부 사전 원문이다."""
+    """60일주 전부 한마디가 있고, 보이는 문장은 전부 사전 원문이다(일주 사전 + 말맛 사전)."""
     scenes = scene_mod.build_ilju_scenes(_TODAY)
     assert [s.ilju for s in scenes] == [it["ganji"] for it in ilju["items"]]
     for s, item in zip(scenes, ilju["items"], strict=True):
-        pool = [*item["dailyScenes"], item["tease"]]
-        assert sorted([s.line, *s.more]) == sorted(pool)
-        assert s.more == [line for line in pool if line != s.line]  # 장면 먼저, 놀림 마지막
-        assert s.kind == ("tease" if s.line == item["tease"] else "scene")
+        pool = _pool(item)
+        shown = [s.line, *s.more]
+        assert len(shown) == len(set(shown)) == 1 + scene_mod.MAX_MORE_LINES
+        assert all(line in pool for line in shown), item["ganji"]
+        # '더 보기'는 회전 순서로 이어지는 다음 줄들이다
+        at = pool.index(s.line)
+        steps = range(1, 1 + scene_mod.MAX_MORE_LINES)
+        assert s.more == [pool[(at + k) % len(pool)] for k in steps]
+        assert s.kind == ("scene" if s.line in item["dailyScenes"] else "tease")
         assert s.how_to_treat == item.get("dailyHowToTreat")
         # 평서체 칸은 안 보인다
-        assert all(plain not in [s.line, *s.more] for plain in item["scenes"])
+        assert all(plain not in shown for plain in item["scenes"])
 
 
-def test_rotation_is_deterministic_and_cycles_in_three_days() -> None:
-    """같은 날짜면 같은 줄, 사흘이면 세 줄을 한 번씩 돈다."""
+def test_bank_teases_join_the_rotation(ilju) -> None:
+    """말맛 사전의 그 일주·일간·일지 놀림이 회전에 들어가 줄 수가 늘었다(docs/17 §43)."""
+    sizes = [len(_pool(item)) for item in ilju["items"]]
+    assert min(sizes) >= 3 + 4  # 일간 2줄·일지 2줄 이상은 사전 lint 가 보장한다
+    item = next(it for it in ilju["items"] if it["ganji"] == "乙卯")
+    extra = scene_mod.bank_teases("乙卯")
+    assert any("살아남아야 해" in t for t in extra)  # 일간 乙
+    assert any("난 먹었어" in t for t in extra)  # 일지 卯
+    assert len(extra) == len(set(extra)) and item["tease"] not in extra
+
+
+def test_bank_off_keeps_the_three_line_rotation(ilju, monkeypatch) -> None:
+    """반례 — 말맛 사전을 끄면 종전처럼 장면 두 줄과 놀림 한 줄만 돈다."""
+    from saju_engines import period_v2_config
+
+    monkeypatch.setattr(period_v2_config, "SCENE_BANK_ENABLED", False)
+    for s, item in zip(scene_mod.build_ilju_scenes(_TODAY), ilju["items"], strict=True):
+        assert sorted([s.line, *s.more]) == sorted([*item["dailyScenes"], item["tease"]])
+
+
+def test_rotation_is_deterministic_and_cycles_through_the_pool(ilju) -> None:
+    """같은 날짜면 같은 줄, 풀 크기만큼의 날이 지나면 모든 줄을 한 번씩 돈다."""
     first = scene_mod.build_ilju_scenes(_TODAY)
     assert first == scene_mod.build_ilju_scenes(_TODAY)
-    days = [scene_mod.build_ilju_scenes(_TODAY + timedelta(days=n)) for n in range(3)]
-    for per_ilju in zip(*days, strict=True):
-        assert len({s.line for s in per_ilju}) == 3
-        assert [s.kind for s in per_ilju].count("tease") == 1
-    assert scene_mod.build_ilju_scenes(_TODAY + timedelta(days=3)) == first
+    item = ilju["items"][0]
+    pool = _pool(item)
+    seen = [
+        scene_mod.build_ilju_scenes(_TODAY + timedelta(days=n))[0].line for n in range(len(pool))
+    ]
+    assert sorted(seen) == sorted(pool)
+    assert scene_mod.build_ilju_scenes(_TODAY + timedelta(days=len(pool)))[0].line == first[0].line
 
 
-def test_same_day_cards_do_not_all_show_the_tease() -> None:
-    """반례 — 일주마다 시작 위치를 밀지 않으면 사흘에 한 번 60장이 전부 놀림 줄이 된다."""
-    for n in range(3):
-        kinds = [s.kind for s in scene_mod.build_ilju_scenes(_TODAY + timedelta(days=n))]
-        assert kinds.count("tease") == 20, kinds.count("tease")
+def test_same_day_cards_show_different_positions() -> None:
+    """반례 — 시작 위치를 밀지 않으면 같은 일간의 카드 여섯 장이 같은 날 같은 일간 줄을 보인다."""
+    scenes = scene_mod.build_ilju_scenes(_TODAY)
+    by_stem: dict[str, list[str]] = {}
+    for s in scenes:
+        by_stem.setdefault(s.ilju[0], []).append(s.line)
+    assert all(len(set(lines)) >= 5 for lines in by_stem.values()), by_stem
+    assert {s.kind for s in scenes} == {"scene", "tease"}  # 장면 줄도 여전히 돈다
 
 
-def test_items_without_display_lines_are_skipped() -> None:
+def test_items_without_display_lines_are_skipped(monkeypatch) -> None:
     """반례 — 표시용 줄이 없는 항목은 평서체 장면으로 대신 채우지 않고 건너뛴다."""
+    from saju_engines import period_v2_config
+
+    monkeypatch.setattr(period_v2_config, "SCENE_BANK_ENABLED", False)
     items = (
         {"ganji": "甲子", "scenes": ["평서체 장면 문장이다."], "tease": "놀림 줄인 쪽."},
         {"ganji": "乙丑", "dailyScenes": ["장면 줄이에요."], "tease": None},

@@ -457,6 +457,9 @@ class DailyStemTip(BaseModel):
 
     day_stem_ko: str  # 일간 한글 1자 — 탭 그룹핑 키와 같다
     wealth_tip: str
+    # 일간 한마디(docs/17 §43, 2026-12-01) — 말맛 사전의 그 일간 놀림 줄을 날짜로 돌린 한 줄.
+    # 사전에 줄이 없거나 말맛 사전이 꺼져 있으면 None.
+    quip: str | None = None
 
 
 class DailyTop5(BaseModel):

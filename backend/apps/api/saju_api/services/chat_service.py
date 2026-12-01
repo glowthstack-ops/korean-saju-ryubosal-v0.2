@@ -210,6 +210,7 @@ from saju_engines.relationship_hints import (
 )
 from saju_engines.relationship_tendency import relationship_tendency_lines
 from saju_engines.rewriter import QueryAssessment, assess
+from saju_engines.scene_bank import scene_aside_block, topics_for_domain
 from saju_engines.scene_vocab import find_on_off_claims
 from saju_engines.selection_intent import detect_selection_query
 from saju_engines.shadow_scoring import domain_to_expression_key
@@ -8444,7 +8445,17 @@ def chat(
     if _overview_mode:
         trailing.append(_OVERVIEW_COVERAGE_DIRECTIVE)
     # P5 — 분석 대상이 목표 연도에 미성년이면 성인 사건 서사를 연령 적합 표현으로 변환.
+    # 곁들임 한마디(2026-12-01 말맛 사전, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §12) — 질문 영역에
+    # 맞춰 고른 이 명식의 직설·놀림 재료. 사람됨을 묻는 질문에만 쓰던 장면을 재물·직업·관계 답에도
+    # 한두 줄 곁들이게 한다(서술 전용 — 점수·판정 불관여). 건강·이사 질문은 대상이 아니고, 미성년
+    # 세션에는 친밀한 자리(intimacy) 줄을 내지 않는다. 줄은 날짜로 돌린다(결정론).
     _minor_dir = _minor_lifestage_directive_text(birth, intent, today)
+    if result is not None:
+        trailing.extend(scene_aside_block(
+            result,
+            topics_for_domain(intent.domain.value, with_luck=intent.time_range is not None),
+            minor=_minor_dir is not None, seed=today.toordinal(),
+        ))
     if _minor_dir is not None:
         trailing.append(_minor_dir)
     # 선발·배치(selection_allocation) 풀이 보조(2026-07-14 설계, shadow-first) — 군입대·

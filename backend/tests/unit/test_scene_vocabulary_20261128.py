@@ -108,8 +108,8 @@ def test_scene_fields_are_authored_for_the_five_items() -> None:
     # 원리 한 줄은 성립 조건에서 참인 문장이 서는 항목에만 둔다.
     assert all("mechanism" in items[n] for n in ("암록", "문창귀인", "월덕귀인"))
     assert all("mechanism" not in items[n] for n in ("태극귀인", _NAME, "현침"))
-    # 반례: 저작하지 않은 항목에는 장면 필드가 없다.
-    assert not {"scenes", "mechanism", "howToTreat", "tease"} & set(items["천을귀인"])
+    # 반례: 저작하지 않은 항목에는 장면 필드가 없다(천을귀인은 2026-12-01 에 장면을 썼다 — §12-4 ③).
+    assert not {"scenes", "mechanism", "howToTreat", "tease"} & set(items["천덕귀인"])
 
 
 def test_mechanism_sentences_hold_against_the_tables() -> None:
@@ -463,5 +463,5 @@ def test_sinsal_glossary_endpoint_hides_hidden_names() -> None:
     assert res.status_code == 200
     data = res.json()
     assert data["암록"]["scenes"] and data["암록"]["tease"] and data["암록"]["mechanism"]
-    assert data["천을귀인"]["scenes"] == [] and data["천을귀인"]["meaning"]  # 장면 미저작 항목
+    assert data["천덕귀인"]["scenes"] == [] and data["천덕귀인"]["meaning"]  # 장면 미저작 항목
     assert not set(data) & cat.HIDDEN_NAMES  # 반례: 숨김 신살은 싣지 않는다

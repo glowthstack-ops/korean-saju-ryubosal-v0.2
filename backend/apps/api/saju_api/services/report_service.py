@@ -157,6 +157,7 @@ from saju_engines.report_style_audit import (
     strip_month_detail,
     unify_haeyo,
 )
+from saju_engines.scene_bank import scene_aside_block, topics_for_domain
 from saju_engines.section_claim_audit import (
     CLAIM_POLICY_RELOCATION_CHECK,
     CLAIM_POLICY_WEALTH_BROAD,
@@ -5090,6 +5091,17 @@ def build_section_context(
             _dom_lec = data.lecture_block(section_domain, data.domain_candidates(section_domain))
             if _dom_lec:
                 lines += ["", *_dom_lec]
+            # 곁들임 한마디(2026-12-01 말맛 사전) — 채팅 말미와 같은 함수. 섹션 도메인에 맞춰
+            # 고른 이 명식의 직설·놀림 재료(서술 전용). 섹션마다 다른 줄이 가도록 섹션 번호로
+            # 돌리고, 대상이 미성년(만 나이 근사 19세 이하 — 채팅과 같은 기준)이면 친밀한 자리
+            # 줄을 내지 않는다.
+            _aside = scene_aside_block(
+                data.result, topics_for_domain(section_domain),
+                minor=0 <= data.today.year - data.birth.birth_date.year <= 19,
+                seed=sum(ord(ch) for ch in sid),
+            )
+            if _aside:
+                lines += ["", *_aside]
         # 원국 구조 × 운에서 온 글자(2026-11-18) — 기간 섹션 전부(도메인 무관). 도메인 섹션은 그
         # 도메인 후보 기간, 진입 시기 섹션은 직업 후보 기간, 도메인 없는 연도 스펙트럼·주목할 달
         # 섹션(건강·학업 등 일반 테마)은 예측 창의 해를 본다.

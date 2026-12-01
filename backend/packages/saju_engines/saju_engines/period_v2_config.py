@@ -231,6 +231,14 @@ WEALTH_GROWTH_ENABLED: bool = (
     os.environ.get("SAJU_WEALTH_GROWTH_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 말맛 사전(2026-12-01 생활 장면 어휘 층 3차, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §12) — 대상별
+# 직설 장면·놀림을 질문 영역에 맞춰 고른 '곁들임 한마디' 블록(채팅 말미·리포트 도메인 섹션)과 오늘의
+# 운세 일주 카드·일간 탭의 한마디. 서술 전용 — 점수·판정 불관여. 끄면 블록과 한마디가 빠져 종전과
+# 같다(명식 해석 자료 끝의 고정 장면 발췌는 `SCENE_VOCAB_ENABLED` 가 맡는다).
+SCENE_BANK_ENABLED: bool = (
+    os.environ.get("SAJU_SCENE_BANK_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 ENTRY_TENURE_NOTE_ENABLED: bool = (
     os.environ.get("SAJU_ENTRY_TENURE_NOTE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
@@ -402,6 +410,7 @@ def active_versions() -> dict[str, str | bool]:
         "season_fortune_line_enabled": SEASON_FORTUNE_LINE_ENABLED,
         "scene_vocab_enabled": SCENE_VOCAB_ENABLED,
         "wealth_growth_enabled": WEALTH_GROWTH_ENABLED,
+        "scene_bank_enabled": SCENE_BANK_ENABLED,
         # LLM 재호출은 설계상 존재하지 않는다(요청당 1회 고정) — 계측 계약으로 못박는다.
         "llm_retry_policy": "none",
     }
