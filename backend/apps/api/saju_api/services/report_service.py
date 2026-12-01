@@ -121,6 +121,7 @@ from saju_engines.mobility_agency import (
     has_mobility_candidate,
     mobility_agency_claims,
 )
+from saju_engines.pair_bank import pair_aside_block
 from saju_engines.palace_relationship_network import (
     analyze_palace_network,
     palace_network_lines,
@@ -1665,6 +1666,10 @@ class _ReportData:
         if self.compatibility is None:
             return ["[궁합 신호 없음 — 상대 명식이 없어 비교할 수 없습니다.]"]
         lines = compatibility_lines(self.compatibility)
+        # 두 사람 사이 한마디(2026-12-01 말맛 사전 4차) — 채팅 궁합 블록과 같은 함수. 서술 전용.
+        _pair = pair_aside_block(self.result, self.partner_result, seed=self.today.toordinal())
+        if _pair:
+            lines += ["", *_pair]
         if self.hour_unknown or (
             self.partner_result is not None and self.partner_result.pillars is not None
             and self.partner_result.pillars.hour is None

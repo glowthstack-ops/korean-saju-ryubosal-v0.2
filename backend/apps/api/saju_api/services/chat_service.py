@@ -164,6 +164,7 @@ from saju_engines.overseas_work import (
     overseas_year_signals,
     render_overseas_block,
 )
+from saju_engines.pair_bank import pair_aside_block
 from saju_engines.period_fortune_signals import (
     annotate_period_fortune,
     select_period_candidates,
@@ -210,7 +211,7 @@ from saju_engines.relationship_hints import (
 )
 from saju_engines.relationship_tendency import relationship_tendency_lines
 from saju_engines.rewriter import QueryAssessment, assess
-from saju_engines.scene_bank import scene_aside_block, topics_for_domain
+from saju_engines.scene_bank import is_body_complaint, scene_aside_block, topics_for_domain
 from saju_engines.scene_vocab import find_on_off_claims
 from saju_engines.selection_intent import detect_selection_query
 from saju_engines.shadow_scoring import domain_to_expression_key
@@ -5227,6 +5228,13 @@ def _compat_prompt_block(
     # 두 사람 각각의 관계 결(2026-10-29 관계 강의 — 비낙인, 명식 근거).
     lines += relationship_tendency_lines(result, "본인")
     lines += relationship_tendency_lines(partner_result, partner_label)
+    # 두 사람 사이 한마디(2026-12-01 말맛 사전 4차, EXTERNAL_TEXT_GAP_CHOI_LIVE.md §13) — 두 일간
+    # 조합, 일지끼리·띠끼리의 합·충·원진·귀문처럼 엔진 표에 있는 관계만 읽어 고른 말맛 재료다(최대
+    # 3줄).
+    # 서술 전용 — 위 궁합 신호의 보완·마찰 수와 끌림 등급은 그대로다. 줄은 날짜로 돌린다.
+    _pair = pair_aside_block(result, partner_result, seed=today.toordinal())
+    if _pair:
+        lines += ["", *_pair]
     # 상대 결혼·인연 신호 창(2026-11-07 데굴님 "동반자 궁합에 결혼 인연 신호") — 로맨스 관계에만,
     # 상대 세운만 점수화(연 단위, 개인화 없음). 실패해도 궁합 블록을 막지 않는다.
     if romantic:
@@ -8453,7 +8461,13 @@ def chat(
     if result is not None:
         trailing.extend(scene_aside_block(
             result,
-            topics_for_domain(intent.domain.value, with_luck=intent.time_range is not None),
+            topics_for_domain(
+                intent.domain.value, with_luck=intent.time_range is not None,
+                food=bool(intent.food_question),
+                # 몸이 불편하다는 말이 든 질문에는 먹는 버릇 줄을 싣지 않는다 — 도메인 분류가
+                # 환경(로컬 분류 모델 유무)에 따라 달라져도 같게 동작하도록 문자열로 막는다.
+                body_complaint=is_body_complaint(question),
+            ),
             minor=_minor_dir is not None, seed=today.toordinal(),
         ))
     if _minor_dir is not None:

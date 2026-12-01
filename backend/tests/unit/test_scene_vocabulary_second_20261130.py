@@ -302,7 +302,7 @@ def test_contrast_holds_for_new_conditions(monkeypatch: pytest.MonkeyPatch) -> N
     ex = scene_vocab._contrast_excerpt(r)
     assert ex is not None
     # 세 상황 모두 한 반응씩 해당 — 먼저 나온 상황이 뽑히고, 해당 반응에만 '이 명식' 표지가 붙는다.
-    assert ex.key == "나란히 보기 — 차 안에서 어른들이 다퉈 분위기가 얼어붙었을 때"
+    assert ex.key == "나란히 보기 — 차 안에서 어른들이 싸워 분위기가 얼어붙었을 때"
     assert "이 명식(火가 많은 쪽) →" in ex.text and "이 명식(水가 많은 쪽)" not in ex.text
     only["items"] = [it for it in only["items"] if it["id"] != "tense_car_ride"]
     ex = scene_vocab._contrast_excerpt(r)
