@@ -230,6 +230,24 @@ def test_topics_for_domain_food_rules() -> None:
     assert sb.topics_for_domain("health", food=True) == frozenset()  # 건강 질문에는 싣지 않는다
     assert sb.topics_for_domain("health") == frozenset()
     assert "eat" not in sb.topics_for_domain("wealth")
+    # 몸이 불편하다는 말이 든 질문 — 도메인이 무엇으로 분류되든 먹는 버릇 줄은 빠진다.
+    assert sb.topics_for_domain("general", food=True, body_complaint=True) == frozenset()
+    general = sb.topics_for_domain("general", body_complaint=True)
+    assert "eat" not in general and "self" in general
+
+
+@pytest.mark.parametrize(("question", "expected"), [
+    ("요즘 위가 안 좋은데 어떤 음식이 좋을까", True),
+    ("속이 더부룩한데 뭘 먹을까", True),
+    ("배탈이 났는데 죽 먹어도 돼?", True),
+    ("오늘 점심 뭐 먹는게 좋을까", False),
+    ("나한테 맞는 음식이 뭐야", False),
+    ("", False),
+])
+def test_body_complaint_cue_is_string_based(question: str, expected: bool) -> None:
+    """도메인 분류(환경에 따라 달라질 수 있음)와 무관하게 문자열만으로 가른다."""
+    assert sb.is_body_complaint(question) is expected
+    assert sb.is_body_complaint(None) is False
 
 
 def test_food_block_carries_only_eat_lines(chart) -> None:
@@ -253,7 +271,7 @@ def test_chat_prompt_food_question_gets_eat_block_and_health_does_not() -> None:
     ).prompt_preview
     assert sb.ASIDE_HEADER in food
     tail = food[food.index(sb.ASIDE_HEADER):]
-    assert "맹물을 숙제처럼" in tail or "국을 받으면" in tail or "식단을 짜면" in tail
+    assert "생수를 숙제처럼" in tail or "국이 나오면" in tail or "식단 관리를 하면" in tail
     sick = chat_service.chat(
         birth, "요즘 위가 안 좋은데 어떤 음식이 좋을까", today=date(2026, 12, 1), dry_run=True,
     ).prompt_preview
@@ -262,8 +280,8 @@ def test_chat_prompt_food_question_gets_eat_block_and_health_does_not() -> None:
 
 def test_daily_cards_pick_up_new_branch_lines() -> None:
     teases = bank_teases("甲戌")
-    assert "쉬는 날만 되면 꼭 몸살이 나는 쪽 — 시간표가 깨져서다." in teases
-    assert "쌀독이 비어도 '우리 집 쌀독 자리를 어떻게 알았지?' 하고 신기해하는 쪽." in teases
+    assert "쉬는 날만 되면 꼭 아픈데, 사실은 평소 생활 패턴이 깨져서 그런 사람." in teases
+    assert "쌀이 없어져도 '우리 집 쌀독 위치를 어떻게 알았지?' 하고 신기해하는 사람." in teases
     assert all(len(t) <= 80 for t in teases)
 
 
@@ -272,7 +290,7 @@ def test_daily_cards_pick_up_new_branch_lines() -> None:
 
 def test_long_contrast_is_capped_but_keeps_own_reactions(chart, monkeypatch) -> None:
     lines = sb.contrast_lines(chart, {"eat"}, seed=0, limit=5, lead="eat")
-    meal = next(ln for ln in lines if "끼니를 챙기는 방식" in ln)
+    meal = next(ln for ln in lines if "식사를 챙기는 방식" in ln)
     parts = meal.split(": ", 1)[1].split(" / ")
     assert len(parts) <= sb.MAX_CONTRAST_REACTIONS
     mine = [p for p in parts if p.startswith("이 명식(")]
@@ -281,7 +299,7 @@ def test_long_contrast_is_capped_but_keeps_own_reactions(chart, monkeypatch) -> 
     monkeypatch.setattr(sb, "MAX_CONTRAST_REACTIONS", 99)
     full = next(
         ln for ln in sb.contrast_lines(chart, {"eat"}, seed=0, limit=5, lead="eat")
-        if "끼니를 챙기는 방식" in ln
+        if "식사를 챙기는 방식" in ln
     )
     assert len(full.split(": ", 1)[1].split(" / ")) == 12
 
@@ -407,7 +425,7 @@ def test_geumyeo_text_joins_cause_and_shadow() -> None:
     geumyeo = items["금여"]
     assert "가꾸" in geumyeo["flipSide"] and "닳" in geumyeo["flipSide"]
     assert "의존" not in geumyeo["flipSide"]
-    assert len(geumyeo["scenes"]) == 2 and geumyeo["tease"].endswith("쪽.")
+    assert len(geumyeo["scenes"]) == 2 and geumyeo["tease"].endswith("사람.")
     # 양인의 '사실을 알고 싶어 하는' 줄은 말맛 사전에 나란히 둔다 — 고정 장면 발췌는 그대로 2줄.
     assert len(items["양인"]["scenes"]) == 2
     assert any(

@@ -333,7 +333,7 @@ compiled/
   관계=love·family·fight, 학업=study, 일반=self·talk·rest·family. 건강·이사 질문에는 내지 않는다. 미성년 세션에는 `intimacy` 줄을
   내지 않는다. 한 블록 상한 = 놀림 4 · 그 밖 4 · 나란히 보기 1.
 - lint `_lint_scene_bank`: when 문법·신살 이름·60갑자 / 영역 태그 / intimacy 는 love 와 함께 / luck 줄은 '~의 운…'으로 조건을 밝힘 /
-  단정 어휘·진단명·낙인·성별 어휘 금지 / 같은 줄 중복 금지 / daily 줄의 화면 문장 규칙(docs/17 §43-2) / 일간 10·지지 12 의 daily 줄
+  단정 어휘·진단명·낙인·성별 어휘 금지 / 같은 줄 중복 금지 / daily 줄의 화면 문장 규칙(docs/17 §43-2 — '~사람.' 꼴, 2026-12-01 §43-6 개정) / 일간 10·지지 12 의 daily 줄
   2개 이상.
 - 플래그 `SAJU_SCENE_BANK_ENABLED`(기본 true). 서술 전용 — 점수·판정·간지·날짜·사건 선별 불관여. 전 항목 초안(reviewed:false).
 - **4차 추가(2026-12-01, EXTERNAL_TEXT_GAP_CHOI_LIVE.md §13) — 1.1.0, 827줄.** 영역 `eat`(먹는 버릇 — 화장실·속이 탈 나는 것까지,

@@ -8,7 +8,7 @@
       "topics": ["work", "talk"],
       "reactions": [
         {"when": "god:편관", "label": "편관 쪽", "text": "더 위의 규칙을 찾아와 '그날은 근무 시간이 아닌데요'라고 따지기 쉽다."},
-        {"when": "group:관성:absent", "label": "관성이 표면에 없는 쪽", "text": "규칙을 따지기보다 '그날은 약속이 있어서요'처럼 제 사정을 먼저 말하기 쉽다."},
+        {"when": "group:관성:absent", "label": "관성이 표면에 없는 쪽", "text": "규칙을 따지기보다 '그날은 약속이 있어서요'처럼 자기 사정을 먼저 말하기 쉽다."},
         {"when": "god:상관", "label": "상관 쪽", "text": "행사 자체는 싫지 않고, 누가 무슨 말을 했는지가 재미있어 여기저기 옮기기 쉽다."},
         {"when": "group:관성:excess", "label": "관성이 많은 쪽", "text": "내키지 않아도 일단 간다고 하고, 빠지면 어떻게 보일지를 먼저 걱정하기 쉽다."}
       ],
@@ -22,7 +22,7 @@
         {"when": "group:인성:excess", "label": "인성이 많은 쪽", "text": "일단 고맙게 받고, 마음에 들지 않으면 조용히 옆에 둔다."},
         {"when": "group:인성:absent", "label": "인성이 표면에 없는 쪽", "text": "고맙기보다 '내가 할게'가 먼저 나온다."},
         {"when": "group:식상:excess", "label": "식상이 많은 쪽", "text": "받는 자리보다 챙겨 주는 자리에 서서 '이것도 해 봐'를 권한다."},
-        {"when": "group:재성:excess", "label": "재성이 많은 쪽", "text": "받은 만큼 돌려줘야 한다는 셈이 먼저 선다."}
+        {"when": "group:재성:excess", "label": "재성이 많은 쪽", "text": "받은 만큼 돌려줘야 한다는 계산이 먼저 선다."}
       ],
       "reviewed": false
     },
@@ -41,11 +41,11 @@
     },
     {
       "id": "tense_car_ride",
-      "situation": "차 안에서 어른들이 다퉈 분위기가 얼어붙었을 때",
+      "situation": "차 안에서 어른들이 싸워 분위기가 얼어붙었을 때",
       "topics": ["family", "talk"],
       "reactions": [
-        {"when": "element:水:excess", "label": "水가 많은 쪽", "text": "이어폰을 끼고 창밖을 보며 제 생각 속으로 들어간다."},
-        {"when": "element:木:excess", "label": "木이 많은 쪽", "text": "지금부터 얼마를 모으면 언제 독립할 수 있는지 셈해 본다."},
+        {"when": "element:水:excess", "label": "水가 많은 쪽", "text": "이어폰을 끼고 창밖을 보며 자기 생각 속으로 들어간다."},
+        {"when": "element:木:excess", "label": "木이 많은 쪽", "text": "지금부터 얼마를 모으면 언제 독립할 수 있는지 계산해 본다."},
         {"when": "element:火:excess", "label": "火가 많은 쪽", "text": "말을 걸거나 쉬어 가자고 해서 분위기를 풀어 보려 애쓴다."},
         {"when": "element:土:excess", "label": "土가 많은 쪽", "text": "나중에 양쪽 이야기를 따로 들어 주고 '둘 다 그럴 만했다'로 정리한다."}
       ],
@@ -63,7 +63,7 @@
     },
     {
       "id": "after_persuasion",
-      "situation": "상대가 제 방식이 더 낫다고 한참 설득한 뒤",
+      "situation": "상대가 자기 방식이 더 낫다고 한참 설득한 뒤",
       "topics": ["talk", "fight"],
       "reactions": [
         {"when": "side:strong", "label": "신강 쪽", "text": "끝까지 고개를 끄덕이며 들어 주고는 평소 하던 대로 한다."},
@@ -73,15 +73,15 @@
     },
     {
       "id": "big_cooking",
-      "situation": "식구 하나가 열 사람이 먹고도 남을 음식을 벌였을 때",
+      "situation": "가족 중 한 명이 열 사람이 먹고도 남을 음식을 벌였을 때",
       "topics": ["family", "work"],
       "reactions": [
-        {"when": "branch:子", "label": "일지·월지 子", "text": "큰일의 낌새를 채고 문소리도 안 나게 집을 나간다."},
-        {"when": "branch:卯", "label": "일지·월지 卯", "text": "문을 닫고 들어가 제 먹을 것을 먹고, 다 됐다고 불러도 \"난 먹었어\" 한다."},
+        {"when": "branch:子", "label": "일지·월지 子", "text": "큰일이 날 것 같은 눈치를 채고 문소리도 안 나게 집을 나간다."},
+        {"when": "branch:卯", "label": "일지·월지 卯", "text": "문을 닫고 들어가 자기 먹을 것만 먹고, 다 됐다고 불러도 \"난 먹었어\" 한다."},
         {"when": "branch:辰", "label": "일지·월지 辰", "text": "벌여 놓고 그릇이 모자라면 일단 자러 간다. 남으면 버리라고 한다."},
         {"when": "branch:巳", "label": "일지·월지 巳", "text": "처음부터 말리다가 못 말리고 끝까지 거든 뒤, 먹을 때는 나간다."},
-        {"when": "branch:午", "label": "일지·월지 午", "text": "하필 같은 날 저도 다른 큰일을 벌여 부엌이 두 배로 난리가 된다."},
-        {"when": "branch:未", "label": "일지·월지 未", "text": "내 계획이 틀어졌다고 투덜대면서 끝까지 거들고 끝까지 먹는다."},
+        {"when": "branch:午", "label": "일지·월지 午", "text": "하필 같은 날 자기도 다른 큰일을 벌여 부엌이 두 배로 난리가 된다."},
+        {"when": "branch:未", "label": "일지·월지 未", "text": "내 계획이 틀어졌다고 투덜대면서 끝까지 돕고 끝까지 먹는다."},
         {"when": "branch:戌", "label": "일지·월지 戌", "text": "오늘 안에 정량대로 다 끝내야 한다며 아무도 못 쉬게 한다."},
         {"when": "branch:亥", "label": "일지·월지 亥", "text": "다 끝난 뒤에 돌아와 맛있게 먹고, 마침 사 온 후식으로 칭찬을 받는다."}
       ],
@@ -133,7 +133,7 @@
       "reactions": [
         {"when": "element:金:excess", "label": "金 많음", "text": "\"못 지키는 게 아니라 안 지키는 거지. 한 시간 일찍 나오면 되잖아\" 한다."},
         {"when": "element:金:absent", "label": "金이 표면에 없음", "text": "늦어 놓고 \"오다가 이거 봤는데 진짜 웃겨\" 하며 보여 준다."},
-        {"when": "branch:戌", "label": "일지·월지 戌", "text": "삼십 분 먼저 와서 기다리고 있다."},
+        {"when": "branch:戌", "label": "일지·월지 戌", "text": "30분 먼저 와서 기다리고 있다."},
         {"when": "element:水:excess", "label": "水 많음", "text": "떨리지 않아서 늦잠을 잤다고 한다."}
       ],
       "reviewed": false
@@ -143,13 +143,13 @@
       "situation": "나눠 줄 것이 하나 남았을 때",
       "topics": ["spend", "talk"],
       "reactions": [
-        {"when": "stem:乙", "label": "일간 乙", "text": "얼른 챙겨서 제 사람에게 준다."},
+        {"when": "stem:乙", "label": "일간 乙", "text": "얼른 챙겨서 자기 사람에게 준다."},
         {"when": "stem:丙", "label": "일간 丙", "text": "뒷사람에게 내준다 — 모르는 사람에게도."},
         {"when": "stem:丁", "label": "일간 丁", "text": "아끼는 사람에게 내준다."},
         {"when": "stem:戊", "label": "일간 戊", "text": "\"없으면 말지\" 하고 만다."},
         {"when": "stem:己", "label": "일간 己", "text": "주는 곳에 가서 \"떨어졌어요\" 하고 알린다."},
         {"when": "stem:庚", "label": "일간 庚", "text": "\"큰일을 위해 내가 빠지겠다\"며 물러선다."},
-        {"when": "stem:辛", "label": "일간 辛", "text": "\"반씩 나누죠\" 하고 셈을 한다."},
+        {"when": "stem:辛", "label": "일간 辛", "text": "\"반씩 나누죠\" 하고 계산을 한다."},
         {"when": "stem:壬", "label": "일간 壬", "text": "그런 일이 있었는지도 모른다."},
         {"when": "stem:癸", "label": "일간 癸", "text": "다 끝난 뒤에 와서 누가 가져갔는지까지 알고 있다."}
       ],
@@ -187,7 +187,7 @@
       "reactions": [
         {"when": "branch:亥", "label": "일지·월지 亥", "text": "\"다 윗분 덕이죠\" 하고 자연스럽게 받는다."},
         {"when": "stem:庚", "label": "일간 庚", "text": "\"아니, 그건 자네가 한 거지\" 하고 사실부터 바로잡는다."},
-        {"when": "branch:午", "label": "일지·월지 午", "text": "제 입으로 떠드는 것은 모양이 빠진다며 가만있는다."},
+        {"when": "branch:午", "label": "일지·월지 午", "text": "자기 입으로 떠드는 것은 모양이 빠진다며 가만있는다."},
         {"when": "branch:丑", "label": "일지·월지 丑", "text": "말할 시간에 일을 하나 더 한다."},
         {"when": "branch:巳", "label": "일지·월지 巳", "text": "한 것보다 조금 더 해 보이게 말한다."}
       ],
@@ -224,7 +224,7 @@
       "topics": ["love", "family"],
       "reactions": [
         {"when": "branch:酉", "label": "일지·월지 酉", "text": "\"너 여기 뭐 묻었어\" 하고 닦아 준다."},
-        {"when": "branch:辰", "label": "일지·월지 辰", "text": "곁에 두고 오늘 있었던 일을 하나하나 이야기한다."},
+        {"when": "branch:辰", "label": "일지·월지 辰", "text": "옆에 두고 오늘 있었던 일을 하나하나 이야기한다."},
         {"when": "branch:未", "label": "일지·월지 未", "text": "투덜대면서 해 달라는 것을 다 해 준다."},
         {"when": "branch:巳", "label": "일지·월지 巳", "text": "잔소리를 하면서 손은 벌써 하고 있다."},
         {"when": "elgroup:土:식상", "label": "土 식상", "text": "말 대신 돈과 밥으로 준다 — 입금이 마음이다."},
@@ -235,14 +235,14 @@
     },
     {
       "id": "after_fight",
-      "situation": "다툰 뒤에",
+      "situation": "싸운 뒤에",
       "topics": ["fight", "love"],
       "reactions": [
         {"when": "element:火:excess", "label": "火 많음", "text": "\"왜 상했는지 빨리 말해, 풀고 가자\" 하고 그 자리에서 태워 없앤다."},
         {"when": "element:水:excess", "label": "水 많음", "text": "말없이 묻고 흘려보낸다."},
         {"when": "side:strong", "label": "신강 쪽", "text": "\"좋은 한 판이었어\" 하고 털어 낸다."},
         {"when": "side:weak", "label": "신약 쪽", "text": "이기고도 개운치 않아 밤에 혼자 되짚는다."},
-        {"when": "polarity:음", "label": "음간", "text": "울고 화해하고 다음 날 또 다툰다."},
+        {"when": "polarity:음", "label": "음간", "text": "울고 화해하고 다음 날 또 싸운다."},
         {"when": "polarity:양", "label": "양간", "text": "\"네가 이긴 걸로 하자\" 하고 접는다."}
       ],
       "reviewed": false
@@ -284,7 +284,7 @@
     },
     {
       "id": "dream_question",
-      "situation": "\"십 년 뒤 꿈이 뭐예요?\"라는 물음을 받았을 때",
+      "situation": "\"10년 뒤 꿈이 뭐예요?\"라는 물음을 받았을 때",
       "topics": ["self", "work"],
       "reactions": [
         {"when": "element:木:excess", "label": "木 많음", "text": "할 말이 줄줄이 나온다."},
@@ -302,7 +302,7 @@
         {"when": "elgroup:水:재성", "label": "水 재성", "text": "그럴 바에는 배우는 데 쓰고 더 벌겠다고 한다."},
         {"when": "elgroup:土:재성", "label": "土 재성", "text": "이미 하고 있고, 통장을 종류별로 나눠 놨다."},
         {"when": "elgroup:火:재성", "label": "火 재성", "text": "\"모아서 뭘 하게?\"가 먼저 나온다."},
-        {"when": "elgroup:木:재성", "label": "木 재성", "text": "십 년 뒤에 오를 것을 찾아 거기에 넣겠다고 한다."},
+        {"when": "elgroup:木:재성", "label": "木 재성", "text": "10년 뒤에 오를 것을 찾아 거기에 넣겠다고 한다."},
         {"when": "elgroup:金:재성", "label": "金 재성", "text": "알아서 빠져나가게 걸어 두고 잊어버린다."},
         {"when": "group:재성:absent", "label": "재성이 표면에 없음", "text": "\"그래, 해야지\" 하고 잊는다."}
       ],
@@ -353,7 +353,7 @@
         {"when": "element:金:excess", "label": "金 많음", "text": "\"많이 힘들었겠다. 근데 계속 울 수는 없잖아, 내일부터 이렇게 해 보자\" 하고는 공감했다고 믿는다."},
         {"when": "stem:乙", "label": "일간 乙", "text": "들어 주다가 \"근데 그건 네가 좀 그랬네\"를 슬쩍 넣는다."},
         {"when": "stem:丙", "label": "일간 丙", "text": "듣다가 먼저 운다."},
-        {"when": "element:土:excess", "label": "土 많음", "text": "끝까지 다 들어 주고 제 이야기는 안 한다."},
+        {"when": "element:土:excess", "label": "土 많음", "text": "끝까지 다 들어 주고 자기 이야기는 안 한다."},
         {"when": "stem:壬", "label": "일간 壬", "text": "\"그랬구나\" 하고 따지지 않는다."}
       ],
       "reviewed": false
@@ -389,7 +389,7 @@
       "topics": ["spend", "talk"],
       "reactions": [
         {"when": "stem:丙", "label": "일간 丙", "text": "뛰면 안 된다며 맨 뒤에 서 있다가 못 받고, 집에 와서 한 소리 듣는다."},
-        {"when": "stem:丁", "label": "일간 丁", "text": "하나를 받아 와서 제 사람 손에 쥐여 준다 — 본인은 안 먹는다."},
+        {"when": "stem:丁", "label": "일간 丁", "text": "하나를 받아 와서 자기 사람 손에 쥐여 준다 — 본인은 안 먹는다."},
         {"when": "stem:乙", "label": "일간 乙", "text": "두 개를 집었다가 눈치를 보고 하나를 슬쩍 내려놓는다."},
         {"when": "stem:辛", "label": "일간 辛", "text": "누가 두 개 집었다가 내려놓는 것을 보고 있다."},
         {"when": "group:관성:excess", "label": "관성 많음", "text": "줄이 어디서부터인지를 먼저 찾아서 그 끝에 선다."}
@@ -424,26 +424,26 @@
     },
     {
       "id": "fact_dispute",
-      "situation": "서로 다르게 알고 있는 것으로 말다툼이 붙었을 때",
+      "situation": "서로 다르게 알고 있는 것으로 말싸움이 붙었을 때",
       "topics": ["fight", "talk"],
       "reactions": [
         {"when": "sinsal:현침", "label": "현침", "text": "누가 이기느냐보다 무엇이 맞는지가 궁금해서 찾아본다."},
-        {"when": "sinsal:양인", "label": "양인", "text": "맞는 것이 나오면 제 말이 틀렸어도 그걸로 끝낸다."},
-        {"when": "sinsal:괴강", "label": "괴강", "text": "일단 이겨서 제 쪽으로 정해 놓으려 한다."},
+        {"when": "sinsal:양인", "label": "양인", "text": "맞는 것이 나오면 자기 말이 틀렸어도 그걸로 끝낸다."},
+        {"when": "sinsal:괴강", "label": "괴강", "text": "일단 이겨서 자기 쪽으로 정해 놓으려 한다."},
         {"when": "sinsal:백호", "label": "백호", "text": "미루지 않고 지금 이 자리에서 끝을 보자고 한다."},
-        {"when": "sinsal:천덕귀인", "label": "천덕귀인", "text": "\"그런가 보다\" 하고 다투지 않고 넘어간다."},
+        {"when": "sinsal:천덕귀인", "label": "천덕귀인", "text": "\"그런가 보다\" 하고 싸우지 않고 넘어간다."},
         {"when": "sinsal:귀문관살", "label": "귀문관살", "text": "둘 다 아닌 것 같다고 혼자 생각하느라 말이 없다."}
       ],
       "reviewed": false
     },
     {
       "id": "kimjang_day",
-      "situation": "여럿이 모여 김장을 하기로 했을 때",
+      "situation": "여러 사람이 모여 김장을 하기로 했을 때",
       "topics": ["work", "family"],
       "reactions": [
         {"when": "seat:생지", "label": "일지가 寅申巳亥", "text": "\"총각김치는 어때? 물김치는?\" 하고 담글 것을 자꾸 늘린다."},
         {"when": "seat:왕지", "label": "일지가 子午卯酉", "text": "누가 정해 주기를 기다리며 가운데 앉아 있다가, 정해지면 끌고 간다."},
-        {"when": "seat:고지", "label": "일지가 辰戌丑未", "text": "장 볼 사람부터 제비로 뽑고, 쉬지 않고 해서 저녁 여덟 시에 끝낸다."}
+        {"when": "seat:고지", "label": "일지가 辰戌丑未", "text": "장 볼 사람부터 제비로 뽑고, 쉬지 않고 해서 저녁 8시에 끝낸다."}
       ],
       "reviewed": false
     },
@@ -471,7 +471,7 @@
     },
     {
       "id": "boss_long_advice",
-      "situation": "윗사람이 근거 없는 훈수를 길게 늘어놓을 때",
+      "situation": "윗사람이 근거 없는 잔소리를 길게 늘어놓을 때",
       "topics": ["work", "talk"],
       "reactions": [
         {"when": "group:재성:excess", "label": "재성 많음", "text": "삼 분 안에 정중하게 선을 긋는다."},
@@ -494,7 +494,7 @@
         {"when": "branch:午", "label": "일지·월지 午", "text": "깊이 빠졌다가 한 번 틀어지면 다시는 안 한다."},
         {"when": "branch:未", "label": "일지·월지 未", "text": "겁이 나서 아예 시작을 하지 않는다."},
         {"when": "branch:戌", "label": "일지·월지 戌", "text": "끌려다니는 것 같으면 그날로 끊어 버린다."},
-        {"when": "branch:申", "label": "일지·월지 申", "text": "운동이나 배움처럼 저를 키우는 것에만 빠진다."},
+        {"when": "branch:申", "label": "일지·월지 申", "text": "운동이나 배움처럼 자기를 키우는 것에만 빠진다."},
         {"when": "branch:酉", "label": "일지·월지 酉", "text": "현실을 잠깐 잊게 해 주는 이야기에 빠진다."},
         {"when": "branch:亥", "label": "일지·월지 亥", "text": "탈이 날 만한 것은 멀찍이 돌아서 간다."}
       ],
@@ -502,7 +502,7 @@
     },
     {
       "id": "meal_habit",
-      "situation": "끼니를 챙기는 방식",
+      "situation": "식사를 챙기는 방식",
       "topics": ["eat", "rest"],
       "reactions": [
         {"when": "branch:子", "label": "일지·월지 子", "text": "밖에서는 가려 먹고 집에 와서 편히 먹는다."},
@@ -515,7 +515,7 @@
         {"when": "branch:未", "label": "일지·월지 未", "text": "물만 빼고 무엇이든 맛있게 잘 먹는다."},
         {"when": "branch:申", "label": "일지·월지 申", "text": "몸이 원하는 것을 알아서 챙겨 먹는다."},
         {"when": "branch:酉", "label": "일지·월지 酉", "text": "조금씩 자주, 입에 맞는 것만 먹는다."},
-        {"when": "branch:戌", "label": "일지·월지 戌", "text": "무엇이든 정해 둔 시각에 먹는다."},
+        {"when": "branch:戌", "label": "일지·월지 戌", "text": "무엇이든 정해 둔 시간에 먹는다."},
         {"when": "branch:亥", "label": "일지·월지 亥", "text": "잘 먹고 바로 누워도 탈이 없다."}
       ],
       "reviewed": false
@@ -534,20 +534,20 @@
     },
     {
       "id": "drawing_people",
-      "situation": "사람이 곁에 모이는 방식",
+      "situation": "사람이 옆에 모이는 방식",
       "topics": ["talk", "love"],
       "reactions": [
         {"when": "element:火:excess", "label": "火 많음", "text": "온 힘을 써서 사람을 불러 모은다."},
         {"when": "element:水:excess", "label": "水 많음", "text": "가만히 있는데 사람이 와서 쉬다 간다."},
         {"when": "element:土:excess", "label": "土 많음", "text": "이 사람과 저 사람을 이어 주다 보니 가운데 있게 된다."},
-        {"when": "element:金:excess", "label": "金 많음", "text": "차례를 정해 주고 정리해 주다 보니 곁에 남는다."},
-        {"when": "element:木:excess", "label": "木 많음", "text": "귀엽게 보여서 둘레에서 먼저 챙겨 준다."}
+        {"when": "element:金:excess", "label": "金 많음", "text": "순서를 정해 주고 정리해 주다 보니 옆에 남는다."},
+        {"when": "element:木:excess", "label": "木 많음", "text": "귀엽게 보여서 주변에서 먼저 챙겨 준다."}
       ],
       "reviewed": false
     },
     {
       "id": "slow_car",
-      "situation": "시속 삼십으로만 가는 차를 받았을 때",
+      "situation": "시속 30km로만 가는 차를 받았을 때",
       "topics": ["work", "self"],
       "reactions": [
         {"when": "lean:정", "label": "정 계열 십성이 대부분", "text": "\"길만 뚫려 있으면 되지\" 하고 그대로 간다."},
@@ -562,7 +562,7 @@
       "topics": ["family", "talk"],
       "reactions": [
         {"when": "god:정인", "label": "정인", "text": "가만히 앉아 받아먹는 것만으로 귀엽다는 말을 듣는다."},
-        {"when": "god:편인", "label": "편인", "text": "재주를 하나 부려서 손뼉을 받는다."},
+        {"when": "god:편인", "label": "편인", "text": "재주를 하나 부려서 박수를 받는다."},
         {"when": "group:식상:excess", "label": "식상 많음", "text": "웃겨서 귀염받고, 웃겼는지를 꼭 확인한다."}
       ],
       "reviewed": false

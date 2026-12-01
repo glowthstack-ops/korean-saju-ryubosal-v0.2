@@ -4865,8 +4865,8 @@ def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list
             errors.append(f"{head}: {name} daily 줄은 놀림(tease)만 된다")
         if len(it.text) > _SCENE_BANK_DAILY_MAX:
             errors.append(f"{head}: {name} daily 줄 {len(it.text)}자 > {_SCENE_BANK_DAILY_MAX}")
-        if not (it.text.endswith("쪽.") or "쪽 —" in it.text):
-            errors.append(f"{head}: {name} daily 줄이 '~쪽.' 꼴이 아님 — {it.text}")
+        if not it.text.endswith("사람."):
+            errors.append(f"{head}: {name} daily 줄이 '~사람.' 꼴이 아님 — {it.text}")
         for term in _FLOW_BRIEF_TERMS:
             if term in it.text:
                 errors.append(f"{head}: {name} daily 줄에 명리 용어 '{term}'")

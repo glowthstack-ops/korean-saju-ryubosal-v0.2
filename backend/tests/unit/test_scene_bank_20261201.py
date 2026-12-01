@@ -77,11 +77,11 @@ def test_bank_passes_schema_and_lint(bank) -> None:
     (lambda it: it.__setitem__("topics", ["money", "돈"]), "없는 영역"),
     (lambda it: it.__setitem__("topics", ["intimacy"]), "love 영역과 함께"),
     (lambda it: it.__setitem__("topics", ["luck"]), "luck 줄은"),
-    (lambda it: it.__setitem__("text", "반드시 먼저 연락하는 쪽."), "단정 어휘"),
-    (lambda it: it.__setitem__("text", "일간이 강해서 먼저 연락을 안 하는 쪽."), "명리 용어"),
-    (lambda it: it.__setitem__("text", "해고 통보를 받고도 먼저 연락은 안 하는 쪽."), "닥치는 일"),
-    (lambda it: it.__setitem__("text", "가" * 79 + "쪽."), "자 > 80"),
-    (lambda it: it.__setitem__("text", "외롭다면서 먼저 연락은 하지 않는다."), "'~쪽.' 꼴"),
+    (lambda it: it.__setitem__("text", "반드시 먼저 연락하는 사람."), "단정 어휘"),
+    (lambda it: it.__setitem__("text", "일간이 강해서 먼저 연락을 안 하는 사람."), "명리 용어"),
+    (lambda it: it.__setitem__("text", "해고 통보를 받고도 연락은 안 하는 사람."), "닥치는 일"),
+    (lambda it: it.__setitem__("text", "가" * 78 + "사람."), "자 > 80"),
+    (lambda it: it.__setitem__("text", "외롭다면서 먼저 연락은 하지 않는다."), "'~사람.' 꼴"),
     (lambda it: it.__setitem__("kind", "scene"), "놀림(tease)만"),
 ])
 def test_lint_catches_bad_lines(bank, mutate, needle: str) -> None:

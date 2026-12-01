@@ -211,7 +211,7 @@ from saju_engines.relationship_hints import (
 )
 from saju_engines.relationship_tendency import relationship_tendency_lines
 from saju_engines.rewriter import QueryAssessment, assess
-from saju_engines.scene_bank import scene_aside_block, topics_for_domain
+from saju_engines.scene_bank import is_body_complaint, scene_aside_block, topics_for_domain
 from saju_engines.scene_vocab import find_on_off_claims
 from saju_engines.selection_intent import detect_selection_query
 from saju_engines.shadow_scoring import domain_to_expression_key
@@ -8464,6 +8464,9 @@ def chat(
             topics_for_domain(
                 intent.domain.value, with_luck=intent.time_range is not None,
                 food=bool(intent.food_question),
+                # 몸이 불편하다는 말이 든 질문에는 먹는 버릇 줄을 싣지 않는다 — 도메인 분류가
+                # 환경(로컬 분류 모델 유무)에 따라 달라져도 같게 동작하도록 문자열로 막는다.
+                body_complaint=is_body_complaint(question),
             ),
             minor=_minor_dir is not None, seed=today.toordinal(),
         ))

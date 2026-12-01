@@ -583,8 +583,23 @@ DOMAIN_LEAD: dict[str, str] = {
 }
 
 
+#: 몸이 불편하다는 말의 표지 — 이 말이 든 질문에는 먹는 버릇 줄을 싣지 않는다(무거운 주제).
+#: 도메인 분류가 환경(로컬 분류 모델 유무)에 따라 달라질 수 있어 문자열로 한 번 더 막는다.
+BODY_COMPLAINT_CUES: tuple[str, ...] = (
+    "아프", "아파", "아픈", "안 좋", "안좋", "체했", "체한", "소화", "배탈", "설사", "더부룩",
+    "속이 ", "위가 ", "장이 ", "병원", "약을", "약 먹", "수술", "증상", "진단", "치료", "통증",
+)
+
+
+def is_body_complaint(question: str | None) -> bool:
+    """질문에 몸이 불편하다는 말이 들었는가 — 먹는 버릇 줄을 뺄지 정하는 데만 쓴다."""
+    text = question or ""
+    return any(cue in text for cue in BODY_COMPLAINT_CUES)
+
+
 def topics_for_domain(
     domain: str | None, *, with_luck: bool = False, food: bool = False,
+    body_complaint: bool = False,
 ) -> frozenset[str]:
     """도메인 값(`Domain` 의 문자열)에 맞는 영역 집합 — 대상이 아니면 빈 집합.
 
@@ -593,10 +608,15 @@ def topics_for_domain(
         with_luck: 운의 시기를 묻는 질문이면 참 — '~의 운이 들어오면' 줄(luck)을 함께 고른다.
         food: 음식·끼니를 고르는 질문이면 참 — 먹는 버릇 줄(eat)만 고른다(도메인이 무엇이든).
             건강 질문에는 먹는 버릇 줄을 싣지 않는다(무거운 주제).
+        body_complaint: 질문에 몸이 불편하다는 말이 들었으면 참(`is_body_complaint`) — 먹는 버릇
+            줄을 뺀다. 음식 질문이면 블록 자체가 나가지 않는다.
     """
     if food:
-        return frozenset() if str(domain or "") == "health" else frozenset({"eat"})
+        blocked = body_complaint or str(domain or "") == "health"
+        return frozenset() if blocked else frozenset({"eat"})
     base = DOMAIN_TOPICS.get(str(domain or ""), frozenset())
+    if body_complaint:
+        base = base - {"eat"}
     return base | {"luck"} if base and with_luck else base
 
 
@@ -617,6 +637,7 @@ def daily_lines_for(prefix: str, key: str) -> list[str]:
 __all__ = [
     "ASIDE_HEADER",
     "ASIDE_USE_RULE",
+    "BODY_COMPLAINT_CUES",
     "DOMAIN_LEAD",
     "DOMAIN_TOPICS",
     "KINDS",
@@ -626,6 +647,7 @@ __all__ = [
     "chart_facts",
     "contrast_lines",
     "daily_lines_for",
+    "is_body_complaint",
     "load_bank",
     "matched_items",
     "scene_aside_block",
