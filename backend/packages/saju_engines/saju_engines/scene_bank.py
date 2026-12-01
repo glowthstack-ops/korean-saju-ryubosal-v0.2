@@ -17,6 +17,11 @@
 - `when` 은 엔진이 이미 판정한 값(일간·지지·십성군 가시 글자 수·강약 등급·신살·공망·원국 관계)과
   글자의 있고 없음만 읽는다. 새 성립 판정을 만들지 않는다.
 - 미성년 세션에는 `intimacy` 영역 줄을 내지 않는다(docs/08 G2 보호 규칙).
+
+4차(2026-12-01, 같은 문서 §13): 영역 `eat`(먹는 버릇 — 성향 질문·음식 질문에만, 건강 질문 제외)와
+조건 `seat`·`many`(지지의 세 단계)·`season`(월지의 계절)·`lean`(편·정 계열 쏠림)·`anyclash` 를
+더했다.
+두 사람 사이의 결은 `pair_bank` 가 맡는다.
 """
 
 from __future__ import annotations
@@ -37,7 +42,7 @@ _INTERP_DIR = Path(__file__).resolve().parents[3] / "dictionaries" / "interpreta
 #: 생활 영역 태그(전체 규격 — 사전 lint 가 이 집합만 허용한다).
 TOPICS: tuple[str, ...] = (
     "self", "money", "work", "love", "family", "rest", "fight", "study", "spend", "talk", "luck",
-    "intimacy",
+    "intimacy", "eat",
 )
 #: 줄 종류 — 직설 장면·놀림·대하는 법·권하는 행동.
 KINDS: tuple[str, ...] = ("scene", "tease", "treat", "advice")
@@ -50,6 +55,9 @@ MINOR_BLOCKED_TOPIC = "intimacy"
 MAX_ASIDE_TEASES = 4
 MAX_ASIDE_OTHERS = 4
 MAX_ASIDE_CONTRASTS = 1
+#: 나란히 보기 한 상황에서 싣는 반응 수 상한 — 이 명식의 반응은 모두 싣고, 견줄 다른 반응으로
+#: 채운다(12지지처럼 반응이 많은 상황이 블록을 덮지 않게 한다).
+MAX_CONTRAST_REACTIONS = 5
 #: 한 대상(같은 when)에서 한 번에 고르는 줄 수 상한 — 한 대상이 블록을 다 차지하지 않게 한다.
 MAX_PER_SUBJECT = 2
 
@@ -72,6 +80,24 @@ _TRIAD_OF_WANG: dict[str, tuple[str, str]] = {
 _COMBINE_TYPES = frozenset({"six_combination", "half_harmony", "three_harmony", "stem_combination"})
 #: `hapmany` 기준 — 원국에 성립한 합(육합·반합·삼합·천간합)이 이 수 이상.
 HAP_MANY_MIN = 3
+#: 지지의 세 단계(2026-12-01 4차) — 일을 벌이는 글자(생지)·가운데서 받는 글자(왕지)·매듭짓는
+#: 글자(고지). 형(刑) 판정과 별개로 글자의 있고 없음만 센다.
+_PHASE_BRANCHES: dict[str, str] = {"생지": "寅申巳亥", "왕지": "子午卯酉", "고지": "辰戌丑未"}
+#: `many:` 기준 — 원국 지지 가운데 같은 단계 글자가 이 수 이상(중복 포함).
+PHASE_MANY_MIN = 3
+#: 월지 → 태어난 계절.
+_SEASON_BRANCHES: dict[str, str] = {
+    "봄": "寅卯辰", "여름": "巳午未", "가을": "申酉戌", "겨울": "亥子丑",
+}
+#: `lean:` 의 두 갈래 — 편 계열(치우친 쪽)·정 계열(반듯한 쪽) 십성.
+_LEAN_GODS: dict[str, frozenset[str]] = {
+    "편": frozenset({"편인", "편관", "편재", "겁재", "상관"}),
+    "정": frozenset({"정인", "정관", "정재", "비견", "식신"}),
+}
+#: `lean:` 기준 — 일간을 뺀 드러난 십성(천간 3 + 지지 본기 4 = 7개, 시주 미상이면 5개) 가운데 한
+#: 갈래가 이 수 이상. 2026-12-01 데굴님 승인 기준(7개 중 5개 · 5개 중 4개).
+LEAN_MIN_FULL = 5
+LEAN_MIN_NO_HOUR = 4
 #: `yinyang:` 기준 — 드러난 글자 가운데 한쪽 음양이 이 비율 이상(8글자면 6개, 시주 미상 6글자면
 #: 5개).
 YINYANG_LEAN_RATIO = 0.75
@@ -90,6 +116,7 @@ _ATOM_PATTERNS: tuple[str, ...] = (
     r"yinyang:(양|음)",
     r"inout:(yin_yang|yang_yin)",
     rf"(clash|wonjin|gwimun):[{_BRANCHES}]{{2}}",
+    r"anyclash",
     r"stemclash",
     r"punish(:인사신)?",
     r"harmony:full",
@@ -99,6 +126,10 @@ _ATOM_PATTERNS: tuple[str, ...] = (
     r"void:(year|month|hour)",
     r"even",
     r"pillarflow(:split)?",
+    r"seat:(생지|왕지|고지)",
+    r"many:(생지|왕지|고지)",
+    r"season:(봄|여름|가을|겨울)",
+    r"lean:(편|정)",
 )
 #: `when` 문법 — 조건 낱개를 '+' 로 이으면 모두 성립해야 한다. 말맛 사전과 나란히 보기가 같이 쓴다.
 WHEN_RE = re.compile(rf"^({'|'.join(_ATOM_PATTERNS)})(\+({'|'.join(_ATOM_PATTERNS)}))*$")
@@ -134,6 +165,7 @@ class ChartFacts:
     yinyang_lean: str | None
     inout: str | None
     even: bool
+    lean: str | None = None  # 편 계열·정 계열 쏠림('편'/'정')
 
 
 def chart_facts(result: ManseV2Result) -> ChartFacts | None:
@@ -170,6 +202,12 @@ def chart_facts(result: ManseV2Result) -> ChartFacts | None:
     inout: str | None = None
     if len(outer) == 4 and sum(1 for m in outer if m == other) >= 3:
         inout = "yin_yang" if polarity == "음" else "yang_yin"
+    visible = tuple(_sv._visible_ten_gods(result))
+    lean_min = LEAN_MIN_FULL if hour is not None else LEAN_MIN_NO_HOUR
+    god_lean: str | None = None
+    for side, gods in _LEAN_GODS.items():
+        if sum(1 for _pos, tg in visible if tg in gods) >= lean_min:
+            god_lean = side
     force = result.force_analysis
     even = bool(
         hour is not None and force is not None and force.strength.has_all_elements and not excess
@@ -185,7 +223,7 @@ def chart_facts(result: ManseV2Result) -> ChartFacts | None:
         side=_sv._strength_side(result),
         day_element=pillars.day.stem_element,
         counts=dict(group_visible_counts(result)),
-        visible=tuple(_sv._visible_ten_gods(result)),
+        visible=visible,
         day_god=pillars.day.branch_main_ten_god or "",
         month_god=(pillars.month.branch_main_ten_god or "") if pillars.month is not None else "",
         hour_gods=tuple(
@@ -208,6 +246,7 @@ def chart_facts(result: ManseV2Result) -> ChartFacts | None:
         yinyang_lean=lean,
         inout=inout,
         even=even,
+        lean=god_lean,
     )
 
 
@@ -262,6 +301,8 @@ def _atom_holds(atom: str, f: ChartFacts) -> bool:  # noqa: PLR0911, PLR0912 —
         return f.inout == rest
     if kind == "clash":
         return frozenset(rest) in f.clash_pairs
+    if kind == "anyclash":
+        return bool(f.clash_pairs)
     if kind in ("wonjin", "gwimun"):
         name = "원진" if kind == "wonjin" else "귀문관살"
         return name in f.sinsal and all(ch in f.branches for ch in rest)
@@ -289,6 +330,14 @@ def _atom_holds(atom: str, f: ChartFacts) -> bool:  # noqa: PLR0911, PLR0912 —
             return True
         mg, dg = _GROUP_OF.get(f.month_god), _GROUP_OF.get(f.day_god)
         return bool(mg and dg and mg != dg)
+    if kind == "seat":
+        return f.day_branch in _PHASE_BRANCHES[rest]
+    if kind == "many":
+        return sum(1 for b in f.branches if b in _PHASE_BRANCHES[rest]) >= PHASE_MANY_MIN
+    if kind == "season":
+        return bool(f.month_branch) and f.month_branch in _SEASON_BRANCHES[rest]
+    if kind == "lean":
+        return f.lean == rest
     return False
 
 
@@ -298,12 +347,16 @@ def when_holds(when: str, facts: ChartFacts) -> bool:
 
 
 _ATOM_LABELS: dict[str, str] = {
-    "stemclash": "천간충", "punish": "형", "punish:인사신": "寅巳申 형",
+    "stemclash": "천간충", "anyclash": "지지충", "punish": "형", "punish:인사신": "寅巳申 형",
     "harmony:full": "삼합 완성",
     "hapmany": "합이 여럿", "even": "오행이 고른 명식", "pillarflow": "기둥의 흐름",
     "pillarflow:split": "월지·일지의 결이 다름", "side:weak": "신약 쪽", "side:strong": "신강 쪽",
     "inout:yin_yang": "일간은 음·바깥 기둥은 양", "inout:yang_yin": "일간은 양·바깥 기둥은 음",
     "void:year": "연주 공망", "void:month": "월주 공망", "void:hour": "시주 공망",
+    "seat:생지": "일지가 寅申巳亥", "seat:왕지": "일지가 子午卯酉", "seat:고지": "일지가 辰戌丑未",
+    "many:생지": "寅申巳亥가 셋 이상", "many:왕지": "子午卯酉가 셋 이상",
+    "many:고지": "辰戌丑未가 셋 이상",
+    "lean:편": "편 계열 십성이 대부분", "lean:정": "정 계열 십성이 대부분",
 }
 _STATE_KO = {"excess": "많음", "absent": "표면에 없음"}
 _HEAD_KO = {
@@ -330,6 +383,8 @@ def atom_label(atom: str) -> str:
         return f"{rest}의 글자가 많음"
     if kind == "clash":
         return f"{rest[0]}{rest[1]}충"
+    if kind == "season":
+        return f"{rest}에 태어남"
     head = _HEAD_KO.get(kind, "")
     return f"{head} {rest}".strip()
 
@@ -432,9 +487,16 @@ def contrast_lines(
             ordered += tier[shift:] + tier[:shift]
     out: list[str] = []
     for _n, item, mine in ordered[:limit]:
+        reactions = item["reactions"]
+        if len(reactions) > MAX_CONTRAST_REACTIONS:
+            others = [r for r in reactions if r["when"] not in mine]
+            room = max(MAX_CONTRAST_REACTIONS - len(mine), 1)
+            start = seed % len(others) if others else 0
+            keep = {r["when"] for r in (others[start:] + others[:start])[:room]} | mine
+            reactions = [r for r in reactions if r["when"] in keep]
         parts = [
             f"{'이 명식(' + r['label'] + ')' if r['when'] in mine else r['label']} → {r['text']}"
-            for r in item["reactions"]
+            for r in reactions
         ]
         out.append(f"- 나란히 보기 — {item['situation']}: " + " / ".join(parts))
     return out
@@ -475,6 +537,8 @@ def scene_aside_block(
     items = matched_items(result, topics, minor=minor)
 
     center = lead or next((v for v in DOMAIN_LEAD.values() if v in topics), None)
+    if center is None and len(topics) == 1:
+        center = next(iter(topics))
 
     def choose(pool: list[dict], limit: int) -> list[dict]:
         # 첫 영역 태그가 질문의 중심 영역인 줄(그 영역을 겨냥해 쓴 줄)을 가장 먼저, 이어서 질문
@@ -508,7 +572,7 @@ DOMAIN_TOPICS: dict[str, frozenset[str]] = {
     "career": frozenset({"work", "study"}),
     "relationship": frozenset({"love", "family", "fight"}),
     "education": frozenset({"study"}),
-    "general": frozenset({"self", "talk", "rest", "family"}),
+    "general": frozenset({"self", "talk", "rest", "family", "eat"}),
 }
 
 
@@ -519,13 +583,19 @@ DOMAIN_LEAD: dict[str, str] = {
 }
 
 
-def topics_for_domain(domain: str | None, *, with_luck: bool = False) -> frozenset[str]:
+def topics_for_domain(
+    domain: str | None, *, with_luck: bool = False, food: bool = False,
+) -> frozenset[str]:
     """도메인 값(`Domain` 의 문자열)에 맞는 영역 집합 — 대상이 아니면 빈 집합.
 
     Args:
         domain: 'wealth'·'career'·'relationship'·'education'·'general' 등.
         with_luck: 운의 시기를 묻는 질문이면 참 — '~의 운이 들어오면' 줄(luck)을 함께 고른다.
+        food: 음식·끼니를 고르는 질문이면 참 — 먹는 버릇 줄(eat)만 고른다(도메인이 무엇이든).
+            건강 질문에는 먹는 버릇 줄을 싣지 않는다(무거운 주제).
     """
+    if food:
+        return frozenset() if str(domain or "") == "health" else frozenset({"eat"})
     base = DOMAIN_TOPICS.get(str(domain or ""), frozenset())
     return base | {"luck"} if base and with_luck else base
 

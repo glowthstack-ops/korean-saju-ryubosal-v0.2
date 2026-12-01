@@ -164,6 +164,7 @@ from saju_engines.overseas_work import (
     overseas_year_signals,
     render_overseas_block,
 )
+from saju_engines.pair_bank import pair_aside_block
 from saju_engines.period_fortune_signals import (
     annotate_period_fortune,
     select_period_candidates,
@@ -5227,6 +5228,13 @@ def _compat_prompt_block(
     # 두 사람 각각의 관계 결(2026-10-29 관계 강의 — 비낙인, 명식 근거).
     lines += relationship_tendency_lines(result, "본인")
     lines += relationship_tendency_lines(partner_result, partner_label)
+    # 두 사람 사이 한마디(2026-12-01 말맛 사전 4차, EXTERNAL_TEXT_GAP_CHOI_LIVE.md §13) — 두 일간
+    # 조합, 일지끼리·띠끼리의 합·충·원진·귀문처럼 엔진 표에 있는 관계만 읽어 고른 말맛 재료다(최대
+    # 3줄).
+    # 서술 전용 — 위 궁합 신호의 보완·마찰 수와 끌림 등급은 그대로다. 줄은 날짜로 돌린다.
+    _pair = pair_aside_block(result, partner_result, seed=today.toordinal())
+    if _pair:
+        lines += ["", *_pair]
     # 상대 결혼·인연 신호 창(2026-11-07 데굴님 "동반자 궁합에 결혼 인연 신호") — 로맨스 관계에만,
     # 상대 세운만 점수화(연 단위, 개인화 없음). 실패해도 궁합 블록을 막지 않는다.
     if romantic:
@@ -8453,7 +8461,10 @@ def chat(
     if result is not None:
         trailing.extend(scene_aside_block(
             result,
-            topics_for_domain(intent.domain.value, with_luck=intent.time_range is not None),
+            topics_for_domain(
+                intent.domain.value, with_luck=intent.time_range is not None,
+                food=bool(intent.food_question),
+            ),
             minor=_minor_dir is not None, seed=today.toordinal(),
         ))
     if _minor_dir is not None:

@@ -1564,6 +1564,25 @@ class SceneBankFile(_AliasModel):
     items: list[SceneBankItem] = Field(min_length=1)
 
 
+class PairBankItem(_AliasModel):
+    """두 사람 사이 한마디 1줄 (interpretations/pair_bank.json, 2026-12-01 4차).
+
+    when = 두 명식 사이의 조건(`pair_bank.PAIR_WHEN_RE` — 낱개 하나), kind = 직설·놀림·대하는 법·
+    권하는 행동.
+    """
+
+    when: str
+    kind: Literal["scene", "tease", "treat", "advice"]
+    text: str = Field(min_length=10)
+
+
+class PairBankFile(_AliasModel):
+    version: str
+    note: str | None = None
+    reviewed: bool
+    items: list[PairBankItem] = Field(min_length=1)
+
+
 class FlowBriefChip(_AliasModel):
     """요약 칸 한 축의 짧은 구 — 잘 풀리는 쪽(good)·조심할 쪽(watch)."""
 
@@ -3440,6 +3459,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/spouse_palace_tendency.json": SpousePalaceTendencyFile,
     "interpretations/contrast_scenes.json": ContrastScenesFile,
     "interpretations/scene_bank.json": SceneBankFile,
+    "interpretations/pair_bank.json": PairBankFile,
     "interpretations/flow_brief_text.json": FlowBriefFile,
     "interpretations/relations_text.json": RelationsTextFile,
     "interpretations/sinsal_text.json": SinsalTextFile,
@@ -4865,6 +4885,32 @@ def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list
     return errors
 
 
+def _lint_pair_bank(file: PairBankFile) -> list[str]:
+    """pair_bank.json — when 문법, 두 글자 조건의 정렬 표기(같은 조합을 두 표기로 두지 않는다),
+    같은 줄 중복 금지, 단정 어휘·진단명·낙인 어휘 금지."""
+    from .pair_bank import PAIR_WHEN_RE, canonical_pair  # 지역 import — 순환 의존 회피
+
+    head = "interpretations/pair_bank.json"
+    orders = {"stems": "甲乙丙丁戊己庚辛壬癸", "elems": "木火土金水"}
+    errors: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    for n, it in enumerate(file.items):
+        name = f"[{n}] {it.when}"
+        if not PAIR_WHEN_RE.match(it.when):
+            errors.append(f"{head}: {name} when 문법 오류")
+            continue
+        kind, _, rest = it.when.partition(":")
+        if kind in orders and canonical_pair(rest, orders[kind]) != rest:
+            errors.append(f"{head}: {name} 두 글자는 정해진 순서로 적는다 — {rest}")
+        if (it.when, it.text) in seen:
+            errors.append(f"{head}: {name} 같은 줄이 중복")
+        seen.add((it.when, it.text))
+        fields: list[tuple[str, str | None]] = [(it.kind, it.text)]
+        errors.extend(_scene_text_errors(head, name, fields))
+        errors.extend(_stigma_errors(head, name, fields))
+    return errors
+
+
 def _lint_flow_brief(file: FlowBriefFile, directory: Path) -> list[str]:
     """flow_brief_text.json — 십성 10 커버리지, 축 구성이 문구 사전 `god_axes` 와 일치, 명리 용어·
     단정 어휘·진단명 금지, 한마디 길이 상한, `{when}` 외 자리표시자 금지, 놀림 제한."""
@@ -5609,6 +5655,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_contrast_scenes(parsed, directory))
         elif isinstance(parsed, SceneBankFile):
             errors.extend(_lint_scene_bank(parsed, directory))
+        elif isinstance(parsed, PairBankFile):
+            errors.extend(_lint_pair_bank(parsed))
         elif isinstance(parsed, ElementTraitsFile):
             errors.extend(_lint_element_traits(parsed))
         elif isinstance(parsed, ElementTenGodStyleFile):

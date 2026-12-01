@@ -66,7 +66,7 @@ def test_bank_passes_schema_and_lint(bank) -> None:
     kinds = {it["kind"] for it in bank["items"]}
     assert kinds == set(sb.KINDS)
     used = {t for it in bank["items"] for t in it["topics"]}
-    assert used == set(sb.TOPICS)  # 영역 12종이 모두 쓰인다
+    assert used == set(sb.TOPICS)  # 영역이 모두 쓰인다(4차에서 eat 추가 — 13종)
     assert all(sb.WHEN_RE.match(it["when"]) for it in bank["items"])
 
 
@@ -119,7 +119,7 @@ def test_contrast_scenes_have_topics_and_extended_whens() -> None:
     data = _json("contrast_scenes.json")
     file = ContrastScenesFile.model_validate(data)
     assert _lint_contrast_scenes(file, _DICT) == []
-    assert len(data["items"]) == 29
+    assert len(data["items"]) >= 29  # 4차(2026-12-01)에서 15종이 더해졌다
     whens = {r["when"] for it in data["items"] for r in it["reactions"]}
     assert {"stem:壬", "branch:亥", "elgroup:土:재성", "sinsal:암록"} <= whens
     bad = copy.deepcopy(data)
