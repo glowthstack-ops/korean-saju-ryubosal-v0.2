@@ -22,6 +22,10 @@
 조건 `seat`·`many`(지지의 세 단계)·`season`(월지의 계절)·`lean`(편·정 계열 쏠림)·`anyclash` 를
 더했다.
 두 사람 사이의 결은 `pair_bank` 가 맡는다.
+
+5차(2026-12-01, 같은 문서 §14 — 전화 상담 대조): 조건 `group:<군>:single`(표면 글자 딱 하나 —
+"없으면 고민도 없고, 한 글자 있으면 괴롭다")과 `luck:<군>`(기준일의 대운·세운에 그 십성군이 있음 —
+"왜 지금 그 마음이 드는가")을 더했다. `luck:` 은 호출자가 기준일을 넘길 때만 성립한다.
 """
 
 from __future__ import annotations
@@ -29,13 +33,18 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import date
 from functools import cache
 from pathlib import Path
 
+from saju_manse_core.calendar.sexagenary_cycle import year_ganzi
+from saju_shared_types.constants import main_hidden_stem, ten_god
+from saju_shared_types.enums import Stem
 from saju_shared_types.manse_result import ManseV2Result
 
 from . import period_v2_config
 from . import scene_vocab as _sv
+from .ipchun_boundary import sewoon_year_of_day
 
 _INTERP_DIR = Path(__file__).resolve().parents[3] / "dictionaries" / "interpretations"
 
@@ -106,7 +115,8 @@ _ATOM_PATTERNS: tuple[str, ...] = (
     rf"stem:[{_STEMS}]",
     rf"branch:[{_BRANCHES}]",
     rf"ilju:[{_STEMS}][{_BRANCHES}]",
-    rf"group:({'|'.join(_GROUPS)}):(excess|absent)",
+    rf"group:({'|'.join(_GROUPS)}):(excess|absent|single)",
+    rf"luck:({'|'.join(_GROUPS)})",
     rf"god:({'|'.join(_GODS)})",
     rf"(daygod|monthgod|hourgod):({'|'.join((*_GROUPS, *_GODS))})",
     r"element:[木火土金水]:(excess|absent)",
@@ -166,10 +176,54 @@ class ChartFacts:
     inout: str | None
     even: bool
     lean: str | None = None  # 편 계열·정 계열 쏠림('편'/'정')
+    #: 기준일의 대운·세운(천간·지지 본기)에 든 십성군 — 호출자가 기준일을 넘기지 않으면 빈 집합.
+    luck_groups: frozenset[str] = frozenset()
 
 
-def chart_facts(result: ManseV2Result) -> ChartFacts | None:
-    """명식에서 `when` 판정용 사실을 모은다 — 원국이 없으면 None."""
+def current_luck_groups(result: ManseV2Result | None, today: date | None) -> frozenset[str]:
+    """기준일의 대운·세운에 든 십성군(천간 + 지지 본기) — `luck:<군>` 조건의 사실.
+
+    대운은 `daewoon_table` 에서 기준일이 드는 줄의 십성(엔진 값)을 읽고, 세운은 입춘 기준 연도
+    (`sewoon_year_of_day`)의 간지를 달력 계산으로 얻어 일간 기준 십성으로 옮긴다. 월운·일운은 보지
+    않는다 — 고민이 드는 까닭을 말하는 층이라 10년·1년의 판만 본다.
+
+    Args:
+        result: 만세력 계산 결과(원국이 없으면 빈 집합).
+        today: 기준일(없으면 빈 집합 — `luck:` 조건은 성립하지 않는다).
+    """
+    if result is None or today is None or result.pillars is None:
+        return frozenset()
+    gods: list[str] = []
+    if result.luck_cycles is not None:
+        for d in result.luck_cycles.daewoon_table:
+            if d.approx_start_date <= today < d.approx_end_date:
+                gods += [d.stem_ten_god, d.branch_ten_god]
+                break
+    try:
+        day_master = Stem(result.pillars.day.stem)
+        stem, branch = year_ganzi(sewoon_year_of_day(today))
+        gods.append(_luck_ten_god(day_master, stem))
+        gods.append(_luck_ten_god(day_master, main_hidden_stem(branch)))
+    except (ValueError, KeyError):  # 달력·글자 변환 실패 — 세운 없이 대운만 본다
+        pass
+    return frozenset(g for g in (_GROUP_OF.get(str(x)) for x in gods) if g)
+
+
+def _luck_ten_god(day_master: Stem, target: Stem) -> str:
+    """일간 기준 십성 이름 — 같은 글자는 비견."""
+    return "비견" if day_master == target else str(ten_god(day_master, target).value)
+
+
+def chart_facts(
+    result: ManseV2Result, *, luck_groups: frozenset[str] = frozenset(),
+) -> ChartFacts | None:
+    """명식에서 `when` 판정용 사실을 모은다 — 원국이 없으면 None.
+
+    Args:
+        result: 만세력 계산 결과.
+        luck_groups: 기준일의 대운·세운에 든 십성군(`current_luck_groups`) — 넘기지 않으면
+            `luck:` 조건은 모두 불성립이다.
+    """
     from .love_type import group_visible_counts  # 지역 import — 순환 의존 회피
 
     pillars = result.pillars
@@ -247,6 +301,7 @@ def chart_facts(result: ManseV2Result) -> ChartFacts | None:
         inout=inout,
         even=even,
         lean=god_lean,
+        luck_groups=luck_groups,
     )
 
 
@@ -270,7 +325,10 @@ def _atom_holds(atom: str, f: ChartFacts) -> bool:  # noqa: PLR0911, PLR0912 —
         name, state = rest.split(":")
         if state == "excess":
             return f.counts.get(name, 0) >= LOVE_TYPE_COUNT_THRESHOLD
-        return f.hour_known and f.counts.get(name, 0) == 0
+        # 없음·한 글자는 시주를 알아야 말할 수 있다(시주에 그 군이 더 있을 수 있다).
+        return f.hour_known and f.counts.get(name, 0) == (1 if state == "single" else 0)
+    if kind == "luck":
+        return rest in f.luck_groups
     if kind == "god":
         count = sum(1 for _pos, tg in f.visible if tg == rest)
         seated = any(
@@ -358,7 +416,7 @@ _ATOM_LABELS: dict[str, str] = {
     "many:고지": "辰戌丑未가 셋 이상",
     "lean:편": "편 계열 십성이 대부분", "lean:정": "정 계열 십성이 대부분",
 }
-_STATE_KO = {"excess": "많음", "absent": "표면에 없음"}
+_STATE_KO = {"excess": "많음", "absent": "표면에 없음", "single": "표면에 한 글자"}
 _HEAD_KO = {
     "stem": "일간", "branch": "일지·월지", "ilju": "일주", "god": "", "daygod": "일지",
     "monthgod": "월지", "hourgod": "시주", "polarity": "", "yinyang": "", "clash": "",
@@ -379,6 +437,8 @@ def atom_label(atom: str) -> str:
         return f"{element} {group}"
     if kind == "polarity":
         return f"{rest}간"
+    if kind == "luck":
+        return f"지금 대운·세운에 {rest}"
     if kind == "yinyang":
         return f"{rest}의 글자가 많음"
     if kind == "clash":
@@ -411,11 +471,15 @@ def _specificity(when: str) -> tuple[int, int]:
 
 def matched_items(
     result: ManseV2Result, topics: set[str] | frozenset[str], *, minor: bool = False,
+    today: date | None = None,
 ) -> list[dict]:
-    """이 명식에서 성립하고 주어진 영역에 걸치는 말맛 사전 항목(사전 순서)."""
+    """이 명식에서 성립하고 주어진 영역에 걸치는 말맛 사전 항목(사전 순서).
+
+    `today` 를 넘기면 그 날의 대운·세운으로 `luck:` 조건을 판정한다(없으면 `luck:` 줄은 빠진다).
+    """
     if not period_v2_config.SCENE_BANK_ENABLED:
         return []
-    facts = chart_facts(result)
+    facts = chart_facts(result, luck_groups=current_luck_groups(result, today))
     if facts is None:
         return []
     out: list[dict] = []
@@ -512,7 +576,10 @@ ASIDE_USE_RULE = (
     "않고, "
     "놀린 뒤에 그 기질의 쓸모를 한마디 붙인다. ④건강·사고·상실·이별 통보처럼 무거운 질문이면 이 "
     "블록을 쓰지 않는다. ⑤'~의 운이 들어오면'으로 시작하는 줄은 위 자료에 그 운이 들어왔다고 적힌 "
-    "기간에만 쓴다 — 운이 왔는지를 스스로 판단하지 않는다. ⑥'나란히 보기'의 다른 쪽 반응으로 남의 "
+    "기간에만 쓴다 — 운이 왔는지를 스스로 판단하지 않는다. 다만 조건에 '지금 대운·세운에 ○○'이 "
+    "붙은 줄은 엔진이 기준일의 대운·세운을 확인한 줄이라 '요즘 그 마음이 드는 까닭'으로 그대로 "
+    "쓴다. "
+    "⑥'나란히 보기'의 다른 쪽 반응으로 남의 "
     "명식을 추정하지 않는다. ⑦이 줄들은 판정·점수의 근거가 아니다 — 문장을 그대로 옮기지 말고 질문 "
     "상황에 맞춰 풀어 쓴다."
 )
@@ -520,7 +587,7 @@ ASIDE_USE_RULE = (
 
 def scene_aside_block(
     result: ManseV2Result | None, topics: set[str] | frozenset[str], *,
-    minor: bool = False, seed: int = 0, lead: str | None = None,
+    minor: bool = False, seed: int = 0, lead: str | None = None, today: date | None = None,
 ) -> list[str]:
     """질문 영역에 맞춘 '곁들임 한마디' 블록 — 머리말·쓰는 법·줄 목록. 재료가 없으면 빈 목록.
 
@@ -531,10 +598,11 @@ def scene_aside_block(
         seed: 같은 명식·같은 영역에서도 줄이 돌도록 하는 값(날짜 서수·섹션 번호 등, 결정론).
         lead: 질문의 중심 영역(예: 재물 질문의 'money') — 이 영역을 겨냥해 쓴 줄을 가장 먼저 고른다.
             생략하면 `DOMAIN_LEAD` 에서 영역 집합에 맞는 값을 찾는다.
+        today: 기준일 — 넘기면 그 날의 대운·세운으로 `luck:` 조건 줄을 판정한다.
     """
     if result is None or not topics:
         return []
-    items = matched_items(result, topics, minor=minor)
+    items = matched_items(result, topics, minor=minor, today=today)
 
     center = lead or next((v for v in DOMAIN_LEAD.values() if v in topics), None)
     if center is None and len(topics) == 1:
@@ -646,6 +714,7 @@ __all__ = [
     "ChartFacts",
     "chart_facts",
     "contrast_lines",
+    "current_luck_groups",
     "daily_lines_for",
     "is_body_complaint",
     "load_bank",

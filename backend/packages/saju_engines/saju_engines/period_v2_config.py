@@ -239,6 +239,14 @@ SCENE_BANK_ENABLED: bool = (
     os.environ.get("SAJU_SCENE_BANK_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 답의 틀·상담 화법(2026-12-01 전화 상담 대조, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §14) —
+# 고르기·해낼 수 있나 질문의 답 순서(판단 먼저, 달 이야기는 뒤)와 화법 지시문 3종(바라는 답과
+# 판정이 다를 때·옆자리 제안·부딪친 이야기). 서술 전용 — 점수·사건 선별·달 배정 불관여. 끄면
+# 지시문과 적성 근거 덧붙임이 빠져 종전과 같다(파서의 표지 필드는 그대로 선다).
+COUNSEL_FRAME_ENABLED: bool = (
+    os.environ.get("SAJU_COUNSEL_FRAME_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 ENTRY_TENURE_NOTE_ENABLED: bool = (
     os.environ.get("SAJU_ENTRY_TENURE_NOTE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
@@ -411,6 +419,7 @@ def active_versions() -> dict[str, str | bool]:
         "scene_vocab_enabled": SCENE_VOCAB_ENABLED,
         "wealth_growth_enabled": WEALTH_GROWTH_ENABLED,
         "scene_bank_enabled": SCENE_BANK_ENABLED,
+        "counsel_frame_enabled": COUNSEL_FRAME_ENABLED,
         # LLM 재호출은 설계상 존재하지 않는다(요청당 1회 고정) — 계측 계약으로 못박는다.
         "llm_retry_policy": "none",
     }

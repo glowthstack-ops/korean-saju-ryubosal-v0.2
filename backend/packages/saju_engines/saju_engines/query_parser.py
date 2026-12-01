@@ -40,6 +40,7 @@ from saju_shared_types.intent import (
 )
 
 from .challenge_detect import is_challenge
+from .counsel_frame import has_field_cue, is_capability_question, is_choice_question
 from .job_change_report import asks_new_job_change, is_job_change_report, strip_job_change_report
 from .job_separation import is_job_separation
 from .overseas_work import JOB_KEYS_BY_KIND, PRIMARY_EVENT, detect_overseas_work
@@ -1592,6 +1593,18 @@ def parse_message(
             _last.career_field = True
             if _last.domain is not Domain.CAREER:
                 _last.domain = Domain.CAREER
+        # 답의 틀(2026-12-01) — 고르기·해낼 수 있나 질문 표지(문자열 판정). 도메인어가 없는 고르기
+        # 질문에 일·공부 쪽 낱말이 있으면('음악이랑 미술 중에 어떤 게 더 맞을까') 종합운이 아니라
+        # 직업 분석으로 본다 — 적성 근거가 실리게 한다. 시점·사건 키는 건드리지 않는다.
+        _frame_text = piece if len(pieces) > 1 else text
+        _last.choice_question = is_choice_question(_frame_text)
+        _last.capability_question = is_capability_question(_frame_text)
+        if (
+            _last.choice_question and _last.domain is Domain.GENERAL
+            and _last.query_type is QueryType.FORTUNE_OVERVIEW and has_field_cue(_frame_text)
+        ):
+            _last.domain = Domain.CAREER
+            _last.query_type = QueryType.DOMAIN_ANALYSIS
         # 12신살 방위 활용 질문(docs/18) — 목적·사용 방식 표시. 이사·여행(이동)은 기존 이사 방위
         # 경로를 유지하고 블록만 덧붙이며, 그 외 배치·시선·머리 질문은 Q10(개운·보완)으로 잡는다.
         _dp = detect_direction_purpose(piece)
