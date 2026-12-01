@@ -10,6 +10,8 @@
   원문 그대로다. 문장을 코드로 바꿔 쓰지 않는다(사전에 있는 문장만 보인다).
 - 같은 줄이 매일 보이지 않게 장면 줄과 놀림 줄을 날짜 서수로 돌린다(결정론). 일주마다 시작
   위치를 하나씩 밀어, 같은 날 모든 카드가 놀림 줄만 보이지 않게 한다.
+- 2026-12-01(§43): 말맛 사전(`scene_bank.json`)의 그 일주·일간·일지 놀림 줄을 같은 회전에 넣는다.
+  줄이 열 개 안팎으로 늘어 '더 보기'는 회전 순서로 이어지는 다음 세 줄만 싣는다.
 - 패널 요약 칸(§40)과 같은 방식으로 서비스가 응답 직전에 **현재 사전**으로 만들어 덧붙인다 —
   dict 버전·날짜 경계·스냅샷·Redis 보드와 무관하게 배포 즉시 보인다.
 - 문체 전용 — 점수·판정·사건 선별·채팅·리포트에 관여하지 않는다.
@@ -24,6 +26,9 @@ from pathlib import Path
 from typing import Any
 
 from saju_shared_types.daily_fortune import DailyIljuScene
+
+#: 카드에서 '더 보기'로 펼치는 줄 수 상한 — 오늘 한 줄 + 이만큼.
+MAX_MORE_LINES = 3
 
 _ILJU_PATH = (
     Path(__file__).resolve().parents[3] / "dictionaries" / "interpretations" / "ilju.json"
@@ -55,16 +60,44 @@ def ilju_scene(item: dict[str, Any], index: int, the_date: date) -> DailyIljuSce
     lines: list[tuple[str, str]] = [("scene", line) for line in scenes]
     if tease:
         lines.append(("tease", str(tease)))
+    # 말맛 사전(2026-12-01, docs/17 §43) — 그 일주·일간·일지의 놀림 줄을 같은 회전에 넣는다.
+    ganji = str(item["ganji"])
+    seen = {text for _kind, text in lines}
+    for extra in bank_teases(ganji):
+        if extra not in seen:
+            seen.add(extra)
+            lines.append(("tease", extra))
     pick = (the_date.toordinal() + index) % len(lines)
     kind, line = lines[pick]
     treat = item.get("dailyHowToTreat")
+    # 펼치면 보일 줄은 회전 순서로 이어지는 다음 줄들이다 — 줄이 많아져 전부 싣지 않는다.
+    more = [lines[(pick + step) % len(lines)][1] for step in range(1, len(lines))]
     return DailyIljuScene(
-        ilju=str(item["ganji"]),
+        ilju=ganji,
         line=line,
         kind="tease" if kind == "tease" else "scene",
-        more=[text for i, (_kind, text) in enumerate(lines) if i != pick],
+        more=more[:MAX_MORE_LINES],
         how_to_treat=str(treat) if treat else None,
     )
+
+
+def bank_teases(ganji: str) -> list[str]:
+    """말맛 사전에서 그 일주에 해당하는 오늘의 운세용 놀림 — 일주 → 일간 → 일지 순(중복 없이)."""
+    from .scene_bank import daily_lines_for  # 지역 import — 순환 의존 회피
+
+    out: list[str] = []
+    for prefix, key in (("ilju", ganji), ("stem", ganji[0]), ("branch", ganji[1])):
+        for text in daily_lines_for(prefix, key):
+            if text not in out:
+                out.append(text)
+    return out
+
+
+def stem_quips(stem: str) -> list[str]:
+    """일간 탭 한마디 후보 — 말맛 사전의 그 일간 놀림 줄(사전 순서)."""
+    from .scene_bank import daily_lines_for  # 지역 import
+
+    return daily_lines_for("stem", stem)
 
 
 def build_ilju_scenes(

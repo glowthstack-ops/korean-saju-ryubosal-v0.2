@@ -28,7 +28,7 @@ from saju_engines.daily_ilju_fortune import (
     load_daily_dicts,
     load_daily_dicts_for,
 )
-from saju_engines.daily_ilju_scene import build_ilju_scenes
+from saju_engines.daily_ilju_scene import build_ilju_scenes, stem_quips
 from saju_engines.daily_text_policy import sanitize_board
 from saju_engines.wealth_growth import daily_wealth_tip
 from saju_shared_types.constants import BRANCH_KO, STEM_KO
@@ -214,11 +214,20 @@ def _with_ilju_scenes(board: DailyFortuneBoard) -> DailyFortuneBoard:
 
 
 @lru_cache(maxsize=1)
-def _current_stem_tips() -> tuple[DailyStemTip, ...]:
-    """일간 10종의 고정 팁을 현재 사전으로 만든다 — 날짜와 무관(프로세스 캐시)."""
-    return tuple(
-        DailyStemTip(day_stem_ko=STEM_KO[stem], wealth_tip=daily_wealth_tip(stem)) for stem in Stem
-    )
+def _current_stem_tips(d: date | None = None) -> tuple[DailyStemTip, ...]:
+    """일간 10종의 팁을 현재 사전으로 만든다.
+
+    재물 팁은 날짜와 무관하게 고정이고, 일간 한마디(§43)는 말맛 사전의 그 일간 놀림 줄을 날짜
+    서수로 돌린다(일간마다 시작 위치를 하나씩 민다 — 결정론). 날짜가 없으면 한마디 없이 만든다.
+    """
+    tips: list[DailyStemTip] = []
+    for n, stem in enumerate(Stem):
+        quips = stem_quips(stem.value) if d is not None else []
+        tips.append(DailyStemTip(
+            day_stem_ko=STEM_KO[stem], wealth_tip=daily_wealth_tip(stem),
+            quip=quips[(d.toordinal() + n) % len(quips)] if d is not None and quips else None,
+        ))
+    return tuple(tips)
 
 
 def _with_stem_tips(board: DailyFortuneBoard) -> DailyFortuneBoard:
@@ -227,7 +236,7 @@ def _with_stem_tips(board: DailyFortuneBoard) -> DailyFortuneBoard:
     카드는 건드리지 않는다.
     """
     try:
-        tips = _current_stem_tips()
+        tips = _current_stem_tips(board.fortune_date)
     except Exception:  # noqa: BLE001 — 팁 조립 실패가 오늘의 운세 전체를 막으면 안 된다
         _logger.exception("daily stem tip overlay 실패 — 팁 없이 응답")
         return board

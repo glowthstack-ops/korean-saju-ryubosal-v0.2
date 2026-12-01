@@ -104,6 +104,7 @@ export interface DailyIljuScene {
 export interface DailyStemTip {
   day_stem_ko: string;
   wealth_tip: string;
+  quip?: string | null; // 일간 한마디(docs/17 §43) — 날짜로 도는 놀림 한 줄. 구 서버 응답은 없음
 }
 
 export interface DailyTop5 {

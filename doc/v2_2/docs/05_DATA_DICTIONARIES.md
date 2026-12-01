@@ -27,7 +27,8 @@ src/dictionaries/
     sinsal_text.json        # 신살 — 의미/발현 영역/주의점 (공포 조장 금지 톤)
     love_types.json         # 연애 유형 5종(십성군) — 심리·중시·공략·주의·부재 결, 분류기 love_type.py 서술 재료(2026-10-25), 사랑에 빠졌을 때·미련(2026-10-27)
     strength_traits.json      # 신강·신약 쪽별 장면·대하는 법·놀림 소재·대비 한 줄(강약 등급 7단계 → weak/balanced/strong, 2026-11-28 생활 장면 어휘 층)
-    contrast_scenes.json      # 같은 상황, 다른 반응 — 상황별 반응(when 문법 group:/god:, 2026-11-28 · element:/polarity:/side: 추가·상황 6종, 2026-11-30)
+    contrast_scenes.json      # 같은 상황, 다른 반응 — 상황별 반응(when 문법 group:/god:, 2026-11-28 · element:/polarity:/side: 추가·상황 6종, 2026-11-30) · topics·상황 29종·when 문법을 말맛 사전과 공용으로, 2026-12-01)
+    scene_bank.json           # 말맛 사전 — 대상별 직설 장면·놀림·대하는 법·권하는 행동 + 성립 조건(when)·생활 영역(topics), 질문 영역에 맞춰 곁들이는 재료(2026-12-01)
     element_traits.json       # 오행 5종 많음·표면에 없음 장면·권하는 행동·대하는 법·놀림 + 읽는 법(principle) — 타고난 치우침의 성향 서술(용신 보완 행동과 대상이 다름, 2026-11-30)
     element_ten_god_style.json # 오행 × 십성군 결 25칸 — 십성군이 선 오행에 따른 드러나는 방식 한 줄(십성군 '많음' 장면 줄에 병기, 2026-11-30)
     spouse_palace_tendency.json # 배우자궁(일지) 성향 보조 — 4인자·계절(2026-07-07) + 일지 본기 십성별 바라는 상대 7건·읽는 법(1.1.0, 2026-11-30)
@@ -313,6 +314,27 @@ compiled/
 - 점수층(실험 OFF): `detect_wealth_activations(natal_complement=True)` → '식상생재(원국 보완)'(원국 식상/재성 10%+ 한쪽 + 운 천간 다른 한쪽, 가중 0.10·기존 식상생재 중복 감쇠 공유). 엔진 `enable_wealth_natal_complement`, 플래그 `SAJU_WEALTH_NATAL_COMPLEMENT_ENABLED`, `casebook_replay --wealth-natal-complement`, `scripts/measure_wealth_complement.py`.
 - 측정(2026-10-29): 85사례 전 지표 불변(재물 행 1건 맞는 방향 이동), 원장 13명 — 월 t85 정밀도 0.087→0.071·t95 0.250→0.143(후보 달만 증가), top-k 불변 → 점수층 OFF, 서술층 ON.
 - 검증 픽스처: 1973-01-12 남(신왕재왕) · 1972-01-12 남(신약재약) · 1972-07-12 남(신약재왕) · 1973-04-12 남(원국 재성만) · 1973-10-12 남(원국 식상만) · 1975-01-12 남(식상·재성 부재, 인성·관성) · 1970-01-12/1971-01-12 남(경계 문구 관성·신약 변형). 사전 reviewed:false.
+
+### interpretations/scene_bank.json — 말맛 사전 (2026-12-01 생활 장면 어휘 층 3차)
+
+- 근거·결정: doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §12. 엔진 `saju_engines/scene_bank.py`.
+- 항목 = `when`(성립 조건) · `topics`(생활 영역 1개 이상 — self·money·work·love·family·rest·fight·study·spend·talk·luck·intimacy) ·
+  `kind`(scene 직설 장면 / tease 놀림 / treat 대하는 법 / advice 권하는 행동) · `text` · `daily`(오늘의 운세에도 쓰는 놀림).
+- `when` 문법(`scene_bank.WHEN_RE`, 나란히 보기와 공용 — '+' 로 이으면 모두 성립): `stem:`(일간) · `branch:`(일지·월지에 있거나
+  원국 지지에 둘 이상) · `ilju:` · `group:<군>:excess|absent` · `god:<십성>` · `daygod:`/`monthgod:`/`hourgod:`(일지·월지 본기·시주의
+  십성 또는 군) · `element:<오행>:excess|absent` · `elgroup:<오행>:<군>`(그 군이 선 오행, 군의 가시 글자 1개 이상) · `polarity:` ·
+  `side:` · `yinyang:`(드러난 글자의 75% 이상이 한쪽 음양) · `inout:`(일간 음양과 연·월 기둥 음양이 반대) · `clash:`(원국 충 쌍) ·
+  `stemclash`(이웃 천간의 충 — 엔진 용신 작동 판정과 같은 표) · `wonjin:`/`gwimun:`(엔진이 그 신살을 판정했고 두 글자가 원국에
+  있음) · `punish` · `harmony:full`(삼합 성립) · `want:<왕지>`(삼합의 두 글자만 있고 왕지가 없음) · `hapmany`(성립한 합 3개 이상) ·
+  `sinsal:<이름>` · `void:<자리>` · `even`(오행구족이고 많은 오행이 없음) · `pillarflow`. 판정 값은 엔진 결과와 글자의 있고 없음만
+  읽는다 — 새 성립 판정을 만들지 않는다.
+- 배선: 질문 영역에 맞는 줄만 '곁들임 한마디' 블록으로(채팅 말미·리포트 도메인 섹션). 재물=money·spend, 직업=work·study,
+  관계=love·family·fight, 학업=study, 일반=self·talk·rest·family. 건강·이사 질문에는 내지 않는다. 미성년 세션에는 `intimacy` 줄을
+  내지 않는다. 한 블록 상한 = 놀림 4 · 그 밖 4 · 나란히 보기 1.
+- lint `_lint_scene_bank`: when 문법·신살 이름·60갑자 / 영역 태그 / intimacy 는 love 와 함께 / luck 줄은 '~의 운…'으로 조건을 밝힘 /
+  단정 어휘·진단명·낙인·성별 어휘 금지 / 같은 줄 중복 금지 / daily 줄의 화면 문장 규칙(docs/17 §43-2) / 일간 10·지지 12 의 daily 줄
+  2개 이상.
+- 플래그 `SAJU_SCENE_BANK_ENABLED`(기본 true). 서술 전용 — 점수·판정·간지·날짜·사건 선별 불관여. 전 항목 초안(reviewed:false).
 
 ### interpretations/wealth_growth_text.json — 재물을 키우는 행동 층 (2026-12-01 데굴님 제공 규칙)
 

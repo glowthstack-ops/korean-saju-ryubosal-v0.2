@@ -112,7 +112,7 @@ def test_six_temperament_sinsal_have_scenes() -> None:
         for bad in ("혈광", "사고", "죽", "과부", "홀아비"):
             assert bad not in blob, (name, bad)
         assert not _gender_hits(blob), name
-    assert "scenes" not in items["천을귀인"]  # 반례: 저작하지 않은 항목
+    assert "scenes" not in items["천덕귀인"]  # 반례: 저작하지 않은 항목
     from saju_engines.scene_vocab import SINSAL_SCENE_PRIORITY
 
     assert set(SINSAL_SCENE_PRIORITY) <= set(items)

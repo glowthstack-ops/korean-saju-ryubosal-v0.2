@@ -57,11 +57,14 @@ _YANG_STEMS = frozenset("甲丙戊庚壬")
 SCENE_VOCAB_USE_RULE = (
     "[생활 장면 재료 — 쓰는 법] 아래 '장면' 줄은 이 명식의 판정에 맞춰 사전에서 고른 "
     "생활 장면이다. "
-    "①성격·성향·관계·적성·배우는 방식·다툼과 이별 방식처럼 사람됨을 묻는 질문에서만 한두 개 골라 "
-    "쓰고, 시기·사건·택일 질문에는 쓰지 않는다. ②장면은 '그런 편이다' 수준의 경향이며 길흉·사건 "
-    "판정의 근거가 아니다 — 문장을 그대로 옮기지 말고 질문 상황에 맞춰 풀어 쓴다. ③'놀림 소재'는 "
-    "가볍게 웃고 넘길 한마디로 답 전체에서 한 번 이하만 쓰고, 건강·사고·상실·이별 통보처럼 무거운 "
-    "주제의 답에는 쓰지 않는다. 놀림은 판정도 조언도 아니며 말투는 위 문체 지침을 그대로 따른다. "
+    "①성격·성향·관계·적성·배우는 방식·다툼과 이별 방식처럼 사람됨을 묻는 질문에서는 서너 개까지 "
+    "넉넉히 골라 쓴다. 시기·사건·택일을 묻는 질문에서는 이 줄들로 단락을 세우지 않고, 답 끝에 "
+    "'곁들임 한마디' 재료가 따로 실려 있으면 그것을 쓴다. ②장면은 길흉·사건 판정의 근거가 아니다 — "
+    "문장을 그대로 옮기지 말고 질문 상황에 맞춰 풀어 쓰되, 성향과 습관은 '~하는 편이에요'로 흐리지 "
+    "말고 '~해요'·'~하는 사람이에요'로 곧게 말한다(사건·시기·길흉은 종전대로 가능성 어미). "
+    "③'놀림 소재'는 편을 드는 마음으로 가볍게 놀리는 한마디다 — 가벼운 주제에서는 답 전체에서 "
+    "두세 번까지 쓰고, 건강·사고·상실·이별 통보처럼 무거운 주제의 답에는 쓰지 않는다. 놀림은 "
+    "판정도 조언도 아니며 말투는 위 문체 지침을 그대로 따른다. "
     "④'표면에 없음' 장면은 드러난 글자 기준이다 — 그 기운이 아예 없다고 단정하지 않는다. "
     "⑤충·형·공망·합이 함께 있어도 귀인·신살·십성을 '못 쓴다'·'사라진다'로 뒤집지 않는다 — 켜지고 "
     "꺼지는 것이 아니라 세졌다 약해졌다 하는 것이고, 충이 걸린 자리는 두 기질이 번갈아 나오는 "
@@ -312,36 +315,18 @@ def _individual_ten_god_excerpts(result: ManseV2Result) -> list[InterpretationEx
 
 
 def _contrast_excerpt(result: ManseV2Result) -> InterpretationExcerpt | None:
-    """같은 상황, 다른 반응 — 이 명식이 해당하는 반응이 가장 많은 상황 1건(없으면 None)."""
-    from .love_type import LOVE_TYPE_COUNT_THRESHOLD, group_visible_counts  # 지역 import
+    """같은 상황, 다른 반응 — 이 명식이 해당하는 반응이 가장 많은 상황 1건(없으면 None).
 
-    counts = group_visible_counts(result)
-    visible = _visible_ten_gods(result)
-    hour_known = result.pillars is not None and result.pillars.hour is not None
+    조건 판정은 말맛 사전과 같은 문법·같은 함수(`scene_bank.when_holds`)를 쓴다(2026-12-01).
+    """
+    from .scene_bank import chart_facts, when_holds  # 지역 import — 순환 의존 회피
 
-    excess_elements, absent_elements = _element_states(result)
-    side = _strength_side(result)
-    polarity = _polarity(result.pillars.day.stem) if result.pillars is not None else ""
-
-    def holds(when: str) -> bool:
-        kind, name, *rest = when.split(":")
-        if kind == "group":
-            if rest[0] == "excess":
-                return counts.get(name, 0) >= LOVE_TYPE_COUNT_THRESHOLD
-            return hour_known and counts.get(name, 0) == 0
-        if kind == "element":
-            return name in (excess_elements if rest[0] == "excess" else absent_elements)
-        if kind == "polarity":
-            return name == polarity
-        if kind == "side":
-            return name == side
-        count = sum(1 for _pos, tg in visible if tg == name)
-        seated = any(pos in ("month_branch", "day_branch") and tg == name for pos, tg in visible)
-        return seated or count >= INDIVIDUAL_TEN_GOD_MIN_COUNT
-
+    facts = chart_facts(result)
+    if facts is None:
+        return None
     best: tuple[int, dict, set[str]] | None = None
     for item in _load("contrast_scenes.json")["items"]:
-        mine = {r["when"] for r in item["reactions"] if holds(r["when"])}
+        mine = {r["when"] for r in item["reactions"] if when_holds(r["when"], facts)}
         if mine and (best is None or len(mine) > best[0]):
             best = (len(mine), item, mine)
     if best is None:

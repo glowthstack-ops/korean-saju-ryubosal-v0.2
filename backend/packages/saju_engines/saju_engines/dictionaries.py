@@ -1525,10 +1525,14 @@ class ContrastReaction(_AliasModel):
 
 
 class ContrastSceneItem(_AliasModel):
-    """같은 상황, 다른 반응 1건 (interpretations/contrast_scenes.json, 2026-11-28)."""
+    """같은 상황, 다른 반응 1건 (interpretations/contrast_scenes.json, 2026-11-28).
+
+    topics(2026-12-01) = 생활 영역 태그 — 질문 영역에 맞는 상황만 '곁들임 한마디' 블록에 싣는다.
+    """
 
     id: str
     situation: str = Field(min_length=5)
+    topics: list[str] = Field(min_length=1)
     reactions: list[ContrastReaction] = Field(min_length=2)
     reviewed: bool
 
@@ -1537,6 +1541,27 @@ class ContrastScenesFile(_AliasModel):
     version: str
     note: str | None = None
     items: list[ContrastSceneItem] = Field(min_length=1)
+
+
+class SceneBankItem(_AliasModel):
+    """말맛 사전 1줄 (interpretations/scene_bank.json, 2026-12-01).
+
+    when = 성립 조건(`scene_bank.WHEN_RE`), topics = 생활 영역, kind = 직설 장면·놀림·대하는 법·
+    권하는 행동, daily = 오늘의 운세 화면에도 쓰는 놀림 줄.
+    """
+
+    when: str
+    topics: list[str] = Field(min_length=1)
+    kind: Literal["scene", "tease", "treat", "advice"]
+    text: str = Field(min_length=10)
+    daily: bool = False
+
+
+class SceneBankFile(_AliasModel):
+    version: str
+    note: str | None = None
+    reviewed: bool
+    items: list[SceneBankItem] = Field(min_length=1)
 
 
 class FlowBriefChip(_AliasModel):
@@ -3414,6 +3439,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/element_ten_god_style.json": ElementTenGodStyleFile,
     "interpretations/spouse_palace_tendency.json": SpousePalaceTendencyFile,
     "interpretations/contrast_scenes.json": ContrastScenesFile,
+    "interpretations/scene_bank.json": SceneBankFile,
     "interpretations/flow_brief_text.json": FlowBriefFile,
     "interpretations/relations_text.json": RelationsTextFile,
     "interpretations/sinsal_text.json": SinsalTextFile,
@@ -4703,20 +4729,44 @@ _STRENGTH_BANDS: tuple[str, ...] = (
 
 #: contrast_scenes.json 반응 조건 문법 — 십성군 많음/표면에 없음, 개별 십성, 오행 많음/표면에 없음,
 #: 일간 음양(polarity), 강약 쪽(side — 중화는 대상이 아니다).
-_CONTRAST_WHEN_RE = re.compile(
-    r"^(group:(비겁|식상|재성|관성|인성):(excess|absent)"
-    r"|god:(비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인)"
-    r"|element:(木|火|土|金|水):(excess|absent)"
-    r"|polarity:(양|음)"
-    r"|side:(weak|strong))$"
-)
+#: 2026-12-01: 말맛 사전과 같은 문법(`scene_bank.WHEN_RE`)으로 넓혔다 — 일간·지지·일주·일지 십성·
+#: 오행×십성군·신살·조합('+').
 
 
-def _lint_contrast_scenes(file: ContrastScenesFile) -> list[str]:
-    """contrast_scenes.json — id 중복 금지, when 문법, 한 상황 안 when 중복 금지,
+def _scene_when_errors(head: str, name: str, when: str, sinsal_names: set[str]) -> list[str]:
+    """`when` 검사 — 공용 문법, `sinsal:` 이름이 신살 사전에 있는지, 일주가 60갑자에 있는지."""
+    from .scene_bank import WHEN_RE  # 지역 import — 순환 의존 회피
+
+    if not WHEN_RE.match(when):
+        return [f"{head}: {name} when 문법 오류 — {when}"]
+    errors: list[str] = []
+    for atom in when.split("+"):
+        kind, _, rest = atom.partition(":")
+        if kind == "sinsal" and sinsal_names and rest not in sinsal_names:
+            errors.append(f"{head}: {name} when 의 신살 '{rest}' 이 sinsal_text.json 에 없음")
+        if kind == "ilju" and "甲乙丙丁戊己庚辛壬癸".index(rest[0]) % 2 != (
+            "子丑寅卯辰巳午未申酉戌亥".index(rest[1]) % 2
+        ):
+            errors.append(f"{head}: {name} when 의 일주 '{rest}' 는 60갑자에 없음")
+    return errors
+
+
+def _sinsal_text_names(directory: Path) -> set[str]:
+    """신살 문구 사전의 신살 이름 집합 — 파일이 없으면 빈 집합(교차 검사 생략)."""
+    path = directory / "interpretations" / "sinsal_text.json"
+    if not path.exists():
+        return set()
+    return {str(it["name"]) for it in json.loads(path.read_text(encoding="utf-8"))["items"]}
+
+
+def _lint_contrast_scenes(file: ContrastScenesFile, directory: Path | None = None) -> list[str]:
+    """contrast_scenes.json — id 중복 금지, when 문법, 한 상황 안 when 중복 금지, 영역 태그,
     단정 어휘·진단명·낙인 어휘 금지."""
+    from .scene_bank import TOPICS  # 지역 import
+
     head = "interpretations/contrast_scenes.json"
     errors: list[str] = []
+    sinsal_names = _sinsal_text_names(directory) if directory is not None else set()
     ids = [it.id for it in file.items]
     for dup in sorted({i for i in ids if ids.count(i) > 1}):
         errors.append(f"{head}: id 중복 — {dup}")
@@ -4725,8 +4775,10 @@ def _lint_contrast_scenes(file: ContrastScenesFile) -> list[str]:
         if len(set(whens)) != len(whens):
             errors.append(f"{head}: {it.id} 에 같은 when 이 중복")
         for r in it.reactions:
-            if not _CONTRAST_WHEN_RE.match(r.when):
-                errors.append(f"{head}: {it.id} when 문법 오류 — {r.when}")
+            errors.extend(_scene_when_errors(head, it.id, r.when, sinsal_names))
+        for t in it.topics:
+            if t not in TOPICS:
+                errors.append(f"{head}: {it.id} topics 에 없는 영역 '{t}'")
         fields: list[tuple[str, str | None]] = [
             ("situation", it.situation), *((f"reaction[{r.when}]", r.text) for r in it.reactions),
         ]
@@ -4752,6 +4804,65 @@ _FLOW_BRIEF_TEASE_BANNED: tuple[str, ...] = (
 #: 무게가 큰 십성 — 놀림을 두지 않는다(응원만).
 _FLOW_BRIEF_NO_TEASE: frozenset[str] = frozenset({"겁재", "편관", "정관"})
 _FLOW_BRIEF_QUIP_MAX = 40
+
+
+#: 말맛 사전의 오늘의 운세 줄 길이 상한(일주 표시용 줄과 같다).
+_SCENE_BANK_DAILY_MAX = 80
+#: 오늘의 운세가 대상별로 돌려 쓰려면 필요한 최소 줄 수 — 일간 10·지지 12 각각.
+_SCENE_BANK_DAILY_MIN_PER_KEY = 2
+
+
+def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list[str]:
+    """scene_bank.json — when 문법·영역 태그·단정 어휘·진단명·낙인 어휘, 같은 줄 중복 금지,
+    오늘의 운세 줄(daily)의 화면 문장 규칙, 일간 10·지지 12 의 오늘의 운세 줄 커버리지."""
+    from .scene_bank import TOPICS  # 지역 import
+
+    head = "interpretations/scene_bank.json"
+    errors: list[str] = []
+    sinsal_names = _sinsal_text_names(directory) if directory is not None else set()
+    seen: set[tuple[str, str]] = set()
+    daily_count: dict[str, int] = {}
+    for n, it in enumerate(file.items):
+        name = f"[{n}] {it.when}"
+        errors.extend(_scene_when_errors(head, name, it.when, sinsal_names))
+        for t in it.topics:
+            if t not in TOPICS:
+                errors.append(f"{head}: {name} topics 에 없는 영역 '{t}'")
+        if "intimacy" in it.topics and "love" not in it.topics:
+            errors.append(f"{head}: {name} intimacy 줄은 love 영역과 함께 둔다")
+        if "luck" in it.topics and "운" not in it.text[:16]:
+            errors.append(f"{head}: {name} luck 줄은 '~의 운…'으로 시작해 조건을 밝힌다")
+        if (it.when, it.text) in seen:
+            errors.append(f"{head}: {name} 같은 줄이 중복")
+        seen.add((it.when, it.text))
+        fields: list[tuple[str, str | None]] = [(it.kind, it.text)]
+        errors.extend(_scene_text_errors(head, name, fields))
+        errors.extend(_stigma_errors(head, name, fields))
+        if not it.daily:
+            continue
+        daily_count[it.when] = daily_count.get(it.when, 0) + 1
+        if it.kind != "tease":
+            errors.append(f"{head}: {name} daily 줄은 놀림(tease)만 된다")
+        if len(it.text) > _SCENE_BANK_DAILY_MAX:
+            errors.append(f"{head}: {name} daily 줄 {len(it.text)}자 > {_SCENE_BANK_DAILY_MAX}")
+        if not (it.text.endswith("쪽.") or "쪽 —" in it.text):
+            errors.append(f"{head}: {name} daily 줄이 '~쪽.' 꼴이 아님 — {it.text}")
+        for term in _FLOW_BRIEF_TERMS:
+            if term in it.text:
+                errors.append(f"{head}: {name} daily 줄에 명리 용어 '{term}'")
+        for bad in _FLOW_BRIEF_TEASE_BANNED:
+            if bad in it.text:
+                errors.append(f"{head}: {name} daily 줄이 닥치는 일 '{bad}' 을 놀림")
+    keys = [f"stem:{c}" for c in "甲乙丙丁戊己庚辛壬癸"] + [
+        f"branch:{c}" for c in "子丑寅卯辰巳午未申酉戌亥"
+    ]
+    for key in keys:
+        if daily_count.get(key, 0) < _SCENE_BANK_DAILY_MIN_PER_KEY:
+            errors.append(
+                f"{head}: {key} 의 daily 줄 {daily_count.get(key, 0)}개 < "
+                f"{_SCENE_BANK_DAILY_MIN_PER_KEY}"
+            )
+    return errors
 
 
 def _lint_flow_brief(file: FlowBriefFile, directory: Path) -> list[str]:
@@ -5495,7 +5606,9 @@ def lint_dictionaries(directory: Path) -> list[str]:
         elif isinstance(parsed, StrengthTraitsFile):
             errors.extend(_lint_strength_traits(parsed))
         elif isinstance(parsed, ContrastScenesFile):
-            errors.extend(_lint_contrast_scenes(parsed))
+            errors.extend(_lint_contrast_scenes(parsed, directory))
+        elif isinstance(parsed, SceneBankFile):
+            errors.extend(_lint_scene_bank(parsed, directory))
         elif isinstance(parsed, ElementTraitsFile):
             errors.extend(_lint_element_traits(parsed))
         elif isinstance(parsed, ElementTenGodStyleFile):
