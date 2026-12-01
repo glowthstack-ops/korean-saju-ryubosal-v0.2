@@ -5103,7 +5103,7 @@ def build_section_context(
             _aside = scene_aside_block(
                 data.result, topics_for_domain(section_domain),
                 minor=0 <= data.today.year - data.birth.birth_date.year <= 19,
-                seed=sum(ord(ch) for ch in sid),
+                seed=sum(ord(ch) for ch in sid), today=data.today,
             )
             if _aside:
                 lines += ["", *_aside]

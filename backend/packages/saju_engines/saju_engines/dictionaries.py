@@ -809,7 +809,8 @@ class YearSinsalTextFile(_AliasModel):
 
 #: exam_stage_traits.json id → 십성군 정확 커버리지(2026-11-11 합격 준비 성향 서술층).
 EXAM_STAGE_TRAIT_GROUPS: dict[str, str] = {
-    "output_many": "식상", "wealth_many": "재성", "resource_many": "인성",
+    "output_many": "식상", "output_many_steady": "식상", "wealth_many": "재성",
+    "resource_many": "인성", "wealth_absent": "재성",
 }
 
 
@@ -825,11 +826,12 @@ class ExamStageTraitItem(_AliasModel):
 
 
 class ExamStageTraitsFile(_AliasModel):
-    """합격 준비 성향 사전 — 식상·재성·인성 다자 3항목 정확 커버리지(인성 2026-11-20 추가)."""
+    """합격 준비 성향 사전 — 식상 다자 2(식신 앞섬·그 밖)·재성 다자·인성 다자·재성 없음 5항목 정확
+    커버리지(인성 2026-11-20, 식신 앞섬·재성 없음 2026-12-01 추가)."""
 
     version: str
     note: str | None = None
-    items: list[ExamStageTraitItem] = Field(min_length=3, max_length=3)
+    items: list[ExamStageTraitItem] = Field(min_length=5, max_length=5)
 
 
 #: axis_arrival_lens.json 렌즈 키 정확 커버리지(2026-11-20 축 글자 도래 층).
@@ -4310,7 +4312,7 @@ def _lint_axis_arrival_lens(file: AxisArrivalLensFile, pattern_ids: set[str]) ->
 
 
 def _lint_exam_stage_traits(file: ExamStageTraitsFile) -> list[str]:
-    """exam_stage_traits.json — 3 id·십성군 정합, 당락·단정 어휘 금지(준비 방식 해설 전용)."""
+    """exam_stage_traits.json — 5 id·십성군 정합, 당락·단정 어휘 금지(준비 방식 해설 전용)."""
     head = "interpretations/exam_stage_traits.json"
     errors: list[str] = []
     got = {it.id: it.group for it in file.items}
@@ -4834,7 +4836,8 @@ _SCENE_BANK_DAILY_MIN_PER_KEY = 2
 
 def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list[str]:
     """scene_bank.json — when 문법·영역 태그·단정 어휘·진단명·낙인 어휘, 같은 줄 중복 금지,
-    오늘의 운세 줄(daily)의 화면 문장 규칙, 일간 10·지지 12 의 오늘의 운세 줄 커버리지."""
+    오늘의 운세 줄(daily)의 화면 문장 규칙, 일간 10·지지 12 의 오늘의 운세 줄 커버리지,
+    `luck:` 조건 줄(기준일의 대운·세운)은 '지금·요즘'으로 때를 밝히고 daily 로 쓰지 않는다."""
     from .scene_bank import TOPICS  # 지역 import
 
     head = "interpretations/scene_bank.json"
@@ -4852,6 +4855,10 @@ def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list
             errors.append(f"{head}: {name} intimacy 줄은 love 영역과 함께 둔다")
         if "luck" in it.topics and "운" not in it.text[:16]:
             errors.append(f"{head}: {name} luck 줄은 '~의 운…'으로 시작해 조건을 밝힌다")
+        if "luck:" in it.when and not any(w in it.text for w in ("지금", "요즘")):
+            errors.append(f"{head}: {name} luck: 조건 줄은 '지금·요즘'으로 때를 밝힌다")
+        if "luck:" in it.when and it.daily:
+            errors.append(f"{head}: {name} luck: 조건 줄은 오늘의 운세(daily)에 쓰지 않는다")
         if (it.when, it.text) in seen:
             errors.append(f"{head}: {name} 같은 줄이 중복")
         seen.add((it.when, it.text))

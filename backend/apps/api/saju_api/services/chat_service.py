@@ -89,6 +89,12 @@ from saju_engines.conversation import (
     tr_year_span,
 )
 from saju_engines.conversation_store import ConversationStore
+from saju_engines.counsel_frame import (
+    counsel_style_directives,
+    frame_directive,
+    frame_kind,
+    verdict_first,
+)
 from saju_engines.counterfactual_context import (
     build_counterfactual_context,
     counterfactual_lines,
@@ -7760,8 +7766,20 @@ def chat(
         structural = structural + _relocation_region_context(birth, intent, today)
         # 목적지 미지정/시도·수도권 범위면 시군구 후보를 매칭·랭킹해 추천(P4-A 배선, 2026-06-26).
         structural = structural + _region_recommendation_context(birth, intent, today, question)
+    # 답의 틀(2026-12-01 전화 상담 대조) — 고르기·해낼 수 있나 질문(일·공부 도메인)은 '언제'가
+    # 아니라 원국이 답의 축이다. 회고·설명 요청 턴은 대상이 아니다.
+    _answer_frame = (
+        frame_kind(
+            choice=intent.choice_question, capability=intent.capability_question,
+            domain=intent.domain.value,
+        )
+        if period_v2_config.COUNSEL_FRAME_ENABLED
+        and not is_retro and intent.dialogue_act != "explain_request"
+        else None
+    )
     # 직업 분야·직종·적성 질문(2026-09-10) — 원국 십성 기능 표 근거 + 현재 운 천간 십성(제안 통로).
-    if structural is not None and intent.career_field:
+    # 고르기·해낼 수 있나 질문도 같은 적성 근거를 싣는다(답의 근거가 원국 십성 기능이라서).
+    if structural is not None and (intent.career_field or _answer_frame is not None):
         structural = structural + _career_field_context(birth, result, today)
     # 토픽 질문(직업·재물·건강·시험·연애)은 해당 Topic Builder 모듈을 실행해 확정 신호·정책 톤
     # 주입(옵션1 채팅 배선, 2026-06-26). relocation은 위 지역/이사 경로가 담당.
@@ -8468,7 +8486,7 @@ def chat(
                 # 환경(로컬 분류 모델 유무)에 따라 달라져도 같게 동작하도록 문자열로 막는다.
                 body_complaint=is_body_complaint(question),
             ),
-            minor=_minor_dir is not None, seed=today.toordinal(),
+            minor=_minor_dir is not None, seed=today.toordinal(), today=today,
         ))
     if _minor_dir is not None:
         trailing.append(_minor_dir)
@@ -8864,6 +8882,22 @@ def chat(
     # 직업 분야·직종·적성 질문 — 답의 축을 시점이 아니라 원국 십성 기능에 고정(2026-09-10).
     if intent.career_field:
         trailing.append(_CAREER_FIELD_DIRECTIVE)
+    else:
+        # 고르기·해낼 수 있나 질문 — 첫 문단을 판단으로 열고 달 이야기는 뒤 문단으로(분야 질문은 위
+        # 지시문이 이미 답의 축을 원국에 둔다).
+        _frame_dir = frame_directive(_answer_frame)
+        if _frame_dir:
+            trailing.append(_frame_dir)
+    # 상담 화법(2026-12-01) — 바라는 답과 판정이 다를 때·옆자리 제안·부딪친 이야기. 문자열 표지로
+    # 붙이며 판정은 건드리지 않는다. 회고·설명 요청 턴은 대상이 아니다.
+    if (
+        period_v2_config.COUNSEL_FRAME_ENABLED
+        and not is_retro and intent.dialogue_act != "explain_request"
+    ):
+        trailing.extend(counsel_style_directives(
+            question, domain=intent.domain.value, frame=_answer_frame,
+            career_field=bool(intent.career_field),
+        ))
     # 사고수 — 사고·안전 위험 질문이면 해석 축(이동·문서·통제력·외부유입)과 단정 금지
     # 프레임을 고정한다(2026-07-23 데굴님 제공 자료 증류). 파서가 HEALTH로 흡수하므로
     # 후보·위험 신호는 건강·안전 축으로 이미 필터돼 들어온다.
@@ -8998,6 +9032,15 @@ def chat(
     )
     if _career_prep is not None and _career_prep.directive:
         trailing.append(_career_prep.directive)
+
+    # 진입 시기 지시문의 순서(2026-12-01) — 고르기·해낼 수 있나 질문과 인생 구조 결정형 지평(원국
+    # 적합성을 먼저 판단)에서는 '첫 문단은 달 이름으로'를 '판단 다음 문단에서'로 바꾼다. 한 입력에
+    # '원국 적합성을 먼저'와 '첫 문단은 달 이름으로'가 같이 들어가 부딪치던 결함(dry-run 실측).
+    # 달 목록·강도·배정은 그대로다.
+    if period_v2_config.COUNSEL_FRAME_ENABLED and (
+        _answer_frame is not None or (horizon is not None and horizon.natal_fit)
+    ):
+        trailing[:] = [verdict_first(t) for t in trailing]
 
     system = None
     if persona is not None:

@@ -188,7 +188,9 @@ def test_pass_fail_pair_yields_to_other_domain_words() -> None:
 def test_exam_stage_lines_only_for_output_or_wealth_excess() -> None:
     out = exam_stage_trait_lines(calculate(_birth(*_OUTPUT_MANY)))
     assert out[0] == EXAM_STAGE_HEADER and out[-1] == EXAM_STAGE_RULE
-    assert len(out) == 3 and "면접·발표·실기" in out[1] and "(원국 식상 4글자)" in out[1]
+    # 2026-12-01: 이 명식은 식신이 상관보다 많아 '꾸준히 쌓는 쪽' 문구가 나간다(상관이 앞서는 명식의
+    # 종전 문구는 test_counsel_frame_20261201 이 지킨다).
+    assert len(out) == 3 and "꾸준함" in out[1] and "(원국 식상 4글자)" in out[1]
 
     wealth = exam_stage_trait_lines(calculate(_birth(*_WEALTH_MANY)))
     assert len(wealth) == 3 and "실무 경력" in wealth[1] and "(원국 재성 3글자)" in wealth[1]

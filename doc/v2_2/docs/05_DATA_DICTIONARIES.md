@@ -342,6 +342,12 @@ compiled/
   단계 글자 3자 이상) · `season:봄|여름|가을|겨울`(월지) · `lean:편|정`(일간을 뺀 드러난 십성 7개 중 5개 이상, 시주 미상이면 5개
   중 4개 이상이 한 갈래) · `anyclash`(엔진이 판정한 지지충 1개 이상). `seat`·`many` 는 형 판정과 별개로 글자 수만 센다.
   나란히 보기는 반응이 5개를 넘으면 이 명식의 반응을 지키고 5개까지만 싣는다(`MAX_CONTRAST_REACTIONS`).
+- **5차 추가(2026-12-01, EXTERNAL_TEXT_GAP_CHOI_LIVE.md §14 — 전화 상담 대조) — 1.2.0, 873줄.** 조건 2종: `group:<군>:single`
+  (그 십성군의 드러난 글자가 딱 하나, 시주를 알 때 — "없으면 고민도 없고, 한 글자 있으면 괴롭다") · `luck:<군>`(기준일의
+  대운 천간·지지 + 입춘 기준 세운 천간·지지 본기의 십성에 그 군이 있음 — `scene_bank.current_luck_groups`, 호출자가 기준일을
+  넘길 때만 성립). 십성군 조건의 '○○의 운이 들어오면' 6줄은 `…+luck:<군>` 조건의 "지금은 … 들어와 있어" 줄로 바꿨다(영역
+  `luck` 에 묶이지 않아 시점 없는 질문에도 나간다). 영역 `luck` 줄은 용신운 두 줄(`side:`)만 남는다. lint 추가 — `luck:` 조건
+  줄은 '지금·요즘'으로 때를 밝히고 `daily` 로 쓰지 않는다. 새 줄 46(한 글자 6 · 지금 운 4 · 상담에서 나온 줄 36).
 
 ### interpretations/pair_bank.json — 두 사람 사이 한마디 (2026-12-01 생활 장면 어휘 층 4차)
 
@@ -385,6 +391,7 @@ compiled/
 - `saju_engines.axis_arrival_lens`: `lens_for`(사건 키 → 도메인 순, 심사형 선발은 자리·자격) · `is_judged_selection`(공모·지원사업·선정만, 추첨·배정형 제외) · `axis_arrivals` · `daewoon_turn_near`(교운 가중 앞뒤 1년) · `next_arrival_years`(뒤 12년 안 군마다 2해) · `axis_arrival_block`(채팅 말미 + 리포트 `lecture_block`·학업 기간 섹션 공용). 판정은 `luck_structure_tags.natal_structure_profile`·구조 패턴·`hidden_latent_activation.luck_units` 를 그대로 읽는다.
 - lint: 렌즈 키·문구 id 형식·축 군 정합, `bridge` 문구와 설정 정합, `chainPatterns` 가 구조 패턴 사전에 실재, 당락·단정·부재 선언 어휘(반드시·무조건·합격한다·붙는다·당락·기회가 없 …)와 임신·출산 확정 어휘·난임·불임 금지. 전부 reviewed:false.
 - 함께 바뀐 사전: `interpretations/exam_stage_traits.json` 1.1.0 — 인성 다자 항목 추가(2 → 3항목, `ExamStageTraitsFile` 정확 커버리지 3) · `event_engine/exam_outcome_patterns.json` — `target_events` 에 `promotion` 추가(데굴님 결정, 승진 후보에도 합격 기류 표지·결과 유불리 가산, 점수·순위 불변).
+- 2026-12-01(EXTERNAL_TEXT_GAP_CHOI_LIVE.md §14): `interpretations/exam_stage_traits.json` 1.2.0 — 3 → 5항목(`ExamStageTraitsFile` 정확 커버리지 5). 식상 다자를 식신이 상관보다 많을 때(`output_many_steady`)와 그 밖(`output_many`, 종전 문구)으로 가르고 재성이 표면에 없는 명식(시주를 알 때) `wealth_absent` 추가. · `direction_suggestions.json` `RESOURCE_EXCESS.reality_note` 끝에 한 문장 추가(많은 글자는 가장 잘 쓰는 도구 — 끝과 산출물이 있는 형태로), `compiled/direction_suggestions_v1.0.0.json` 재생성.
 - 검증 픽스처: 1980-11-22 09:40 남(관성 드러난 글자 없음) · 1969-12-13 02:30 남(관인상생 원국·庚 대운) · 1993-08-01 14:30 여(癸亥 대운) · 1981-02-12 06:30 남(관성·인성 모두 없음). 테스트 `test_axis_arrival_lens_20261120`.
 
 ### interpretations/year_sinsal_text.json — 세운 12신살 결 층 (2026-11-21 데굴님 결정)

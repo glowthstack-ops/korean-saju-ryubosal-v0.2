@@ -90,7 +90,7 @@ def test_all_dictionaries_validate() -> None:
 
 def test_bank_grew_and_uses_new_topic_and_atoms() -> None:
     bank = _json("scene_bank.json")
-    assert bank["version"] == "1.1.0" and len(bank["items"]) >= 827
+    assert bank["version"] >= "1.1.0" and len(bank["items"]) >= 827
     eat = [it for it in bank["items"] if "eat" in it["topics"]]
     assert len(eat) >= 50
     heads = {a.partition(":")[0] for it in bank["items"] for a in it["when"].split("+")}

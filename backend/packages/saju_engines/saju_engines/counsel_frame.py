@@ -1,0 +1,257 @@
+"""답의 틀·상담 화법 — 고르기·해낼 수 있나 질문 표지와 화법 지시문(2026-12-01 전화 상담 대조).
+
+데굴님: "다음은 … 실제 전화를 통한 사주 상담이야. 우리의 풀이 방식을 확인해보고 개선하거나 활용할 수
+있는 풀이 스킬이나 어투 및 엔진 개선 요소가 있는지 확인해서 적용해보자." → 정리안에 "제안대로
+진행할께" (doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §14).
+
+상담 8건을 엔진과 대조해 보니 두 가지가 달랐다.
+- '연구를 계속할까요, 취업할까요'·'잘 해낼 수 있을까요' 같은 질문에 상담자는 원국으로 먼저 답하고
+  시기는 뒤에 붙인다. 엔진은 같은 질문에 진입 시기 두 칸 지시('첫 문단은 유력한 달을 찾아보니…')를
+  붙여 달 이름으로 답을 열게 했다.
+- 듣기 싫은 답·맞지 않는 길·사람과 부딪친 이야기를 풀어 주는 화법이 지시문에 없었다.
+
+이 모듈은
+- 질문 문자열에서 **고르기**(`is_choice_question`)·**해낼 수 있나**(`is_capability_question`) 표지를
+  읽고(도메인 분류는 환경에 따라 달라질 수 있어 문자열로 판정한다),
+- 그 질문의 답 틀 지시문(`frame_directive`)과 화법 지시문(`counsel_style_directives`)을 낸다.
+
+원칙
+- 서술 전용이다. 점수·판정·간지·날짜·사건 선별·달 배정에 관여하지 않는다 — 답의 순서와 말투만
+  정한다.
+- '언제'를 묻는 질문, 선택지가 때(올해·내년·○월)인 질문은 종전 그대로 시기 질문이다.
+- 화법 지시문은 엔진 판정을 굽히게 하지 않는다. 자료에 없는 시기·직업군·상대의 속마음을 지어내지
+  못하게 문안에 적는다.
+"""
+
+from __future__ import annotations
+
+import re
+
+#: '언제'를 묻는 표지 — 있으면 고르기·해낼 수 있나 틀을 쓰지 않는다(종전 시기 질문).
+_TIMING_RE = re.compile(r"언제|몇\s*(?:월|년|살|일|달)|어느\s*(?:달|해|시기)|시기|시점|타이밍|며칠")
+#: 때를 가리키는 말 — 선택지가 둘 다 때이면 시기 질문이다('올해 할까 내년에 할까').
+_TIME_TOKEN = (
+    r"(?:올해|금년|내년|내후년|후년|상반기|하반기|\d{1,2}\s*월|\d{4}\s*년|이번\s*달|다음\s*달"
+    r"|봄|여름|가을|겨울|지금|당장|나중|좀\s*더\s*있다)"
+)
+_TIME_CHOICE_RE = re.compile(_TIME_TOKEN + r"[^.!?\n]{0,16}?까[^.!?\n]{0,20}?" + _TIME_TOKEN)
+
+#: 여럿 가운데 고르는 말.
+_AMONG_RE = re.compile(
+    r"중에?서?\s*(?:어떤|어느|뭐|뭘|무엇|무슨|어디)"
+    r"|(?:어떤|어느|무슨)\s*(?:게|것이|쪽이|편이|길이)\s*(?:저|나|제|내)?(?:한테|에게)?\s*(?:더|잘)"
+    r"|\bvs\b|\bVS\b"
+)
+#: '아니면'으로 잇는 고르기.
+_OR_RE = re.compile(r"아니면|혹은|또는|그게\s*아니라면")
+#: 하던 것을 이어 가도 되는지 — 그만둘지와 짝을 이루는 고르기다.
+_KEEP_GOING_RE = re.compile(
+    r"계속\s*[^.!?\n]{0,24}?(?:해도|가도|다녀도|준비해도|해야|하는\s*게|가는\s*게)\s*"
+    r"(?:될까|되나|되는지|맞을까|맞나|맞는지|괜찮을까|괜찮나|좋을까|할까)"
+)
+#: 하다·말다 고르기('할까 말까').
+_DO_OR_NOT_RE = re.compile(r"까\s*말까|[을를]지\s*말지|ㄹ지\s*말지|지\s*말지")
+
+#: 해낼 수 있나 — 힘·끈기·적응을 묻는 말. '할 수 있을까' 단독은 사건이 일어날지를 묻는 말
+#: ('이직할 수 있을까')이기도 해서 넣지 않는다.
+_CAPABILITY_RE = re.compile(
+    r"(?:해\s*낼|이겨\s*낼|버틸|견딜|적응할|감당할|따라갈|끝까지\s*할)\s*수\s*(?:있을까|있나|있을지|있겠)"
+    r"|잘\s*(?:할|해\s*나갈)\s*수\s*(?:있을까|있나|있을지|있겠)"
+    r"|꾸준히\s*[^.!?\n]{0,16}?수\s*(?:있을까|있나|있을지|있겠)"
+)
+
+#: 일·공부 쪽 낱말 — 도메인어가 없는 고르기 질문('음악이랑 미술 중에 어떤 게 더 맞을까')을 적성
+#: 질문으로 볼지 정한다.
+FIELD_CUES: tuple[str, ...] = (
+    "전공", "진로", "직업", "직장", "회사", "취업", "취직", "이직", "사업", "창업", "장사", "연구",
+    "대학원", "공부", "시험", "고시", "공무원", "프리랜서", "부업", "음악", "미술", "예술", "연기",
+    "무용", "체육", "디자인", "작가", "글쓰기", "개발", "영상", "유튜브", "요리", "교사", "간호",
+)
+
+_JONGSEONG_RIEUL = 8  # 한글 종성 ㄹ 의 순번
+
+
+def _rieul_kka_count(text: str) -> int:
+    """'~ㄹ까' 물음의 수 — '할까·갈까·들어갈까'처럼 ㄹ 받침 글자 뒤의 '까'."""
+    count = 0
+    for i in range(1, len(text)):
+        if text[i] != "까":
+            continue
+        code = ord(text[i - 1]) - 0xAC00
+        if 0 <= code < 11172 and code % 28 == _JONGSEONG_RIEUL:
+            count += 1
+    return count
+
+
+def is_choice_question(text: str | None) -> bool:
+    """둘(여럿) 가운데 고르는 질문인가 — '언제'를 묻거나 선택지가 때이면 아니다.
+
+    성립: '~ㄹ까 … ~ㄹ까'가 둘 이상 / '아니면' + '~ㄹ까' / '○○ 중에 어떤 게' / '계속 ~해도 될까' /
+    '할까 말까'.
+    """
+    q = text or ""
+    if not q or _TIMING_RE.search(q) or _TIME_CHOICE_RE.search(q):
+        return False
+    kka = _rieul_kka_count(q)
+    if kka >= 2 or (kka >= 1 and _OR_RE.search(q)):
+        return True
+    return bool(_AMONG_RE.search(q) or _KEEP_GOING_RE.search(q) or _DO_OR_NOT_RE.search(q))
+
+
+def is_capability_question(text: str | None) -> bool:
+    """해낼 힘이 있는지 묻는 질문인가('잘 해낼 수 있을까'·'꾸준히 할 수 있을까' 등)."""
+    q = text or ""
+    if not q or _TIMING_RE.search(q):
+        return False
+    return bool(_CAPABILITY_RE.search(q))
+
+
+def has_field_cue(text: str | None) -> bool:
+    """질문에 일·공부 쪽 낱말이 들었는가 — 도메인어 없는 고르기 질문의 적성 판정에만 쓴다."""
+    q = text or ""
+    return any(cue in q for cue in FIELD_CUES)
+
+
+#: 답의 틀을 쓰는 도메인 — 적성 근거 블록이 있는 일·공부 질문.
+FRAME_DOMAINS: frozenset[str] = frozenset({"career", "education"})
+
+CHOICE_FRAME_DIRECTIVE = (
+    "[답의 틀 — 고르기 질문] 이 질문은 '언제'가 아니라 어느 쪽이 이 명식에 맞는지를 묻는다. "
+    "첫 문단에서 어느 쪽인지 고른 답을 먼저 말한다 — 둘 다 가능하면 '둘 다 되지만 ○○ 쪽이 더 "
+    "맞다'처럼 기울기를 밝힌다. 근거는 [직업 분야 근거]의 두드러진 십성·배합과 원국 구조(강약·많은 "
+    "글자·없는 글자)에서 든다. 고르지 않은 쪽은 '안 된다'로 닫지 말고 그 길을 가려면 무엇이 더 "
+    "필요한지 한 문장으로 붙인다. 지금 이 고민이 드는 까닭을 말해 주는 자료(곁들임 한마디의 '지금 "
+    "대운·세운에 ○○' 줄, [원국 구조 × 운에서 온 글자])가 있으면 한두 문장으로 잇는다. 달·해 "
+    "이야기는 그 뒤 문단에서 '움직이기 좋은 때'로 짧게 다룬다. 근거 블록에 없는 직업군·수치를 "
+    "지어내지 말고, 당락·성패를 단정하지 말 것."
+)
+CAPABILITY_FRAME_DIRECTIVE = (
+    "[답의 틀 — 해낼 수 있나 질문] 이 질문은 '언제'가 아니라 이 명식이 그 일을 해낼 힘이 있는지를 "
+    "묻는다. 첫 문단에서 '해낼 수 있다' 또는 '이 부분은 힘이 든다'를 먼저 답하고, 타고난 강점(많은 "
+    "글자·두드러진 십성)과 약한 고리(없는 글자·한 글자뿐인 십성군)를 원국 자료에서 하나씩 든다. "
+    "약한 고리에는 메울 방법을 하나 붙인다 — 곁들임 한마디에 '권하는 행동' 줄이 있으면 그것을 "
+    "쓴다. 달·해 이야기는 그 뒤 문단에서 짧게 다룬다. 합격·불합격 같은 결과는 단정하지 말 것."
+)
+
+
+def frame_kind(*, choice: bool, capability: bool, domain: str | None) -> str | None:
+    """답의 틀 종류 — 'choice'·'capability'·None. 일·공부 도메인에서만 쓴다(고르기가 먼저)."""
+    if str(domain or "") not in FRAME_DOMAINS:
+        return None
+    if choice:
+        return "choice"
+    return "capability" if capability else None
+
+
+def frame_directive(kind: str | None) -> str | None:
+    """답의 틀 지시문 — 종류가 없으면 None."""
+    if kind == "choice":
+        return CHOICE_FRAME_DIRECTIVE
+    return CAPABILITY_FRAME_DIRECTIVE if kind == "capability" else None
+
+
+# ── 상담 화법 ────────────────────────────────────────────────────────────────
+
+#: 바라는 쪽이 드러나는 말 — 엔진 판정과 어긋날 때의 화법 지시를 붙일지 정한다.
+WISH_CUES: tuple[str, ...] = (
+    "고 싶", "하기 싫", "가기 싫", "다니기 싫", "지겨", "지긋지긋", "힘든데", "힘들어", "버거",
+    "그만두", "그만둘", "때려치", "떠나고", "벗어나", "못 하겠", "못하겠", "안 가고",
+)
+#: 사람과 부딪친 이야기의 표지.
+CONFLICT_CUES: tuple[str, ...] = (
+    "싸우", "싸웠", "싸워", "다퉜", "다투", "부딪", "갈등", "미워", "괴롭히", "사이가 안", "트러블",
+    "마찰", "따돌", "무시당",
+)
+#: 화법 지시문을 붙이지 않는 도메인 — 무거운 주제(건강)는 대상이 아니다.
+_STYLE_BLOCKED_DOMAINS: frozenset[str] = frozenset({"health"})
+
+UNWELCOME_ANSWER_DIRECTIVE = (
+    "[화법 — 바라는 답과 판정이 다를 때] 질문에 사용자가 바라는 쪽이 드러나 있는데(그만두고 싶다·"
+    "떠나고 싶다·하기 싫다) 엔진 판정이 그 반대라면 판정을 굽히거나 흐리지 않는다. 대신 ①그 마음을 "
+    "한 구절로 먼저 받아 주고('그만두고 싶은 마음이 드는 때가 맞아요') ②판정과 근거를 말한 뒤 "
+    "③그 판정의 좋은 면을 하나 짚고 ④지금 자리를 지키면서 해 볼 수 있는 작은 것 하나를 권하고 "
+    "⑤먼 기간을 말해야 하면 '올해만'·'반년씩'처럼 가까운 단위로 끊어 말한다. 판정이 바라는 쪽과 "
+    "같으면 이 지시는 쓰지 않는다. 듣기 좋으라고 자료에 없는 시기·가능성을 지어내지 말 것."
+)
+ADJACENT_ROLE_DIRECTIVE = (
+    "[화법 — 접으라고 하지 않고 옆자리로] 지금 하는 일·준비하는 길에서 이 명식과 맞지 않는 부분이 "
+    "보여도 분야 전체를 접으라고 하지 않는다. 같은 분야 안에서 이 명식의 강한 쪽(많은 글자·"
+    "두드러진 십성)을 쓰는 자리로 살짝 옮기는 안을 먼저 말한다(예: 긴 반복 연습이 힘든 명식이면 "
+    "같은 분야의 기획·선별 쪽). 옮길 자리는 [직업 분야 근거]·곁들임 한마디·[제안 방향]에 있는 "
+    "재료에서만 고르고, 재료가 없으면 '어떤 방식의 일이 맞는지'까지만 말한다."
+)
+COUNTERPART_DIRECTIVE = (
+    "[화법 — 부딪친 이야기] 사람과 부딪친 이야기에는 상대 쪽 사정도 한 문장 넣는다. 상대 명식이 "
+    "자료에 없으면 상대의 성격·속마음을 추정하지 말고, 이 명식의 성향이 상대에게 어떻게 "
+    "보였을지로만 말한다(예: 감정이 얼굴에 드러나는 편이라 상대도 편하지 않았을 것). 누가 "
+    "옳았는지는 가리지 않는다."
+)
+
+
+def counsel_style_directives(
+    question: str | None, *, domain: str | None, frame: str | None = None,
+    career_field: bool = False,
+) -> list[str]:
+    """질문에 맞는 상담 화법 지시문 — 해당 없으면 빈 목록.
+
+    Args:
+        question: 사용자 질문 원문(문자열 표지로 판정한다).
+        domain: 질문 도메인 값('career'·'relationship' 등). 건강 질문에는 붙이지 않는다.
+        frame: `frame_kind` 결과 — 고르기·해낼 수 있나 질문이면 옆자리 화법을 함께 붙인다.
+        career_field: 적성·분야 질문 여부 — 참이면 옆자리 화법을 붙인다.
+
+    Returns:
+        지시문 목록(바라는 답과 판정이 다를 때 → 옆자리 → 부딪친 이야기 순).
+    """
+    q = question or ""
+    dom = str(domain or "")
+    if not q or dom in _STYLE_BLOCKED_DOMAINS:
+        return []
+    out: list[str] = []
+    wish = any(cue in q for cue in WISH_CUES)
+    if wish:
+        out.append(UNWELCOME_ANSWER_DIRECTIVE)
+    if dom in FRAME_DOMAINS and (frame is not None or career_field or wish):
+        out.append(ADJACENT_ROLE_DIRECTIVE)
+    if any(cue in q for cue in CONFLICT_CUES):
+        out.append(COUNTERPART_DIRECTIVE)
+    return out
+
+
+# ── 진입 시기 지시문의 순서 바꾸기 ───────────────────────────────────────────
+
+#: 진입 시기 두 칸 지시문의 '첫 문단은 … 찾아보니'·'첫 문단은 엔진 배정 블록이 정한 틀' 머리.
+_ENTRY_FIRST_PARAGRAPH_RE = re.compile(r"첫 문단은 (?='[^']*찾아보니|엔진 배정 블록이 정한 틀)")
+#: 바꿔 넣는 머리 — 달 이야기를 고른 답·근거 다음 문단으로 내린다(달 목록·강도 지시는 그대로).
+VERDICT_FIRST_LEAD = "달 이야기는 첫 문단이 아니라 판단과 그 근거를 말한 다음 문단에서 "
+
+
+def verdict_first(text: str) -> str:
+    """진입 시기 지시문의 '첫 문단은 달 이름으로' 요구를 '판단 다음 문단에서'로 바꾼다.
+
+    고르기·해낼 수 있나 질문과 인생 구조 결정형 지평(원국 적합성을 먼저 판단)에서 쓴다 — 한 입력에
+    '원국 적합성을 먼저'와 '첫 문단은 달 이름으로'가 같이 들어가 서로 부딪치던 결함(2026-12-01
+    dry-run 실측). 달 목록·강도·'달이 없다' 금지 같은 나머지 지시는 건드리지 않는다.
+    """
+    return _ENTRY_FIRST_PARAGRAPH_RE.sub(VERDICT_FIRST_LEAD, text)
+
+
+__all__ = [
+    "ADJACENT_ROLE_DIRECTIVE",
+    "CAPABILITY_FRAME_DIRECTIVE",
+    "CHOICE_FRAME_DIRECTIVE",
+    "CONFLICT_CUES",
+    "COUNTERPART_DIRECTIVE",
+    "FIELD_CUES",
+    "FRAME_DOMAINS",
+    "UNWELCOME_ANSWER_DIRECTIVE",
+    "VERDICT_FIRST_LEAD",
+    "WISH_CUES",
+    "counsel_style_directives",
+    "frame_directive",
+    "frame_kind",
+    "has_field_cue",
+    "is_capability_question",
+    "is_choice_question",
+    "verdict_first",
+]
