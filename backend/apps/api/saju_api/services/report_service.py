@@ -113,6 +113,7 @@ from saju_engines.llm_guard import TokenBudgetExceeded
 from saju_engines.love_period_notes import LOVE_NOTE_EVENT_KEYS, love_period_note_items
 from saju_engines.love_separation import love_separation_block, love_separation_natal_lines
 from saju_engines.love_type import age_from_result
+from saju_engines.luck_phase import daewoon_life_stage_lines
 from saju_engines.manifestation_branch import branch_summary
 from saju_engines.marriage_resource import analyze_marriage_resource
 from saju_engines.marriage_windows import marriage_window_lines
@@ -2604,6 +2605,8 @@ class _ReportData:
             lines += daewoon_readiness_lines(self.result, y0 + 1, y0 + 1)
             # 재물이 자리 잡는 대운(2026-12-01) — 이 대운 지지가 정재를 길러 내는 글자일 때.
             lines += wealth_growth_daewoon_lines(self.result, y0 + 1, y0 + 1)
+            # 대운과 나이대(2026-12-02) — 이 대운이 공부·일자리·아이 기르기 나이와 겹칠 때.
+            lines += daewoon_life_stage_lines(self.result, y0 + 1, y0 + 1)
             lines += daewoon_turn_lines(self.result, y0, y1)  # 교운 방향(2026-10-29 길흉 강의)
             lines += self.decade_structure_lines(y0, y1, dw.ganji)
             lines += self.decade_role_lines(y0, y1, dw.ganji)

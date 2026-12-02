@@ -703,6 +703,62 @@ class WealthGrowthTextFile(_AliasModel):
     reviewed: bool
 
 
+class LuckPhaseLifeStageItem(_AliasModel):
+    """대운과 나이대 1건 — luck_phase_text.json daewoonLifeStage.items.
+
+    age_from 이 없으면 첫 대운의 시작 나이를 쓴다(공부할 나이).
+    """
+
+    id: Literal["study", "job", "child"]
+    group: Literal["인성", "관성", "식상"]
+    age_from: int | None = Field(default=None, alias="ageFrom", ge=0, le=100)
+    age_to: int = Field(alias="ageTo", ge=1, le=100)
+    label: str = Field(min_length=5)
+    text: str = Field(min_length=20)
+    text_absent: str | None = Field(default=None, alias="textAbsent", min_length=20)
+    basis: str = Field(min_length=10)
+
+
+class LuckPhaseLifeStage(_AliasModel):
+    """대운과 나이대 묶음 — 머리말·겹침 하한(년)·3항목."""
+
+    header: str = Field(min_length=20)
+    min_overlap_years: int = Field(alias="minOverlapYears", ge=1, le=10)
+    items: list[LuckPhaseLifeStageItem] = Field(min_length=3, max_length=3)
+
+
+class LuckPhaseStemShiftPair(_AliasModel):
+    """세운 천간이 넘어가는 해 1쌍 — enter=넘어온 첫 해, ahead=넘어가기 전 해."""
+
+    from_group: str = Field(alias="from")
+    to_group: str = Field(alias="to")
+    enter: str = Field(min_length=20)
+    ahead: str = Field(min_length=20)
+    basis: str = Field(min_length=10)
+
+
+class LuckPhaseStemShift(_AliasModel):
+    """세운 천간이 넘어가는 해 묶음 — 틀 2종 + 쌍."""
+
+    enter: str = Field(min_length=20)
+    ahead: str = Field(min_length=20)
+    pairs: list[LuckPhaseStemShiftPair] = Field(min_length=1, max_length=5)
+
+
+class LuckPhaseTextFile(_AliasModel):
+    """운의 단계 문구 사전 (interpretations/luck_phase_text.json, 2026-12-02) — 서술 전용.
+
+    ①대운과 나이대(공부·일자리·아이 기르기 × 인성·관성·식상 대운) ②세운 천간이 넘어가는 해.
+    나이 구간은 데굴님 지정 값이며 코드는 겹침만 판정한다.
+    """
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    daewoon_life_stage: LuckPhaseLifeStage = Field(alias="daewoonLifeStage")
+    year_stem_shift: LuckPhaseStemShift = Field(alias="yearStemShift")
+
+
 #: hidden_latent_text.json id 정확 커버리지(2026-11-10 지장간 잠복 십성 발현 층).
 HIDDEN_LATENT_TEXT_IDS: tuple[str, ...] = (
     "group_wealth",
@@ -3473,6 +3529,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/clash_relief_text.json": ClashReliefTextFile,
     "interpretations/wealth_lecture_text.json": WealthLectureTextFile,
     "interpretations/wealth_growth_text.json": WealthGrowthTextFile,
+    "interpretations/luck_phase_text.json": LuckPhaseTextFile,
     "interpretations/hidden_latent_text.json": HiddenLatentTextFile,
     "interpretations/storage_gate_text.json": StorageGateTextFile,
     "interpretations/exam_stage_traits.json": ExamStageTraitsFile,
@@ -4345,6 +4402,57 @@ def _lint_relationship_tendency_text(file: RelationshipTendencyTextFile) -> list
         for bad in _RELATIONSHIP_TENDENCY_BANNED:
             if bad in it.text:
                 errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
+    return errors
+
+
+#: 십성군 상생 순서 — 세운 천간이 두 해씩 넘어가는 순서(비겁→식상→재성→관성→인성→비겁).
+_LUCK_PHASE_NEXT_GROUP: dict[str, str] = {
+    "비겁": "식상", "식상": "재성", "재성": "관성", "관성": "인성", "인성": "비겁",
+}
+
+
+def _lint_luck_phase_text(file: LuckPhaseTextFile) -> list[str]:
+    """luck_phase_text.json — 항목 3종 정확 커버리지·나이 구간 정합·쌍이 상생 순서의 이웃인지·
+    틀의 자리표시자·단정 어휘 금지."""
+    head = "interpretations/luck_phase_text.json"
+    errors: list[str] = []
+    banned = ("반드시", "확실히", "틀림없이", "무조건", "합격한다", "취업한다", "임신")
+    stage = file.daewoon_life_stage
+    ids = sorted(it.id for it in stage.items)
+    if ids != ["child", "job", "study"]:
+        errors.append(f"{head}: daewoonLifeStage id 는 study·job·child 3종이어야 함 — {ids}")
+    expected_group = {"study": "인성", "job": "관성", "child": "식상"}
+    for it in stage.items:
+        if expected_group.get(it.id) != it.group:
+            errors.append(f"{head}: {it.id} 의 group 이 {expected_group.get(it.id)} 가 아님")
+        if it.age_from is not None and it.age_from >= it.age_to:
+            errors.append(f"{head}: {it.id} 나이 구간이 뒤집힘({it.age_from}~{it.age_to})")
+        for field, text in (("text", it.text), ("textAbsent", it.text_absent)):
+            for bad in banned:
+                if text and bad in text:
+                    errors.append(f"{head}: {it.id} {field} 에 금지 어휘 '{bad}'")
+    shift = file.year_stem_shift
+    for name, tmpl, keys in (
+        ("enter", shift.enter, ("{this}", "{prev}", "{cur}", "{body}")),
+        ("ahead", shift.ahead, ("{next_year}", "{cur}", "{next}", "{body}")),
+    ):
+        for key in keys:
+            if key not in tmpl:
+                errors.append(f"{head}: yearStemShift.{name} 틀에 {key} 없음")
+    seen: set[str] = set()
+    for pair in shift.pairs:
+        name = f"{pair.from_group}>{pair.to_group}"
+        if _LUCK_PHASE_NEXT_GROUP.get(pair.from_group) != pair.to_group:
+            errors.append(f"{head}: {name} 은 세운 천간이 넘어가는 순서(상생)의 이웃이 아님")
+        if name in seen:
+            errors.append(f"{head}: {name} 쌍 중복")
+        seen.add(name)
+        for field, text in (("enter", pair.enter), ("ahead", pair.ahead)):
+            for bad in banned:
+                if bad in text:
+                    errors.append(f"{head}: {name} {field} 에 금지 어휘 '{bad}'")
+            if not text.rstrip().endswith(("요.", "세요.")):
+                errors.append(f"{head}: {name} {field} 는 해요체로 끝낸다")
     return errors
 
 
@@ -5678,6 +5786,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_relationship_tendency_text(parsed))
         elif isinstance(parsed, DaewoonTurnTextFile):
             errors.extend(_lint_daewoon_turn_text(parsed))
+        elif isinstance(parsed, LuckPhaseTextFile):
+            errors.extend(_lint_luck_phase_text(parsed))
         elif isinstance(parsed, YearlyEnvironmentFile):
             errors.extend(_lint_yearly_environment(parsed))
         elif isinstance(parsed, MobilityFlowTextFile):

@@ -152,6 +152,7 @@ from saju_engines.luck_hierarchy_render import (
     render_period_role_summary,
     render_v2_slot_status,
 )
+from saju_engines.luck_phase import daewoon_life_stage_lines
 from saju_engines.marriage_marker_shadow import detect_marriage_marker_shadow
 from saju_engines.mobility_agency import (
     AGENCY_CLAIM_RES,
@@ -4841,6 +4842,28 @@ def _daewoon_unit_window(
     return lo, end_y, label
 
 
+_NEXT_DAEWOON_NOTE_TMPL = (
+    "[대운 질문 — 시점을 말하지 않았다] 사용자가 어느 대운인지 말하지 않고 대운을 물었다. 지금 "
+    "대운을 위 형식대로 풀고, 본문 끝에 다음 대운이 {ganji}({start}–{end}년, {age}세부터)이라는 "
+    "것을 한 문장으로만 덧붙인다 — 다음 대운의 길흉·사건은 풀지 않는다."
+)
+
+
+def _next_daewoon_note(result: ManseV2Result) -> str | None:
+    """시점어 없는 대운 질문에 붙이는 '다음 대운 한 문장' 지시 — 다음 대운이 없으면 None."""
+    lc = result.luck_cycles
+    if lc is None or not lc.daewoon_table or lc.current_daewoon_index is None:
+        return None
+    idx = lc.current_daewoon_index + 1
+    if not 0 <= idx < len(lc.daewoon_table):
+        return None
+    dw = lc.daewoon_table[idx]
+    return _NEXT_DAEWOON_NOTE_TMPL.format(
+        ganji=dw.ganji, start=dw.approx_start_date.year, end=dw.approx_end_date.year,
+        age=dw.start_age,
+    )
+
+
 # ── 기간 미지정 + '달/날짜' 입도 명시 질문(2026-07-03 데굴님 지적) ────────────────
 # 실사례: '연애를 시작하는 달은 언제야?' → 기간이 없어 vague_future(10년 연 단위 digest)로
 # 빠지며 연 나열로 오답. 질문이 입도(월/일)를 명시하면 연 단위가 아니라 그 입도로 답해야
@@ -7829,6 +7852,11 @@ def chat(
             structural = structural + wealth_growth_daewoon_lines(
                 year_result, year_digest_years[0], year_digest_years[-1],
             )
+            # 대운과 나이대(2026-12-02) — 공부·일자리·아이 기르기 나이와 인성·관성·식상 대운이
+            # 겹치는 자리.
+            structural = structural + daewoon_life_stage_lines(
+                year_result, year_digest_years[0], year_digest_years[-1],
+            )
             # 교운 방향 조언(2026-10-29 길흉 강의) — 교운기(엔진 가중 앞뒤 1~2년)에 걸릴 때만.
             structural = structural + daewoon_turn_lines(
                 year_result, year_digest_years[0], year_digest_years[-1],
@@ -7840,6 +7868,7 @@ def chat(
             structural = structural + [span_lt]
             structural = structural + daewoon_readiness_lines(year_result, _lt_lo_y, _lt_hi_y)
             structural = structural + wealth_growth_daewoon_lines(year_result, _lt_lo_y, _lt_hi_y)
+            structural = structural + daewoon_life_stage_lines(year_result, _lt_lo_y, _lt_hi_y)
             structural = structural + daewoon_turn_lines(year_result, _lt_lo_y, _lt_hi_y)
     # P2a — pairwise(본인+동반자 1명)이고 동반자 birth가 확보되면 대상별 명식 블록을 가산 주입.
     # per_subject/chat_compare는 건드리지 않는다(본인 base 유지). birth 없으면 블록 생략(본인
@@ -8700,6 +8729,12 @@ def chat(
             trailing.append(_DAEWOON_UNIT_DIRECTIVE_TMPL.format(
                 label=_dw_unit[2], lo=_dw_unit[0], hi=_dw_unit[1],
             ))
+            # 시점어 없이 대운을 물었을 때(2026-12-02 데굴님 결정 2) — 지금 대운을 풀고 다음 대운은
+            # 한 문장만. 다음 대운의 간지·연도는 대운표 값을 그대로 싣는다.
+            if intent.daewoon_default:
+                _next_dw = _next_daewoon_note(result)
+                if _next_dw:
+                    trailing.append(_next_dw)
         else:
             trailing.append(_YEAR_DIGEST_DIRECTIVE)
     elif gran_no_period and not _relo_dest:
@@ -9037,8 +9072,12 @@ def chat(
     # 적합성을 먼저 판단)에서는 '첫 문단은 달 이름으로'를 '판단 다음 문단에서'로 바꾼다. 한 입력에
     # '원국 적합성을 먼저'와 '첫 문단은 달 이름으로'가 같이 들어가 부딪치던 결함(dry-run 실측).
     # 달 목록·강도·배정은 그대로다.
+    # 2026-12-02: 분야 질문('내년에 퇴사하는데 어떤 쪽으로 나가야 …')에도 같은 순서를 쓴다 — 분야
+    # 지시문의 '첫 문단에서 직업군 2–3개'와 진입 시기의 '첫 문단은 달 이름으로'가 한 입력에 같이
+    # 들어가던 결함(전화 상담 7건 dry-run 실측).
     if period_v2_config.COUNSEL_FRAME_ENABLED and (
-        _answer_frame is not None or (horizon is not None and horizon.natal_fit)
+        _answer_frame is not None or intent.career_field
+        or (horizon is not None and horizon.natal_fit)
     ):
         trailing[:] = [verdict_first(t) for t in trailing]
 

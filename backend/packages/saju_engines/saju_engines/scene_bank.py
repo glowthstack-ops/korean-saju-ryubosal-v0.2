@@ -111,6 +111,9 @@ LEAN_MIN_NO_HOUR = 4
 #: 5개).
 YINYANG_LEAN_RATIO = 0.75
 
+#: 기둥 음양 값(한자) → 조건 표기(한글).
+_YINYANG_KO: dict[str, str] = {"陰": "음", "陽": "양"}
+
 _ATOM_PATTERNS: tuple[str, ...] = (
     rf"stem:[{_STEMS}]",
     rf"branch:[{_BRANCHES}]",
@@ -128,7 +131,8 @@ _ATOM_PATTERNS: tuple[str, ...] = (
     rf"(clash|wonjin|gwimun):[{_BRANCHES}]{{2}}",
     r"anyclash",
     r"stemclash",
-    r"punish(:인사신)?",
+    r"punish(:인사신|:자묘)?",
+    rf"stemhap:[{_STEMS}]{{2}}",
     r"harmony:full",
     r"want:[子午卯酉]",
     r"hapmany",
@@ -176,6 +180,8 @@ class ChartFacts:
     inout: str | None
     even: bool
     lean: str | None = None  # 편 계열·정 계열 쏠림('편'/'정')
+    #: 원국 천간합(엔진 판정 `stem_combination`)의 두 글자 묶음 — `stemhap:<두 글자>` 조건의 사실.
+    stem_combines: frozenset[frozenset[str]] = frozenset()
     #: 기준일의 대운·세운(천간·지지 본기)에 든 십성군 — 호출자가 기준일을 넘기지 않으면 빈 집합.
     luck_groups: frozenset[str] = frozenset()
 
@@ -242,14 +248,20 @@ def chart_facts(
     stem_clash = any(
         frozenset({a, b}) in _STEM_CLASH_PAIRS for a, b in zip(stems, stems[1:], strict=False)
     )
-    marks = [yy for _n, p in present for yy in (p.stem_yinyang, p.branch_yinyang)]
+    # 기둥의 음양 값은 한자('陰'·'陽')로 온다 — 조건 표기('음'·'양')로 옮겨서 센다. 2026-12-02
+    # 이전에는 한자 그대로 한글과 견줘 `yinyang:`·`inout:` 조건이 실제 명식에서 한 번도
+    # 성립하지 않았다(테스트가 사실 값을 직접 바꿔 넣어 드러나지 않았다).
+    marks = [
+        _YINYANG_KO.get(str(yy), str(yy))
+        for _n, p in present for yy in (p.stem_yinyang, p.branch_yinyang)
+    ]
     lean: str | None = None
     for side in ("양", "음"):
         if marks and sum(1 for m in marks if m == side) / len(marks) >= YINYANG_LEAN_RATIO:
             lean = side
     polarity = _sv._polarity(pillars.day.stem)
     outer = [
-        yy for name, p in present if name in ("year", "month")
+        _YINYANG_KO.get(str(yy), str(yy)) for name, p in present if name in ("year", "month")
         for yy in (p.stem_yinyang, p.branch_yinyang)
     ]
     other = "음" if polarity == "양" else "양"
@@ -301,6 +313,10 @@ def chart_facts(
         inout=inout,
         even=even,
         lean=god_lean,
+        stem_combines=frozenset(
+            frozenset(i.members) for i in interactions
+            if i.relation_type == "stem_combination" and len(set(i.members)) == 2  # noqa: PLR2004
+        ),
         luck_groups=luck_groups,
     )
 
@@ -369,7 +385,11 @@ def _atom_holds(atom: str, f: ChartFacts) -> bool:  # noqa: PLR0911, PLR0912 —
     if kind == "punish":
         if rest == "인사신":
             return any(s <= frozenset("寅巳申") for s in f.punish_sets)
+        if rest == "자묘":
+            return any(s == frozenset("子卯") for s in f.punish_sets)
         return bool(f.punish_sets)
+    if kind == "stemhap":
+        return frozenset(rest) in f.stem_combines
     if kind == "harmony":
         return f.full_harmony
     if kind == "want":
@@ -406,6 +426,7 @@ def when_holds(when: str, facts: ChartFacts) -> bool:
 
 _ATOM_LABELS: dict[str, str] = {
     "stemclash": "천간충", "anyclash": "지지충", "punish": "형", "punish:인사신": "寅巳申 형",
+    "punish:자묘": "子卯 형",
     "harmony:full": "삼합 완성",
     "hapmany": "합이 여럿", "even": "오행이 고른 명식", "pillarflow": "기둥의 흐름",
     "pillarflow:split": "월지·일지의 결이 다름", "side:weak": "신약 쪽", "side:strong": "신강 쪽",
@@ -445,6 +466,8 @@ def atom_label(atom: str) -> str:
         return f"{rest[0]}{rest[1]}충"
     if kind == "season":
         return f"{rest}에 태어남"
+    if kind == "stemhap":
+        return f"{rest[0]}{rest[1]} 천간합"
     head = _HEAD_KO.get(kind, "")
     return f"{head} {rest}".strip()
 

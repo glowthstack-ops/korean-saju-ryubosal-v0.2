@@ -247,6 +247,14 @@ COUNSEL_FRAME_ENABLED: bool = (
     os.environ.get("SAJU_COUNSEL_FRAME_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 운의 단계 문구(2026-12-02 라이브·전화 상담 대조, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §15) —
+# ①대운과 나이대(공부할 나이의 인성 대운·일할 나이의 관성 대운·아이 기를 나이의 식상 대운, 나이
+# 구간은 데굴님 지정) ②세운 천간이 넘어가는 해(비겁→식상·식상→재성·재성→관성 세 쌍). 서술 전용 —
+# 점수·사건 선별 불관여. 끄면 두 줄이 빠져 종전과 같다.
+LUCK_PHASE_ENABLED: bool = (
+    os.environ.get("SAJU_LUCK_PHASE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 ENTRY_TENURE_NOTE_ENABLED: bool = (
     os.environ.get("SAJU_ENTRY_TENURE_NOTE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
@@ -420,6 +428,7 @@ def active_versions() -> dict[str, str | bool]:
         "wealth_growth_enabled": WEALTH_GROWTH_ENABLED,
         "scene_bank_enabled": SCENE_BANK_ENABLED,
         "counsel_frame_enabled": COUNSEL_FRAME_ENABLED,
+        "luck_phase_enabled": LUCK_PHASE_ENABLED,
         # LLM 재호출은 설계상 존재하지 않는다(요청당 1회 고정) — 계측 계약으로 못박는다.
         "llm_retry_policy": "none",
     }
