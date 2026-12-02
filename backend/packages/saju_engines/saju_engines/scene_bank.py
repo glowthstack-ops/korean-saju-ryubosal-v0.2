@@ -45,6 +45,7 @@ from saju_shared_types.manse_result import ManseV2Result
 from . import period_v2_config
 from . import scene_vocab as _sv
 from .ipchun_boundary import sewoon_year_of_day
+from .notation import canonical_sinsal_name, yinyang_ko
 
 _INTERP_DIR = Path(__file__).resolve().parents[3] / "dictionaries" / "interpretations"
 
@@ -110,9 +111,6 @@ LEAN_MIN_NO_HOUR = 4
 #: `yinyang:` 기준 — 드러난 글자 가운데 한쪽 음양이 이 비율 이상(8글자면 6개, 시주 미상 6글자면
 #: 5개).
 YINYANG_LEAN_RATIO = 0.75
-
-#: 기둥 음양 값(한자) → 조건 표기(한글).
-_YINYANG_KO: dict[str, str] = {"陰": "음", "陽": "양"}
 
 _ATOM_PATTERNS: tuple[str, ...] = (
     rf"stem:[{_STEMS}]",
@@ -252,7 +250,7 @@ def chart_facts(
     # 이전에는 한자 그대로 한글과 견줘 `yinyang:`·`inout:` 조건이 실제 명식에서 한 번도
     # 성립하지 않았다(테스트가 사실 값을 직접 바꿔 넣어 드러나지 않았다).
     marks = [
-        _YINYANG_KO.get(str(yy), str(yy))
+        yinyang_ko(yy)
         for _n, p in present for yy in (p.stem_yinyang, p.branch_yinyang)
     ]
     lean: str | None = None
@@ -261,7 +259,7 @@ def chart_facts(
             lean = side
     polarity = _sv._polarity(pillars.day.stem)
     outer = [
-        _YINYANG_KO.get(str(yy), str(yy)) for name, p in present if name in ("year", "month")
+        yinyang_ko(yy) for name, p in present if name in ("year", "month")
         for yy in (p.stem_yinyang, p.branch_yinyang)
     ]
     other = "음" if polarity == "양" else "양"
@@ -398,7 +396,7 @@ def _atom_holds(atom: str, f: ChartFacts) -> bool:  # noqa: PLR0911, PLR0912 —
     if kind == "hapmany":
         return f.combine_count >= HAP_MANY_MIN
     if kind == "sinsal":
-        return rest in f.sinsal
+        return canonical_sinsal_name(rest) in f.sinsal
     if kind == "void":
         return rest in f.void
     if kind == "even":

@@ -639,6 +639,11 @@ def _serialize_ilju(entry: dict) -> str:
     if shadow:
         lines.append("그림자: " + " / ".join(shadow))
     lines.append(f"배우자궁: {entry['spouse_palace_note']}")
+    # 행동·생각 패턴(2026-12-02) — 성향을 묻는 질문에서 쉬운 설명의 재료. 쓰는 때는 일주 자료 사용
+    # 규칙과 성향 질문 지시문이 정한다.
+    from .ilju_patterns import pattern_lines  # 지역 import — 순환 의존 회피
+
+    lines.extend(pattern_lines(entry))
     return "\n".join(lines)
 
 

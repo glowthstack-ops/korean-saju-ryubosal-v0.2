@@ -229,6 +229,18 @@ class IljuWealthClaim(_AliasModel):
     split_review: bool = False
 
 
+class IljuPatterns(_AliasModel):
+    """일주 행동·생각 패턴(ilju.json 1.4.0, 2026-12-02) — 성향을 묻는 질문의 쉬운 설명 재료.
+
+    crisis=급하거나 어수선할 때, group=무리 안에서, bond=가까운 사람에게. 성향에서 나온 행동만 적고
+    특정 작품·세계관의 상황 예시는 싣지 않는다.
+    """
+
+    crisis: str = Field(min_length=12)
+    group: str = Field(min_length=12)
+    bond: str = Field(min_length=12)
+
+
 class IljuItem(_SceneVocabMixin):
     """60갑자 일주 해석 항목 (interpretations/ilju.json).
 
@@ -251,6 +263,7 @@ class IljuItem(_SceneVocabMixin):
         default=None, alias="dailyScenes", min_length=1, max_length=3,
     )
     daily_how_to_treat: str | None = Field(default=None, alias="dailyHowToTreat", min_length=15)
+    patterns: IljuPatterns | None = None
     reviewed: bool
 
 
@@ -4690,6 +4703,49 @@ def _lint_ilju(file: IljuFile) -> list[str]:
     return errors
 
 
+#: 일주 문장에 쓰지 않는 낱말 — 특정 작품·세계관의 상황 예시를 끌어오지 않는다(2026-12-02 데굴님:
+#: "상황에 대한 예시는 저작권이 있는 자료 … 일주별 성향 중심으로 행동이나 사고 패턴을 가져와서").
+_ILJU_SOURCE_SCENE_WORDS: tuple[str, ...] = (
+    "좀비", "백신", "로판", "판타지", "왕자", "공주", "영애", "대공", "황태자", "마왕", "기사단",
+    "기숙사", "마법", "신화", "올림포스", "저승", "제우스", "하데스", "헤라", "아폴론", "아테나",
+)
+
+
+def _lint_ilju_patterns(item: IljuItem) -> list[str]:
+    """일주 행동·생각 패턴·장면 줄 검사 — 패턴 세 칸이 있고 평서체이며, 특정 작품·세계관 낱말과
+    단정 어휘·진단명·낙인 어휘가 없다."""
+    head = "interpretations/ilju.json"
+    errors: list[str] = []
+    if item.patterns is None:
+        return [f"{head}: {item.ganji} patterns 없음"]
+    fields: list[tuple[str, str | None]] = [
+        ("patterns.crisis", item.patterns.crisis), ("patterns.group", item.patterns.group),
+        ("patterns.bond", item.patterns.bond),
+    ]
+    for field, text in fields:
+        if text and not text.endswith("다."):
+            errors.append(f"{head}: {item.ganji} {field} 가 평서체('다.')로 끝나지 않음")
+    errors.extend(_scene_text_errors(head, item.ganji, fields))
+    errors.extend(_stigma_errors(head, item.ganji, fields))
+    # 장면 세 줄의 틀(2026-12-02) — 속으로는(천간에서 온 뜻) / 겉으로는·겉으로도(지지에서 온
+    # 드러내는 방식) / 그래서(둘이 맞물린 결과). 표시용 줄도 같은 순서·같은 머리말이다.
+    for field, lines in (("scenes", item.scenes or []), ("dailyScenes", item.daily_scenes or [])):
+        heads = (("속으로는 ",), ("겉으로는 ", "겉으로도 "), ("그래서 ",))
+        if len(lines) != len(heads) or not all(
+            line.startswith(head) for line, head in zip(lines, heads, strict=False)
+        ):
+            errors.append(
+                f"{head}: {item.ganji} {field} 는 "
+                "'속으로는 / 겉으로는(겉으로도) / 그래서' 세 줄이어야 함"
+            )
+    every = [*fields, *(("scenes", s) for s in (item.scenes or [])), ("tease", item.tease)]
+    for field, text in every:
+        for bad in _ILJU_SOURCE_SCENE_WORDS:
+            if text and bad in text:
+                errors.append(f"{head}: {item.ganji} {field} 에 특정 작품·세계관 낱말 '{bad}'")
+    return errors
+
+
 #: 오늘의 운세 카드에 그대로 보이는 일주 표시용 줄의 길이 상한(docs/17 §41).
 _ILJU_DAILY_LINE_MAX = 80
 
@@ -4738,6 +4794,7 @@ def _lint_ilju_daily_lines(item: IljuItem) -> list[str]:
     daily_fields = [f for f in shown if f[0] != "tease"]
     errors.extend(_scene_text_errors(head, item.ganji, daily_fields))
     errors.extend(_stigma_errors(head, item.ganji, daily_fields))
+    errors.extend(_lint_ilju_patterns(item))
     return errors
 
 

@@ -366,6 +366,26 @@ compiled/
 - 서술 전용 — 궁합의 보완·마찰 수, 끌림 등급, 신호 목록을 바꾸지 않는다. 플래그는 말맛 사전과 같은
   `SAJU_SCENE_BANK_ENABLED`. 전 항목 초안(reviewed:false).
 
+### interpretations/ilju.json 1.4.0 — 장면 세 줄·행동 패턴 (2026-12-02)
+
+- 근거·결정: doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §16.
+- `scenes`·`dailyScenes` 가 일주마다 세 줄 — ①`속으로는 …`(천간에서 온 뜻) ②`겉으로는 …`·`겉으로도 …`(지지에서 온 드러내는 방식, 속과 겉이 같은 오행이면 '겉으로도') ③`그래서 …`(둘이 맞물린 결과). 같은 뜻·같은 순서이고 표시용 줄은 해요체·80자 이내·명리 용어 없음. 근거 `doc/v2_2/ILJU_TRAIT_SOURCE_ANALYSIS_20261202.md`.
+- `patterns`(60일주 필수): `crisis`(급하거나 어수선할 때)·`group`(무리 안에서)·`bond`(가까운 사람에게) — 프롬프트용 평서체. 명식 해석 자료의 일주 블록에 한 줄로 실리고, 성향 질문에서 쉬운 설명의 재료로 쓴다(`saju_engines/ilju_patterns.py`).
+- lint `_lint_ilju_patterns`: 패턴 세 칸 필수·평서체 / 장면·패턴·놀림에 특정 작품·세계관 낱말 금지 / 단정·진단명·낙인 어휘 금지.
+
+### 범주 값의 표기 (2026-12-02 점검 — `saju_engines/notation.py`)
+
+| 범주 | 엔진이 내보내는 표기 | 사전·조건에서 쓰는 표기 | 잇는 곳 |
+|---|---|---|---|
+| 음양 | 한자(陰·陽) | 한글(음·양) | `notation.yinyang_ko` |
+| 오행 | 한자(木…水) | 한자, 일부 사전은 영어 키(wood…) | `structural_context._ELEMENT_EN` |
+| 십성·12운성·역할 | 한글 | 한글 | — |
+| 자리 | 영어(year·month·day·hour) | 영어 | — |
+| 신살 이름 | 한글('살' 유무가 섞임) | 통용 이름이 섞여 들어온다 | `notation.canonical_sinsal_name` |
+
+- 사전에 신살 이름을 적을 때는 엔진이 내보내는 이름을 쓴다(통용 이름은 `SINSAL_ALIASES` 가 옮기지만 새로 적는 쪽은 엔진 이름으로).
+- 새 조건 종류를 만들면 실제 명식에서 성립하는지 `test_condition_kinds_hold_on_real_charts` 가 확인한다.
+
 ### interpretations/luck_phase_text.json — 운의 단계 문구 (2026-12-02 라이브·전화 상담 대조)
 
 - 근거·결정: doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §15. 엔진 `saju_engines/luck_phase.py`.

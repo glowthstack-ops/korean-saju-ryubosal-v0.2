@@ -78,7 +78,8 @@ def test_sixty_ilju_have_scenes_without_touching_narrative() -> None:
     raw = _raw("ilju.json")
     assert len(raw["items"]) == 60
     for it in raw["items"]:
-        assert len(it["scenes"]) == 2 and it["tease"], it["ganji"]
+        # 2026-12-02: 장면은 속으로는 / 겉으로는 / 그래서 세 줄이다(ilju.json 1.4.0).
+        assert len(it["scenes"]) == 3 and it["tease"], it["ganji"]
         assert len(it["narrative"]) >= 100 and it["traits"]["light"], it["ganji"]
         # 장면은 서사 문장을 베끼지 않는다.
         assert not any(s in it["narrative"] for s in it["scenes"]), it["ganji"]

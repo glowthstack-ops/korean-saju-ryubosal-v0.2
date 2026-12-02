@@ -36,6 +36,7 @@ from .health_vulnerability import (
 from .love_type import LoveTypeResult, absent_group_note, love_type_lines
 from .marriage_age_prior import analyze_marriage_age_prior
 from .marriage_timing_profile import active_marriage_aux
+from .notation import canonical_sinsal_name
 from .relationship_relation_labels import relation_summary_ko
 
 # MT6 혼기 band → 한글 경향(static prior·특정 시기 아님).
@@ -623,7 +624,7 @@ def activity_keyword_lines(
         if entry.get("source_type") != "star":
             continue
         korean = entry.get("korean", "")
-        if korean in natal_sinsal or korean.removesuffix("살") in natal_sinsal:
+        if canonical_sinsal_name(korean) in natal_sinsal or korean in natal_sinsal:
             kws = ", ".join(entry["activity_keywords"])
             line = f"원국 신살 {korean}: {kws}"
             if entry.get("safe_rule"):

@@ -129,6 +129,7 @@ from saju_engines.horizon import (
     resolve_horizon,
 )
 from saju_engines.ilju_mention_audit import audit_ilju_mention
+from saju_engines.ilju_patterns import SELF_PORTRAIT_DIRECTIVE, is_self_portrait_question
 from saju_engines.impossible_relation_audit import strip_impossible_relation_claims
 from saju_engines.intent_event_filter import IntentEventFilter
 from saju_engines.job_change_report import asks_new_job_change
@@ -8505,6 +8506,11 @@ def chat(
     # 한두 줄 곁들이게 한다(서술 전용 — 점수·판정 불관여). 건강·이사 질문은 대상이 아니고, 미성년
     # 세션에는 친밀한 자리(intimacy) 줄을 내지 않는다. 줄은 날짜로 돌린다(결정론).
     _minor_dir = _minor_lifestage_directive_text(birth, intent, today)
+    # 성향 질문(2026-12-02) — '나는 어떤 사람?'·'성향?' 유형이면 일주의 행동·생각 패턴을 일상
+    # 장면에 빗대어 쉽게 풀게 한다(특정 작품에 빗대지 않는다). 패턴 문장 자체는 명식 해석 자료의
+    # 일주 블록에 실려 있다.
+    if period_v2_config.SCENE_VOCAB_ENABLED and is_self_portrait_question(question):
+        trailing.append(SELF_PORTRAIT_DIRECTIVE)
     if result is not None:
         trailing.extend(scene_aside_block(
             result,
