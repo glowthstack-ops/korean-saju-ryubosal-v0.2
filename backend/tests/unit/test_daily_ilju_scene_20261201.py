@@ -48,7 +48,7 @@ def test_every_ilju_has_display_lines_paired_with_scenes(ilju) -> None:
     assert _lint(ilju) == []
     assert len(ilju["items"]) == 60
     for item in ilju["items"]:
-        assert len(item["dailyScenes"]) == len(item["scenes"]) == 2, item["ganji"]
+        assert len(item["dailyScenes"]) == len(item["scenes"]) == 3, item["ganji"]
         assert ("dailyHowToTreat" in item) == ("howToTreat" in item), item["ganji"]
         shown = [*item["dailyScenes"], item.get("dailyHowToTreat") or "요."]
         assert all(line.endswith("요.") for line in shown), item["ganji"]
@@ -78,7 +78,7 @@ def test_reworded_display_line_is_caught(ilju) -> None:
 
 
 @pytest.mark.parametrize(("mutate", "needle"), [
-    (lambda it: it["dailyScenes"].pop(), "dailyScenes 1줄 ≠ scenes 2줄"),
+    (lambda it: it["dailyScenes"].pop(), "dailyScenes 2줄 ≠ scenes 3줄"),
     (lambda it: it.pop("dailyHowToTreat"), "유무가 howToTreat 와 다름"),
     (lambda it: it["dailyScenes"].__setitem__(0, "그림이 커서 답답해하기 쉽다."), "해요체"),
     (lambda it: it["dailyScenes"].__setitem__(0, "일간이 강해서 그림이 커요."), "명리 용어"),
@@ -130,8 +130,9 @@ def test_bank_teases_join_the_rotation(ilju) -> None:
     assert min(sizes) >= 3 + 4  # 일간 2줄·일지 2줄 이상은 사전 lint 가 보장한다
     item = next(it for it in ilju["items"] if it["ganji"] == "乙卯")
     extra = scene_mod.bank_teases("乙卯")
-    assert any("살아남아야 해" in t for t in extra)  # 일간 乙
-    assert any("난 먹었어" in t for t in extra)  # 일지 卯
+    # 2026-12-02: 일화를 모르면 성향이 읽히지 않는 놀림 줄을 풀어 썼다(대조 문서 §16-5).
+    assert any("늘 비상 상황처럼 아끼고" in t for t in extra)  # 일간 乙
+    assert any("자기 끼니는 조용히 따로 챙기는" in t for t in extra)  # 일지 卯
     assert len(extra) == len(set(extra)) and item["tease"] not in extra
 
 

@@ -281,7 +281,11 @@ def test_chat_prompt_food_question_gets_eat_block_and_health_does_not() -> None:
 def test_daily_cards_pick_up_new_branch_lines() -> None:
     teases = bank_teases("甲戌")
     assert "쉬는 날만 되면 꼭 아픈데, 사실은 평소 생활 패턴이 깨져서 그런 사람." in teases
-    assert "쌀이 없어져도 '우리 집 쌀독 위치를 어떻게 알았지?' 하고 신기해하는 사람." in teases
+    # 2026-12-02: 일화를 모르면 성향이 읽히지 않는 줄을 풀어 썼다(§16-5).
+    assert (
+        "손해를 보고도 누구를 의심하기보다 어떻게 된 일인지 신기해하는, 사람을 잘 믿는 사람."
+        in teases
+    )
     assert all(len(t) <= 80 for t in teases)
 
 
