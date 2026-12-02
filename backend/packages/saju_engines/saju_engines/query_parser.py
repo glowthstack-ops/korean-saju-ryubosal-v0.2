@@ -1767,7 +1767,7 @@ def parse_message(
                 if w not in _FIT_WORDS
             ) and _last.relation_type is None
             if _fit_only_work:
-                _others = [
+                _others: list[Domain] = [
                     d for d in (_last.domain, *_last.domains)
                     if d not in (Domain.RELATIONSHIP, Domain.GENERAL)
                 ]
