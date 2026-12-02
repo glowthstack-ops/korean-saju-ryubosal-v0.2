@@ -29,6 +29,7 @@ src/dictionaries/
     strength_traits.json      # 신강·신약 쪽별 장면·대하는 법·놀림 소재·대비 한 줄(강약 등급 7단계 → weak/balanced/strong, 2026-11-28 생활 장면 어휘 층)
     contrast_scenes.json      # 같은 상황, 다른 반응 — 상황별 반응(when 문법 group:/god:, 2026-11-28 · element:/polarity:/side: 추가·상황 6종, 2026-11-30) · topics·상황 29종·when 문법을 말맛 사전과 공용으로, 2026-12-01)
     scene_bank.json           # 말맛 사전 — 대상별 직설 장면·놀림·대하는 법·권하는 행동 + 성립 조건(when)·생활 영역(topics), 질문 영역에 맞춰 곁들이는 재료(2026-12-01)
+    luck_phase_text.json      # 운의 단계 문구 — 대운과 나이대(공부·일자리·아이 기르기 × 인성·관성·식상 대운, 나이 구간은 데굴님 지정)·세운 천간이 넘어가는 해 세 쌍(2026-12-02)
     pair_bank.json            # 두 사람 사이 한마디 — 두 명식을 나란히 놓았을 때의 결(두 일간·음양·일지끼리·띠끼리·오행·십성군 조합), 궁합 블록 끝에 곁들이는 재료(2026-12-01 4차)
     element_traits.json       # 오행 5종 많음·표면에 없음 장면·권하는 행동·대하는 법·놀림 + 읽는 법(principle) — 타고난 치우침의 성향 서술(용신 보완 행동과 대상이 다름, 2026-11-30)
     element_ten_god_style.json # 오행 × 십성군 결 25칸 — 십성군이 선 오행에 따른 드러나는 방식 한 줄(십성군 '많음' 장면 줄에 병기, 2026-11-30)
@@ -348,6 +349,7 @@ compiled/
   넘길 때만 성립). 십성군 조건의 '○○의 운이 들어오면' 6줄은 `…+luck:<군>` 조건의 "지금은 … 들어와 있어" 줄로 바꿨다(영역
   `luck` 에 묶이지 않아 시점 없는 질문에도 나간다). 영역 `luck` 줄은 용신운 두 줄(`side:`)만 남는다. lint 추가 — `luck:` 조건
   줄은 '지금·요즘'으로 때를 밝히고 `daily` 로 쓰지 않는다. 새 줄 46(한 글자 6 · 지금 운 4 · 상담에서 나온 줄 36).
+- **6차(2026-12-02, §15):** 1.3.0, 943줄. 조건 `punish:자묘`(엔진이 판정한 형의 두 글자가 子·卯) · `stemhap:<두 천간>`(엔진이 판정한 원국 천간합)을 더했다. `yinyang:`·`inout:` 은 기둥의 음양 값(한자)을 한글 조건으로 옮겨 센다 — 종전에는 실제 명식에서 성립하지 않았다.
 
 ### interpretations/pair_bank.json — 두 사람 사이 한마디 (2026-12-01 생활 장면 어휘 층 4차)
 
@@ -363,6 +365,15 @@ compiled/
 - lint `_lint_pair_bank`: when 문법 / 두 글자 조건의 정렬 표기 / 같은 줄 중복 금지 / 단정 어휘·진단명·낙인·성별 어휘 금지.
 - 서술 전용 — 궁합의 보완·마찰 수, 끌림 등급, 신호 목록을 바꾸지 않는다. 플래그는 말맛 사전과 같은
   `SAJU_SCENE_BANK_ENABLED`. 전 항목 초안(reviewed:false).
+
+### interpretations/luck_phase_text.json — 운의 단계 문구 (2026-12-02 라이브·전화 상담 대조)
+
+- 근거·결정: doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §15. 엔진 `saju_engines/luck_phase.py`.
+- 구조 `LuckPhaseTextFile`: `daewoonLifeStage`(`header`·`minOverlapYears`·`items` 3종 — study·job·child, 각 `group`(인성·관성·식상)·`ageFrom`(없으면 첫 대운 시작 나이)·`ageTo`·`label`·`text`·`textAbsent`(그 군이 표면에 없는 명식에 덧붙이는 문장)·`basis`) / `yearStemShift`(`enter`·`ahead` 틀 + `pairs` — `from`·`to`·`enter`·`ahead`·`basis`).
+- 나이 구간은 데굴님 지정(공부 = 첫 대운 시작 나이~30세, 일자리 = 20~65세, 아이 기르기 = 20세~). 아이 기르기의 끝 55세와 겹침 하한 5년은 구현 값이다.
+- lint `_lint_luck_phase_text`: 항목 3종 정확 커버리지·`group` 정합·나이 구간이 뒤집히지 않음 / 쌍이 세운 천간이 넘어가는 순서(비겁→식상→재성→관성→인성)의 이웃 / 틀의 자리표시자 / 단정 어휘 금지 / 쌍 문장은 해요체.
+- `daewoon_life_stage_lines(result, 시작 연, 끝 연)` — 대운 받을 준비 줄과 같은 자리(채팅 여러 해 흐름·대운 단위 질문·전 생애 스캔, 리포트 십년 페이지). `year_stem_shift_line(일간, 연도)` — 단식 참고 문단의 연 지평과 테마 리포트 종합 섹션의 여러 해 흐름 문장 뒤. 문장이 없는 쌍·맞물리지 않는 대운에는 아무것도 내지 않는다.
+- 서술 전용 — 점수·판정·사건 선별 불변. 플래그 `SAJU_LUCK_PHASE_ENABLED`(기본 true). 전 항목 초안(reviewed:false).
 
 ### interpretations/wealth_growth_text.json — 재물을 키우는 행동 층 (2026-12-01 데굴님 제공 규칙)
 

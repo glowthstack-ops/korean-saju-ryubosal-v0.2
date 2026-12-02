@@ -15,6 +15,11 @@
   읽고(도메인 분류는 환경에 따라 달라질 수 있어 문자열로 판정한다),
 - 그 질문의 답 틀 지시문(`frame_directive`)과 화법 지시문(`counsel_style_directives`)을 낸다.
 
+2026-12-02 전화 상담 7건 대조(같은 문서 §15)로 더한 것
+- '제 사주에 맞을까요'도 해낼 수 있나 틀로 본다(그 길이 이 명식에 맞는지 — 원국이 답의 축).
+- 이미 마음을 정하고 온 질문('~하려는데 맞을까요')의 화법 지시문(`DECIDED_MIND_DIRECTIVE`).
+- 분야 질문에도 진입 시기 지시문의 순서 바꿈(`verdict_first`)을 쓴다(호출부 `chat_service`).
+
 원칙
 - 서술 전용이다. 점수·판정·간지·날짜·사건 선별·달 배정에 관여하지 않는다 — 답의 순서와 말투만
   정한다.
@@ -58,6 +63,10 @@ _CAPABILITY_RE = re.compile(
     r"(?:해\s*낼|이겨\s*낼|버틸|견딜|적응할|감당할|따라갈|끝까지\s*할)\s*수\s*(?:있을까|있나|있을지|있겠)"
     r"|잘\s*(?:할|해\s*나갈)\s*수\s*(?:있을까|있나|있을지|있겠)"
     r"|꾸준히\s*[^.!?\n]{0,16}?수\s*(?:있을까|있나|있을지|있겠)"
+    # '제 사주에 맞을까요'(2026-12-02 전화 상담 대조) — 그 길이 이 명식에 맞는지를 묻는 말도 원국이
+    # 답의 축이다. '사주와 잘 맞는 사람'(궁합)은 어미가 달라 걸리지 않고, 걸려도 일·공부
+    # 도메인에서만 쓰인다.
+    r"|(?:사주|명식|팔자|적성)\s*(?:에|와|과|랑|하고)\s*(?:잘\s*)?맞(?:을까|나요|는지|을지|는\s*걸까)"
 )
 
 #: 일·공부 쪽 낱말 — 도메인어가 없는 고르기 질문('음악이랑 미술 중에 어떤 게 더 맞을까')을 적성
@@ -126,8 +135,9 @@ CHOICE_FRAME_DIRECTIVE = (
     "지어내지 말고, 당락·성패를 단정하지 말 것."
 )
 CAPABILITY_FRAME_DIRECTIVE = (
-    "[답의 틀 — 해낼 수 있나 질문] 이 질문은 '언제'가 아니라 이 명식이 그 일을 해낼 힘이 있는지를 "
-    "묻는다. 첫 문단에서 '해낼 수 있다' 또는 '이 부분은 힘이 든다'를 먼저 답하고, 타고난 강점(많은 "
+    "[답의 틀 — 해낼 수 있나 질문] 이 질문은 '언제'가 아니라 이 명식이 그 일을 해낼 힘이 있는지"
+    "(그 길이 이 명식에 맞는지)를 묻는다. 첫 문단에서 '해낼 수 있다(맞는 길이다)' 또는 '이 부분은 "
+    "힘이 든다'를 먼저 답하고, 타고난 강점(많은 "
     "글자·두드러진 십성)과 약한 고리(없는 글자·한 글자뿐인 십성군)를 원국 자료에서 하나씩 든다. "
     "약한 고리에는 메울 방법을 하나 붙인다 — 곁들임 한마디에 '권하는 행동' 줄이 있으면 그것을 "
     "쓴다. 달·해 이야기는 그 뒤 문단에서 짧게 다룬다. 합격·불합격 같은 결과는 단정하지 말 것."
@@ -162,6 +172,18 @@ CONFLICT_CUES: tuple[str, ...] = (
     "싸우", "싸웠", "싸워", "다퉜", "다투", "부딪", "갈등", "미워", "괴롭히", "사이가 안", "트러블",
     "마찰", "따돌", "무시당",
 )
+#: 이미 하기로 한 일이 드러나는 말 — '퇴직하고 올라가려는데'·'하기로 했는데'·'할 생각인데'.
+_DECIDED_RE = re.compile(
+    r"려(?:는데|고\s*하는데|고\s*해요|고\s*합니다|고\s*했|고요|\s*하는데|\s*합니다)"
+    r"|기로\s*(?:했|마음먹|결정|정했)"
+)
+#: '~ㄹ 생각인데·예정인데·계획인데' — 앞 글자의 받침이 ㄹ 인지는 `is_decided_question` 이 본다
+#: ('좋은 생각인데'는 정한 일이 아니다).
+_PLAN_NOUN_RE = re.compile(r"([가-힣])\s*(?:생각|예정|계획)(?:인데|이에요|입니다|이야)")
+#: 정한 일을 두고 확인을 구하는 말 — 위 표지와 함께 있을 때만 화법 지시를 붙인다.
+_CONFIRM_ASK_RE = re.compile(
+    r"맞을까|맞나요|맞는\s*걸까|괜찮을까|괜찮나|괜찮은\s*걸까|될까|어떨까|어때|시기|타이밍|잘한\s*결정"
+)
 #: 화법 지시문을 붙이지 않는 도메인 — 무거운 주제(건강)는 대상이 아니다.
 _STYLE_BLOCKED_DOMAINS: frozenset[str] = frozenset({"health"})
 
@@ -188,6 +210,28 @@ COUNTERPART_DIRECTIVE = (
 )
 
 
+DECIDED_MIND_DIRECTIVE = (
+    "[화법 — 이미 마음을 정하고 온 질문] 질문에 이미 하기로 한 일이 드러나 "
+    "있다('~하려는데'·'~하기로 했는데'). 말리거나 부추기는 말로 답을 채우지 "
+    "않는다. ①엔진 판정(유리·불리·필요한 조건)은 그대로 먼저 말하고 ②그 길에서 "
+    "지킬 것 하나를 원국 자료(약한 고리·곁들임 한마디의 '권하는 행동' 줄)에서 "
+    "골라 붙이고 ③운 자료에 그 일의 결과를 따져 볼 만한 때(후보로 잡힌 달·해, "
+    "운이 바뀌는 해)가 있으면 '그때 한 번 결과를 따져 보라'고 한 문장으로 말한다 "
+    "— 그런 때가 자료에 없으면 ③은 쓰지 않는다. 판정이 불리해도 '하지 마라'로 "
+    "닫지 말고 무엇을 갖추고 가야 하는지를 말한다. 자료에 없는 시기·가능성을 "
+    "지어내지 말 것."
+)
+
+
+def is_decided_question(text: str | None) -> bool:
+    """이미 하기로 한 일을 두고 확인을 구하는 질문인가('내년에 퇴직하고 올라가려는데 맞을까요')."""
+    q = text or ""
+    decided = bool(_DECIDED_RE.search(q)) or any(
+        (ord(m.group(1)) - 0xAC00) % 28 == _JONGSEONG_RIEUL for m in _PLAN_NOUN_RE.finditer(q)
+    )
+    return decided and bool(_CONFIRM_ASK_RE.search(q))
+
+
 def counsel_style_directives(
     question: str | None, *, domain: str | None, frame: str | None = None,
     career_field: bool = False,
@@ -201,7 +245,7 @@ def counsel_style_directives(
         career_field: 적성·분야 질문 여부 — 참이면 옆자리 화법을 붙인다.
 
     Returns:
-        지시문 목록(바라는 답과 판정이 다를 때 → 옆자리 → 부딪친 이야기 순).
+        지시문 목록(바라는 답과 판정이 다를 때 → 옆자리 → 부딪친 이야기 → 정한 마음 순).
     """
     q = question or ""
     dom = str(domain or "")
@@ -215,6 +259,8 @@ def counsel_style_directives(
         out.append(ADJACENT_ROLE_DIRECTIVE)
     if any(cue in q for cue in CONFLICT_CUES):
         out.append(COUNTERPART_DIRECTIVE)
+    if is_decided_question(q):
+        out.append(DECIDED_MIND_DIRECTIVE)
     return out
 
 
@@ -238,6 +284,8 @@ def verdict_first(text: str) -> str:
 
 __all__ = [
     "ADJACENT_ROLE_DIRECTIVE",
+    "DECIDED_MIND_DIRECTIVE",
+    "is_decided_question",
     "CAPABILITY_FRAME_DIRECTIVE",
     "CHOICE_FRAME_DIRECTIVE",
     "CONFLICT_CUES",

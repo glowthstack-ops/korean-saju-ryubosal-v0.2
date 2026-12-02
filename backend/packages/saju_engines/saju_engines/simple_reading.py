@@ -915,6 +915,12 @@ def simple_reference_line(
             parts.append(
                 year_span_line(dm, year, simple, scope=CHAT_YEAR_SCOPE, year_branch=branch)
             )
+            # 세운 천간이 넘어가는 해(2026-12-02) — 문장이 있는 쌍일 때만 한 문장. 지난 해를 묻는
+            # 문단에는 싣지 않는다(앞으로를 말하는 문장이라 과거형으로 옮기면 뜻이 달라진다).
+            if not past and year_stem_of(year) == stem:
+                from .luck_phase import year_stem_shift_line  # 지연 import — 순환 의존 회피
+
+                parts.append(year_stem_shift_line(day_master, year, scope=CHAT_YEAR_SCOPE))
     elif simple.get("god_scene"):
         # 세운×월운 연결(§39-3) — 그 달이 관할 세운의 열두 달에 들 때만 한 문장.
         if horizon == "month":
@@ -1152,4 +1158,10 @@ def year_span_reference_line(
     except ValueError:
         return ""
     line = year_span_line(dm, year, simple, scope=scope)
-    return f"{REFERENCE_PREFIX} {line} {_REFERENCE_SUFFIX}" if line else ""
+    if not line:
+        return ""
+    from .luck_phase import year_stem_shift_line  # 지연 import — 순환 의존 회피
+
+    shift = year_stem_shift_line(day_master, year, scope=scope)
+    body = f"{line} {shift}" if shift else line
+    return f"{REFERENCE_PREFIX} {body} {_REFERENCE_SUFFIX}"

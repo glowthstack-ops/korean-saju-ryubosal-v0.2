@@ -44,7 +44,12 @@ from .counsel_frame import has_field_cue, is_capability_question, is_choice_ques
 from .job_change_report import asks_new_job_change, is_job_change_report, strip_job_change_report
 from .job_separation import is_job_separation
 from .overseas_work import JOB_KEYS_BY_KIND, PRIMARY_EVENT, detect_overseas_work
-from .time_parser import WEEK_FRAME_SUN_SAT, YEAR_WHEN_RE, parse_time_with_constraints
+from .time_parser import (
+    WEEK_FRAME_SUN_SAT,
+    YEAR_WHEN_RE,
+    is_daewoon_when_question,
+    parse_time_with_constraints,
+)
 from .yongsin_color import detect_asked_colors, is_color_question
 from .yongsin_food import detect_asked_foods, is_food_question
 
@@ -109,6 +114,9 @@ _DOMAIN_WORDS: dict[Domain, list[str]] = {
         # 금전 동의어(2026-10-01 실로그: '내 10월 금전 운세는 어때?'가 general→월 총운으로 답해
         # 재물은 한 단락으로 묻힘). '재정'은 국가 재정 등 다의어지만 사주 상담 맥락에서는 개인 재정.
         "금전", "재정", "자금", "현금", "돈벌이", "재운",
+        # '부자가 될까'(2026-12-02 전화 상담 대조: '50대에 부자가 될까요?'가 general 종합운). '부자'
+        # 단독은 '부자연스럽다'·'부자지간'과 동형이라 '되다·살다'가 붙은 꼴만 둔다.
+        "부자가 될", "부자가 되", "부자 될", "부자 되", "부자될", "부자되", "부자로 살",
     ],
     Domain.RELOCATION: [
         "이사", "이동수", "이주",
@@ -312,6 +320,9 @@ def detect_kin_axis(text: str) -> str | None:
 # — '그 회사에서 언제 연락 올까'는 특정 회사의 시점 질문이다.
 # 회사·기업·조직은 어떤/무슨/어느가 붙을 때만 분야 질문으로 본다.
 _FIELD_NOUN = r"(?:분야|직종|업종|직군|직무|도메인|업계|산업|영역|필드)"
+# 2026-12-02 전화 상담 대조: '직장에 간다면 어느 계열이 저한테 맞을까요?'가 분야 질문으로 잡히지
+# 않아 [직업 분야 근거]가 실리지 않았다 — 어떤·무슨·어느 뒤의 '계열'을 더한다(career 도메인일 때만
+# 분야로 본다. '어느 계열로 진학'처럼 학업 도메인이면 호출부 조건에서 걸러진다).
 # '뭘 해먹고 살아야 할까'류 생계 관용구(2026-09-11 실로그: '내 사준 기반으로 나는 뭘 해먹고
 # 살아야할까?'가 too_broad — 분야 명사가 없고 '사주' 오타로 도메인도 비었다).
 _LIVING_IDIOM = (
@@ -320,9 +331,9 @@ _LIVING_IDIOM = (
 )
 _OFFER_WORD = r"(?:연락|제안|제의|스카웃|스카우트|오퍼|러브콜|콜)"
 _CAREER_FIELD_RE = re.compile(
-    r"어떤\s*(?:분야|직종|업종|직군|직무|일|직업|쪽|도메인|업계|산업|영역|필드|회사|기업|조직)"
-    r"|무슨\s*(?:분야|직종|업종|일|직업|도메인|업계|산업|영역|회사|기업)"
-    r"|어느\s*(?:분야|직종|업종|쪽|도메인|업계|산업|영역|회사|기업|조직)"
+    r"어떤\s*(?:분야|직종|업종|직군|직무|일|직업|쪽|도메인|업계|산업|영역|필드|회사|기업|조직|계열)"
+    r"|무슨\s*(?:분야|직종|업종|일|직업|도메인|업계|산업|영역|회사|기업|계열)"
+    r"|어느\s*(?:분야|직종|업종|쪽|도메인|업계|산업|영역|회사|기업|조직|계열)"
     r"|분야(?:가|는|에|로|를)?\s*(?:잘|맞|좋|유리|확률|어울|추천)|(?:직종|업종|직군|직무)(?:이|은|는|가)?\s*(?:잘|맞|좋|유리|어울|추천)"
     r"|적성|천직|(?:맞는|어울리는|잘\s*맞는)\s*(?:일|직업|직무|직종|분야)|무슨\s*일을\s*(?:해야|하면)"
     r"|" + _LIVING_IDIOM
@@ -754,6 +765,68 @@ _BUSINESS_IN_PROGRESS_RE = re.compile(
 def is_business_in_progress(text: str) -> bool:
     """진행 중인 사업·동업 발화인가 — business_expansion 앵커·요청 한정 business_owner 의 근거."""
     return bool(_BUSINESS_IN_PROGRESS_RE.search(text or ""))
+
+
+# ── 전화 상담 7건 dry-run 대조(2026-12-02, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §15) ──────────
+# 상담에서 실제로 나온 질문이 다른 주제로 갈리던 결함 교정. 공유 EVENT_WORDS·도메인 어휘 표는 그대로
+# 두고, 파서 안에서 문맥 표지로만 가른다.
+#: 일터로서의 병원 — '병원에서 일하는데 … 직종을 바꾸고 싶어요'가 EVENT_WORDS 의 '병원' 때문에 건강
+#: 질문(health_attention)으로 갔다. '다니다'는 환자로 다니는 뜻이 흔해 넣지 않는다.
+_WORKPLACE_HOSPITAL_RE = re.compile(
+    r"병원\s*(?:에서|에|을|를)?\s*(?:[가-힣]{1,8}(?:로|으로)\s*)?"
+    r"(?:일하|일을\s*하|일해|근무|재직|취업|취직|이직|입사|퇴사|그만두)"
+    r"|병원\s*(?:일(?!정)|업무|근무)"
+)
+#: 건강 문맥 표지 — 이 낱말이 함께 있으면 '병원'은 일터가 아니라 건강 이야기일 수 있어 그대로 둔다.
+_HEALTH_CONTEXT_RE = re.compile(r"건강|수술|아프|아파|아픈|치료|진료|입원|검사|통증|몸이|몸은|진단")
+#: 직종·업종을 바꾸는 말 — '이직'이라는 낱말이 없어도 이직·직업 변화 사건이다.
+_JOB_SWITCH_RE = re.compile(
+    r"(?:직종|직업|업종|직무)\s*(?:을|를)?\s*(?:바꾸|바꿔|바꿀|옮기|옮겨|옮길|전환|변경)"
+)
+#: 일·조직과 '맞다' — 궁합 어휘('잘 맞·안 맞·어울리')의 주어가 사람이 아니라 일·조직·공부일 때.
+#: '조직이 안 맞는 것 같아서 프리랜서로 나왔는데 …'가 관계 질문으로 가 배우자·결혼 블록이 실렸다.
+#: '일'은 '내일·매일·생일'의 음절이라 낱말 첫머리일 때만 본다.
+_WORK_MISFIT_RE = re.compile(
+    r"(?P<noun>조직|회사|직장|(?<![가-힣])일|업무|직무|직종|업종|적성|분야|부서|전공|공부|학교|학과)"
+    r"\s*(?:생활)?\s*(?:이|가|은|는|도)?\s*(?:(?:나|저|내|제)\s*(?:랑|하고|한테|에게|와|과)?)?"
+    r"\s*(?:잘\s*)?(?:잘\s*맞|안\s*맞|어울리)"
+)
+_WORK_MISFIT_STUDY_NOUNS = frozenset({"전공", "공부", "학교", "학과"})
+#: 명식 풀이 요청 — '제 사주를 처음부터 분석해 주세요'·'사주 좀 풀어 주세요'. '내 사주 어때?'와
+#: 같은 원국 풀이(Q8)인데 '내 사주'라는 꼴이 아니어서 종합운 → 범위 좁힘 안내로 갔다(데굴님 결정 1).
+_CHART_READ_REQUEST_RE = re.compile(
+    r"(?:사주|명식|팔자|원국)[^.?!\n]{0,12}?"
+    r"(?:분석|풀이|풀어|해석|봐\s*주|봐\s*줘|봐\s*줄|봐\s*드|설명|읽어|알려)"
+)
+#: 오행 세력 질문 — '어떤 기운이 제일 센 사람이에요?'·'어떤 오행이 제일 강해요?'.
+_ELEMENT_FORCE_ASK_RE = re.compile(
+    r"(?:어떤|무슨|어느)\s*(?:기운|오행|글자)\s*(?:이|가|은|는)?\s*(?:제일|가장|더|많이)?\s*"
+    r"(?:세|쎄|센|쎈|강하|강한|강해|강할|많)"
+)
+#: 낱말 '대운' — '역마대운'처럼 한글 뒤에 붙은 것은 제외. 시점어 없는 '대운 봐 주세요'를 지금 대운
+#: 질문으로 본다(데굴님 결정 2).
+_DAEWOON_WORD_RE = re.compile(r"(?<![가-힣])대운")
+#: 퇴직 — '퇴직금·퇴직연금'은 재물 이야기라 뺀다.
+_RETIRE_RE = re.compile(r"퇴직(?!금|연금|소득)")
+#: 지역을 옮기는 말 — '서울로 올라가려는데'. 해외는 `overseas_work` 가 맡는다.
+_REGION_MOVE_RE = re.compile(
+    r"(?:" + _SIDO + r"|수도권|지방|고향|본가|시골)\s*(?:으로|로|에)\s*"
+    r"(?:올라가|올라갈|올라오|내려가|내려갈|내려오|옮기|옮겨|옮길)"
+)
+
+
+def is_workplace_hospital(text: str) -> bool:
+    """'병원'이 일터로 쓰였는가 — 건강 문맥 낱말이 함께 있으면 False(건강 질문으로 둔다)."""
+    q = text or ""
+    return bool(_WORKPLACE_HOSPITAL_RE.search(q)) and not _HEALTH_CONTEXT_RE.search(q)
+
+
+def work_misfit_domain(text: str) -> Domain | None:
+    """'맞다·어울리다'의 주어가 일·조직·공부이면 그 도메인(직업·학업), 아니면 None."""
+    m = _WORK_MISFIT_RE.search(text or "")
+    if m is None:
+        return None
+    return Domain.EDUCATION if m.group("noun") in _WORK_MISFIT_STUDY_NOUNS else Domain.CAREER
 
 
 # 주의점 어휘 — chart_caution 플래그(관리 프레임 지시문·시점 미승계).
@@ -1479,6 +1552,10 @@ def parse_message(
             strip_job_change_report(piece)
             if _job_changed and not asks_new_job_change(piece) else piece
         )
+        # 일터로서의 병원(2026-12-02) — '병원에서 일하는데'의 병원은 건강 사건 어휘가 아니다.
+        _workplace_hospital = is_workplace_hospital(piece)
+        if _workplace_hospital:
+            _event_text = _event_text.replace("병원", "일터")
         event_key = _detect_event(_event_text)
         event_keys: list[EventKey] = []
         # '직장운'은 통상 재직 상태의 이직·입지·승진 문의 — 이직(주축)+승진(동반)으로 본다.
@@ -1490,6 +1567,17 @@ def parse_message(
         # 목록에 없어도 '이직·직업 변화' 사건으로 본다(공유 EVENT_WORDS 는 건드리지 않는다).
         if event_key is None and is_job_separation(piece or text):
             event_key = EventKey.CAREER_CHANGE
+        # 직종·업종을 바꾸는 말, 퇴직(2026-12-02) — '이직·퇴사' 낱말이 없어도 같은 사건이다.
+        if event_key is None and (_JOB_SWITCH_RE.search(piece) or _RETIRE_RE.search(piece)):
+            event_key = EventKey.CAREER_CHANGE
+        # 지역을 옮기는 말('서울로 올라가려는데', 2026-12-02) — 다른 사건이 있으면 동반 키로, 없으면
+        # 주 사건으로 이동을 둔다.
+        _region_move = bool(_REGION_MOVE_RE.search(piece))
+        if _region_move and event_key is not EventKey.RELOCATION:
+            if event_key is None:
+                event_key = EventKey.RELOCATION
+            elif EventKey.RELOCATION not in event_keys:
+                event_keys = [*event_keys, EventKey.RELOCATION]
         # 부동산 매도·매각(2026-10-14)·매수·점포 양도(2026-10-15) — 계약·문서 사건(보조 재물 변화)
         # + 재물 도메인으로 앵커한다.
         real_estate_trade = event_key is None and is_real_estate_trade(piece or text)
@@ -1516,6 +1604,11 @@ def parse_message(
         # 도메인 단어가 없는 질문이 general로 떨어져 재물운 등 일반 흐름으로 새지 않도록.
         if not domains and event_key is not None:
             domains = [Domain(EVENT_DOMAIN[event_key])]
+        # 일터로서의 병원인데 직업 어휘가 따로 없으면 직업 도메인으로 본다.
+        if _workplace_hospital and Domain.CAREER not in domains:
+            domains = [Domain.CAREER, *domains]
+        if _region_move and Domain.RELOCATION not in domains:
+            domains = [*domains, Domain.RELOCATION]
         piece_time, piece_scope, _ = parse_time_with_constraints(
             mask_inline_birth_spans(piece, today), today, birth_year, current_month_label,
             # 조각에 '로또'가 없어도 메시지 전체가 로또 질문이면 주는 회차(일~토) 틀이다.
@@ -1553,6 +1646,13 @@ def parse_message(
         # 분야는 원국 십성 기능이 답의 축 — 자체 시점은 남기되 승계 대상에서 뺀다(conversation).
         _last = intents[-1]
         _last.job_changed_reported = _job_changed
+        # 새 문맥 표지(일터로서의 병원·직종 바꾸기·퇴직·지역 이동)로 분야가 정해졌으면 '이직'·'이사'
+        # 낱말이 있는 질문과 같은 분야 분석(Q2)으로 맞춘다 — 낱말만 다른 같은 질문이다.
+        if _last.query_type is QueryType.FORTUNE_OVERVIEW and (
+            _workplace_hospital or _region_move
+            or _JOB_SWITCH_RE.search(piece) or _RETIRE_RE.search(piece)
+        ):
+            _last.query_type = QueryType.DOMAIN_ANALYSIS
         # 해외 근무(주재원·파견·해외 취업·이민, 2026-10-28) — 파서에 어휘가 없어 career 총운/임베딩
         # 보강의 career_change 로 떨어지던 질문. 주 사건=이동(relocation), 동반=유형별 직업 키.
         # 도메인은 직업
@@ -1657,6 +1757,46 @@ def parse_message(
                 if _last.domain is Domain.RELATIONSHIP:
                     _last.domain = _last.domains.pop(0) if _last.domains else Domain.GENERAL
                 _last.domains = [d for d in _last.domains if d is not Domain.RELATIONSHIP]
+        # 일·조직과 '맞다'(2026-12-02) — 궁합 어휘의 주어가 일·조직·공부이면 관계 질문이 아니다.
+        # 다른 관계어(연애·남편·궁합 …)가 함께 있으면 그대로 둔다.
+        _misfit_domain = work_misfit_domain(piece)
+        if _misfit_domain is not None and not is_food_question(piece):
+            _fit_only_work = not any(
+                _domain_word_position(piece, w) >= 0
+                for w in _DOMAIN_WORDS[Domain.RELATIONSHIP]
+                if w not in _FIT_WORDS
+            ) and _last.relation_type is None
+            if _fit_only_work:
+                _others = [
+                    d for d in (_last.domain, *_last.domains)
+                    if d not in (Domain.RELATIONSHIP, Domain.GENERAL)
+                ]
+                if not _others:
+                    _others = [_misfit_domain]
+                _last.domain, _last.domains = _others[0], _others[1:]
+                if _last.query_type is QueryType.COMPARISON and mode is SubjectMode.SINGLE:
+                    _last.query_type = QueryType.DOMAIN_ANALYSIS
+        # 명식 풀이 요청·오행 세력 질문(2026-12-02, 데굴님 결정 1) — 분야·시점이 없고 종합운(Q1)으로
+        # 떨어졌을 때만 원국 풀이(Q8)로 본다. '올해 사주 봐 주세요'처럼 시점이 있으면 종전 그대로다.
+        if (
+            _last.query_type is QueryType.FORTUNE_OVERVIEW and _last.domain is Domain.GENERAL
+            and _last.time_range is None and _last.event_key is None
+            and (_CHART_READ_REQUEST_RE.search(piece) or _ELEMENT_FORCE_ASK_RE.search(piece))
+        ):
+            _last.query_type = QueryType.CHART_ANALYSIS
+        # 시점어 없는 대운 질문('대운도 해석해 주실 수 있나요?', 2026-12-02 데굴님 결정 2) — 지금
+        # 대운을 묻는 것으로 보고 대운 단위 창을 준다. 다음 대운 한 줄은 chat 이 덧붙인다.
+        if (
+            _last.query_type is QueryType.FORTUNE_OVERVIEW and _last.domain is Domain.GENERAL
+            and _last.time_range is None and _last.event_key is None
+            and _DAEWOON_WORD_RE.search(piece) and not is_daewoon_when_question(piece)
+        ):
+            _dw_tr, _dw_scope, _ = parse_time_with_constraints(
+                "지금 대운", today, birth_year, current_month_label, False,
+            )
+            if _dw_tr is not None:
+                _last.time_range, _last.time_scope = _dw_tr, _dw_scope
+                _last.daewoon_default = True
         # 육친 운 — 원국 육친 축 질문. 관계어가 대상으로 잡혔어도 미해소면 본인 명식으로 본다
         # (등록 동반자 해소는 스레드 엔진이 subjects를 덮어쓴다).
         if detect_kin_axis(piece) is not None:
