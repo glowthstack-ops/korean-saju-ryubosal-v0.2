@@ -106,10 +106,16 @@ def test_lint_catches_duplicates_and_missing_daily_coverage(bank) -> None:
 
 
 def test_appearance_lines_use_tendency_form(bank) -> None:
-    """생김새는 '~인 경우가 많다'는 경향형으로만 쓴다(데굴님 결정 2)."""
+    """생김새는 '~인 경우가 많다'는 경향형으로만 쓴다(데굴님 결정 2).
+
+    2026-12-03 8차: 土 많음의 몸집 줄을 대표 문장 16(자기 관리·유행)으로 바꾸고 일간·지지
+    생김새 줄(눈빛·눈매·인상)을 더해, 검사 낱말을 그 줄들까지 넓혔다.
+    """
     looks = [
         it["text"] for it in bank["items"]
-        if any(w in it["text"] for w in ("눈이 작", "얼굴이 곱", "몸집이", "인상이 시원"))
+        if any(w in it["text"] for w in (
+            "눈이 작", "얼굴이 곱", "몸집이", "인상이 시원", "눈빛이", "눈매", "인상인",
+        ))
     ]
     assert len(looks) >= 4
     assert all("경우가 많" in t for t in looks), looks

@@ -20,6 +20,9 @@ NODE_TYPES = (
     "yongsin", "huisin", "gisin", "gusin", "strength", "excess_deficiency",
     "event",
     "interpretation_rule", "prohibition_rule",
+    # 구조 패턴(2026-12-03, 그래프 1.2.0) — 운영 사전 `structure_patterns.json` 의 구조 1건.
+    # `manifests_as` 엣지로 사건에 이어진다. 성립 여부는 그래프가 아니라 엔진이 정한다(검색 입력).
+    "structure_pattern",
 )
 
 # docs/04 EdgeType.
@@ -73,6 +76,39 @@ class EvidencePath(BaseModel):
     weight_sum: float = 0.0
 
 
+class StructureLayer(BaseModel):
+    """운 한 층에서 구조 1건이 달라진 사실 — 엔진 타임라인(`PatternTimeline`)을 옮긴 값."""
+
+    scope: str  # 'daewoon' | 'year' | 'month'
+    year: int  # 타임라인 연도(절기 기준 — 절기월 1월은 앞 해 타임라인에 속한다)
+    month: str = ""  # 'YYYY-MM'(월 층만)
+    text: str  # '세운 丙午 2026년 강화'
+
+
+class StructureFact(BaseModel):
+    """이 명식·이 기간의 구조 패턴 1건 — 그래프 검색 입력(2026-12-03).
+
+    그래프는 '어느 구조가 어느 사건으로 이어지는가'만 안다. 그 구조가 이 명식에서 성립했는지,
+    지금 운에서 강해지는지는 엔진(`detect_structure_patterns`·`build_pattern_timeline`)이 정하고
+    이 모델로 검색에 넘긴다(절대 원칙 1 — 그래프도 LLM 도 성립을 판정하지 않는다).
+    """
+
+    pattern_id: str
+    name_ko: str
+    natal: bool  # 원국 성립 여부
+    strength: float = 0.0  # 원국 성립 강도(정렬용 — 길흉 아님)
+    layers: list[StructureLayer] = Field(default_factory=list)  # 변동이 있는 층만
+
+
+class StructureLink(BaseModel):
+    """사건 한 건에 이어진 구조 1건(성립했거나 이 기간 운에서 달라지는 것만)."""
+
+    pattern_id: str
+    name_ko: str
+    natal: bool
+    layers: list[StructureLayer] = Field(default_factory=list)
+
+
 class EvidenceBundle(BaseModel):
     """이벤트 한 건의 근거 묶음 (docs/04 EvidenceBundle, Retrieval 출력)."""
 
@@ -82,3 +118,6 @@ class EvidenceBundle(BaseModel):
     contradicts: list[str] = Field(default_factory=list)  # 충돌 근거 노드 ID
     prohibitions: list[str] = Field(default_factory=list)  # 금기 표현 규칙
     interpretation_hints: list[str] = Field(default_factory=list)
+    #: 이 명식·이 기간에 성립했거나 달라지는 구조 가운데 이 사건으로 이어진 것(검색에 사실을
+    #: 넘겼을 때만 채워진다). `contradicts`·`interpretation_hints` 와 달리 명식마다 다르다.
+    structure_links: list[StructureLink] = Field(default_factory=list)

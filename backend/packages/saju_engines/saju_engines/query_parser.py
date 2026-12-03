@@ -798,6 +798,207 @@ _CHART_READ_REQUEST_RE = re.compile(
     r"(?:사주|명식|팔자|원국)[^.?!\n]{0,12}?"
     r"(?:분석|풀이|풀어|해석|봐\s*주|봐\s*줘|봐\s*줄|봐\s*드|설명|읽어|알려)"
 )
+#: 본인 성향 확인형(2026-12-03 영상 101편 대조, 데굴님 "제안대로 진행") — 시점·분야·사건 없이
+#: '저는 ~한 편/사람/사주인가요', '제 매력이 뭔가요', '왜 이렇게 ~할까요'처럼 자기 성향을 묻는 말.
+#: 영상 주제를 질문 꼴로 바꾼 101문장 가운데 51문장이 범위 좁힘 안내로 막혔고 대부분 이 꼴이었다
+#: (doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §3). 종합운(Q1)으로 떨어졌을 때만 원국
+#: 풀이(Q8)로 본다 — 호출부가 분야·사건·시점이 없는지 확인한다.
+#: 받침이 ㄴ인 한글 음절 — '많은 편'·'센 편'처럼 관형형 뒤의 '편'만 성향 질문으로 본다('개편인지'·
+#: '제 편인가요'·'남편인데'는 아니다, 2026-12-03 검수).
+_N_FINAL_SYLLABLES = "".join(chr(0xAC00 + i * 28 + 4) for i in range(19 * 21))
+_SELF_TRAIT_ASK_RE = re.compile(
+    rf"[{_N_FINAL_SYLLABLES}]\s*편\s*"
+    r"(?:인가요?|일까요?|인지|인\s*걸까요?|이에요|예요|이야|이니|맞나요?|맞아요?|맞죠)"
+    r"|(?:매력|재능|장점|단점|강점|약점|특징|본모습|이상형|정신\s*연령)\s*(?:이|가|은|는|도)?\s*"
+    r"[^.?!\n]{0,14}?(?:뭔가요|뭐예요|뭐야|뭘까|무엇|있나요|있을까|있어요|나오나요|어때|어떤가요"
+    r"|몇\s*살)"
+    r"|(?<![가-힣])(?:촉|신기|끼|복)(?:이|가)\s*(?:있|좋|많|센)"
+    r"|왜\s*(?:이렇게|이리|그렇게|자꾸|맨날|항상|늘)\s*[^.?!\n]{1,18}?(?:까요?|죠|나요|는지)"
+    r"|(?:저를|나를|절|날)\s*왜\s*(?:좋아|싫어|어려워|무서워|편하게)"
+    r"|어떤\s*(?:상황|때|걸|것|순간)[^.?!\n]{0,18}(?:화가?\s*[나내]|폭발|무너|약해|지치)"
+    r"|화\s*나면\s*어떻게|건드리면"
+    r"|(?:닮고|되고)\s*싶어\s*하는\s*모습|추구하는\s*모습"
+)
+#: '~한 사람/사주/타입/~형인가요' 꼴 — 주어가 본인임이 드러날 때만 성향 질문으로 본다. 1인칭 표지
+#: 없이 받으면 앞 답을 잇는 후속 질문('주변에 있는 사람이야 아니면 새로운 사람이야?')·사업 유형
+#: 되물음('제품형인지 서비스형인지')까지 원국 풀이로 끌려간다(2026-12-03 질문 1,676개 재생).
+_SELF_KIND_ASK_RE = re.compile(
+    r"(?:사람|사주|팔자|타입|체질|스타일|부류|[가-힣]{2,}형)\s*"
+    r"(?:인가요?|일까요?|인지|인\s*걸까요?|이에요|예요|이야|이니|맞나요?|맞아요?|맞죠)"
+)
+#: 1인칭 표지 — '제품'·'내년'처럼 한글이 이어 붙은 낱말은 아니다.
+_FIRST_PERSON_RE = re.compile(
+    r"(?<![가-힣])(?:저는|저도|저한테|저를|제가|제\s|전\s|저\s|나는|나도|내가|내\s|난\s|본인)"
+)
+#: 묻는 말의 표지 — 평서문('~하는 편이에요.'·'현침살의 기운이 있어요.')은 성향 질문이 아니다. 답변
+#: 문장이나 사용자의 사실 진술이 원국 풀이로 가지 않게 막는다.
+_QUESTION_FORM_RE = re.compile(
+    r"\?|나요|까요|가요|을까|일까|할까|될까|인가|인지|는지|은지|알려|궁금|뭐야|뭐예요|뭔데"
+    r"|어때|어떤가|어떻게|왜\s|무슨|봐\s*줘|봐\s*주|말해\s*줘"
+)
+#: 신살·구조 용어(엔진이 판정하는 것) — '화개살이 있다는데', '간여지동이 무슨 뜻', '충이 많은데'.
+#: 이름은 엔진 신살 이름과 통용 이름(`notation.SINSAL_ALIASES`)에서 뜻이 겹치지 않는 것만 적는다
+#: ('망신'·'장성'·'태극'처럼 일상어와 겹치는 줄임말은 '~살'·'~귀인'이 붙을 때만).
+_STRUCTURE_TERM_RE = re.compile(
+    r"도화살|홍염살?|화개살?|괴강살?|백호(?:대)?살?|양인살?|현침살?|귀문(?:관살?)?|원진살?"
+    r"|천을귀인|천덕귀인|월덕귀인|문창귀인|문곡귀인|학당귀인|태극귀인|천주귀인|천의성|천문성"
+    r"|암록|금여록?|황은대사|관귀학관|망신살|장성살|반안살|육해살|고신살|과숙살|겁살|재살"
+    r"|간여지동|병존"
+    r"|(?<![가-힣])(?:비겁|식상|재성|관성|인성|비견|겁재|식신|편재|정재|편관|정관|편인|정인)"
+    r"|(?<![가-힣])상관(?!\s*(?:없|있|않|안\s|마|하지))"
+    r"|무관\s*사주|무재\s*사주|무인성|무식상|무비겁"
+    r"|12\s*운성|십이운성|(?:사주|명식|원국)에\s*(?:충|합|형)(?:이|도)?"
+)
+#: 뜻이 넓은 구조 낱말 — 본인 명식을 가리키는 말(사주·명식·1인칭)이 함께 있을 때만 받는다.
+#: '지역 오행은 봐줄 수 있나요?'·'창원 성산구의 오행은 뭐야?'는 지역 오행 질문이다.
+_GENERIC_STRUCTURE_TERM_RE = re.compile(
+    r"오행|일간|월지|일지|음기|양기|삼합|육합|방합|귀인|흉살|공망|같은\s*글자"
+)
+_CHART_REF_RE = re.compile(r"사주|명식|팔자|원국")
+_STRUCTURE_ASK_RE = re.compile(
+    r"있다는데|있다던데|있대|있나요|있어요|있는지|있으면|있는데|있다고|많은데|많다는데|많으면|많대"
+    r"|없는데|없으면|없다는데|없대|뭔가요|뭐예요|뭐야|무슨\s*뜻|괜찮|안\s*좋|좋은\s*건|나쁜\s*건"
+    r"|어떻게\s*쓰|뭐가\s*좋|뭐가\s*다|강한가|센가|분포|부족"
+)
+#: 삼재를 직접 묻는 말 — '저 지금 삼재인가요', '삼재가 끝나면', '삼재인데 큰일을 벌여도 되나요'.
+SAMJAE_WORD_RE = re.compile(r"삼재")
+#: 생활 선택형 — 혼자 살기·함께 살기·쉬는 법(원국 성향으로 답한다).
+_LIFESTYLE_FIT_RE = re.compile(
+    r"혼자\s*(?:사는|살[면아]|지내)|같이\s*(?:살|사는|지내)|함께\s*(?:살|사는)|룸메이트"
+    r"|살을?\s*빼|다이어트|쉬는\s*(?:법|방법)"
+)
+#: 나이 차 취향 — 관계 영역의 원국 성향 질문.
+#: '연하'·'연상'은 낱말 첫머리에서, 뒤에 조사·띄어쓰기가 올 때만 — '출연하게'·'금연하려는데'·
+#: '막연하게'·'당연하게'·'유연하게'는 아니다(2026-12-03 검수).
+_AGE_GAP_RE = re.compile(
+    r"(?<![가-힣])(?:연상\s*연하|연하\s*연상|(?:연하|연상)(?:남|녀|이|가|를|의|인|랑|과|와|한테|만|도"
+    r"|\s|$|\?))|동갑|나이\s*차"
+)
+#: 다가가는 법 — 관계 영역 분석(시점 없이도 연애 성향·방식으로 답한다).
+#: '다가가'는 사람에게 다가가는 말만('…에게/한테 다가가'·'먼저 다가가') — '목표에 다가가고'는
+#: 아니다.
+_APPROACH_RE = re.compile(
+    r"좋아하는\s*사람|짝사랑|고백|호감|(?:에게|한테)\s*(?:먼저\s*)?다가가|먼저\s*다가가"
+)
+#: 남을 가리키는 말(관계어·지시어).
+_OTHER_PERSON_WORDS = (
+    r"엄마|어머니|아빠|아버지|부모님?|아들|딸|자녀|아이|남편|아내|신랑|와이프|남자\s*친구"
+    r"|여자\s*친구|남친|여친|애인|상사|동료|친구|동업자|팀장|사장님?|대표님?|선배|후배"
+    r"|누나|언니|오빠|동생|그\s*사람|그분|그\s*남자|그\s*여자|걔|상대방?"
+)
+#: 남을 주어로 한 성향 질문 — 본인 명식의 성향 질문으로 읽지 않는다(원칙 7: 대상 우선 확정).
+#: 주격·보조사가 붙은 꼴. 다만 뒤에 있다·없다·생기다·되다·많다 같은 말이 오면 그 사람은 묻는 대상이
+#: 아니라 본인 성향의 내용이다('저는 친구가 많은 편인가요'·'저는 남편이 있는 사주인가요'·'제가
+#: 엄마가 될 수 있는 사주인가요', 2026-12-03 검수).
+_OTHER_PERSON_SUBJECT_RE = re.compile(
+    rf"(?:{_OTHER_PERSON_WORDS})(?:은|는|이|가|도|께서)"
+    r"(?!\s*(?:있|없|생기|생길|생겨|되|될|돼|된|많|적|여럿|하나|둘|셋))"
+)
+#: 조사 없이 남을 앞세운 꼴 — 문장 첫머리나 '우리·제·내' 뒤의 관계어에 띄어쓰기나 '의'가 이어질 때
+#: ('남편 왜 이렇게 화를 낼까요'·'남편의 장점이 뭔가요'·'우리 엄마 단점이 뭘까요'·'그 사람 장점이
+#: 뭘까요'). 검수 전에는 이 꼴이 본인 성향 질문으로 읽혀 본인 원국으로 답했다.
+_OTHER_PERSON_BARE_RE = re.compile(
+    rf"(?:^\s*|(?<![가-힣])(?:우리|제|내)\s*)(?:{_OTHER_PERSON_WORDS})"
+    r"(?:의\s*|\s+(?!(?:있|없|생기|생길|생겨|되|될|돼|된|많|적)))"
+)
+#: 본인을 주어로 세운 말 — '저는'·'제가'·'나는'·'내가'·'전'·'난'(소유의 '제'·'내'는 아니다).
+_SELF_SUBJECT_RE = re.compile(
+    r"(?<![가-힣])(?:저는|저도|제가|나는|나도|내가|본인은|본인이)|(?<![가-힣])(?:전|난)(?=\s)"
+)
+_OTHER_PERSON_ASK_RE = re.compile(r"왜\s*(?:그럴|저럴|그러|저러)|어떻게\s*(?:지내|대하|해야)")
+#: 앞 답이나 서비스를 가리키는 말 — '그 정도면 좋은 편인가요'·'왜 이렇게 답이 다르죠'·'태어난 시간을
+#: 몰라도 상관 있나요'는 본인 성향 질문이 아니다(2026-12-03 검수).
+_ANSWER_REF_RE = re.compile(
+    r"^\s*(?:그|이|저)\s*(?:정도|점수|결과|말|답|거|게|건)|점수|등급|말씀|답이|답은|답변|풀이가"
+    r"|설명이|결과가|하셨|태어난\s*시간|시간을\s*몰"
+)
+
+
+def _ask_start(text: str) -> int | None:
+    """성향을 묻는 말(본인·남 공통)이 처음 나오는 자리 — 없으면 None."""
+    starts = [
+        m.start() for rx in (_SELF_TRAIT_ASK_RE, _SELF_KIND_ASK_RE, _OTHER_PERSON_ASK_RE)
+        if (m := rx.search(text))
+    ]
+    return min(starts) if starts else None
+
+
+def _trait_subject(text: str) -> str | None:
+    """성향 질문의 주어 — 'other'(남)·'self'(본인)·None(드러나지 않음).
+
+    묻는 말 앞에 나온 주어 가운데 가장 가까운 것을 고른다('언니는 결혼했는데 저는 왜 이렇게
+    늦을까요'는 본인). 묻는 말 앞에 주어가 없으면 문장 어디든 남을 주어로 세운 말이 있을 때 'other'.
+    """
+    marks: list[tuple[int, str]] = []
+    for m in _OTHER_PERSON_SUBJECT_RE.finditer(text):
+        marks.append((m.start(), "other"))
+    for m in _OTHER_PERSON_BARE_RE.finditer(text):
+        marks.append((m.start(), "other"))
+    for m in _SELF_SUBJECT_RE.finditer(text):
+        marks.append((m.start(), "self"))
+    if not marks:
+        return None
+    ask = _ask_start(text)
+    before = [mk for mk in marks if ask is None or mk[0] < ask]
+    if before:
+        return max(before)[1]
+    return "other" if any(kind == "other" for _pos, kind in marks) else None
+
+
+def _carry_samjae(prev: IntentJson, text: str) -> bool:
+    """직전 질문을 이어받는 후속 턴이 삼재 표지를 이어받는가.
+
+    이번 말에 '삼재'가 있거나, 직전 질문이 삼재만 물은 원국 풀이(사건 없음)였을 때만 참이다.
+    '올해 삼재라는데 이직운 어때요?' 뒤의 '5월은 어때?'는 이직 질문의 후속이라 삼재 블록을 다시
+    싣지 않는다(2026-12-03 검수 — 표지가 복제본에 남아 매 턴 '올해는 삼재가 아니다'로 시작했다).
+    """
+    if SAMJAE_WORD_RE.search(text):
+        return True
+    return bool(
+        prev.samjae_question and prev.event_key is None
+        and prev.query_type is QueryType.CHART_ANALYSIS
+    )
+
+
+def is_self_trait_question(text: str) -> bool:
+    """시점·사건 없이 본인의 성향·보유 구조를 묻는 말인가(주어가 남이거나 평서문이면 False).
+
+    '저는 기가 센 사주인가요?'·'제 숨겨진 매력이 뭔가요?'·'화개살이 있다는데 어떻게 쓰나요?'.
+    분야·사건·시점이 없는지는 호출부가 본다(종합운으로 떨어졌을 때만 원국 풀이로 올린다).
+    앞 답·서비스를 가리키는 말(`_ANSWER_REF_RE`)이면 False.
+    """
+    if (
+        _trait_subject(text) == "other" or not _QUESTION_FORM_RE.search(text)
+        or _ANSWER_REF_RE.search(text)
+    ):
+        return False
+    own = bool(_FIRST_PERSON_RE.search(text))
+    if _SELF_TRAIT_ASK_RE.search(text) or (own and _SELF_KIND_ASK_RE.search(text)):
+        return True
+    if _STRUCTURE_ASK_RE.search(text) and (
+        _STRUCTURE_TERM_RE.search(text)
+        or (_GENERIC_STRUCTURE_TERM_RE.search(text) and (own or _CHART_REF_RE.search(text)))
+    ):
+        return True
+    return bool(_LIFESTYLE_FIT_RE.search(text))
+
+
+def is_other_person_trait_question(text: str) -> bool:
+    """남을 주어로 그 사람의 성향·대하는 법을 묻는 말인가.
+
+    '남편이 … 사주인가요', '상사는 왜 그럴까요', '남편 왜 이렇게 화를 낼까요'. 묻는 말의 주어가
+    본인이면('저는 친구가 많은 편인가요', '언니는 결혼했는데 저는 왜 이렇게 늦을까요') 받지 않는다.
+
+    평서문('남자친구가 있는 게 아니라 썸 타는 사람이야')은 사실 진술이라 받지 않는다.
+    """
+    return bool(
+        _QUESTION_FORM_RE.search(text)
+        and _ask_start(text) is not None
+        and not _ANSWER_REF_RE.search(text)
+        and _trait_subject(text) == "other"
+    )
+
+
 #: 오행 세력 질문 — '어떤 기운이 제일 센 사람이에요?'·'어떤 오행이 제일 강해요?'.
 _ELEMENT_FORCE_ASK_RE = re.compile(
     r"(?:어떤|무슨|어느)\s*(?:기운|오행|글자)\s*(?:이|가|은|는)?\s*(?:제일|가장|더|많이)?\s*"
@@ -1153,7 +1354,7 @@ def _detect_query_type(text: str, subjects_mode: SubjectMode) -> QueryType:
         r"잘한\s*결정|잘\s*한\s*건가|괜찮을까|괜찮나|괜찮아|괜찮은가"
         r"|해도\s*(?:될까|되나|좋을까|괜찮)|날\s*잡아도|어떨까", text)
     date_act = re.search(r"이사|계약|결혼|수술|개업|매매|입주|등기|잔금|이전", text)
-    date_marker = re.search(r"\d{1,2}\s*[월일]|오늘|내일|모레", text)
+    date_marker = re.search(r"\d{1,2}\s*[월일]|오늘|내일|모레|어제|(?<!엊)그제|(?<!엊)그저께", text)
     if eval_words and date_act and date_marker:
         return QueryType.DATE_RECOMMENDATION
     # Q10 — 개운/보완 (D-3). 단 '내 사주에서 주의할 점'처럼 명식 범위 + 분야 없음이면 Q8(원국
@@ -1465,6 +1666,7 @@ def parse_message(
         inherited = prev_intent.model_copy(update={
             "intent_id": f"{prev_intent.intent_id}+unit",
             "time_range": new_tr,
+            "samjae_question": _carry_samjae(prev_intent, text),
         })
         return ParsedMessage(intents=[inherited], raw_text=text)
     if (
@@ -1475,6 +1677,7 @@ def parse_message(
         # 통째로 이어받아 같은 주제·시점 창을 계속 다룬다(끊겨서 broad 안내로 빠지지 않게).
         inherited = prev_intent.model_copy(update={
             "intent_id": f"{prev_intent.intent_id}+accept",
+            "samjae_question": _carry_samjae(prev_intent, text),
         })
         return ParsedMessage(
             intents=[inherited], is_follow_up=True, inherited_from=prev_intent.intent_id,
@@ -1509,6 +1712,7 @@ def parse_message(
             # (리뷰 수정 2026-09-20: 같은 방위 블록이 반복되고 삼재·제안이 억제되던 누출).
             "direction_purpose": None,
             "direction_usage_mode": None,
+            "samjae_question": _carry_samjae(prev_intent, text),
         })
         return ParsedMessage(
             intents=[inherited], is_follow_up=True, inherited_from=prev_intent.intent_id,
@@ -1527,6 +1731,7 @@ def parse_message(
             inherited = prev_intent.model_copy(update={
                 "intent_id": f"{prev_intent.intent_id}+refine",
                 "constraints": _merge_constraints(prev_intent.constraints, refine_c),
+                "samjae_question": _carry_samjae(prev_intent, text),
             })
             return ParsedMessage(
                 intents=[inherited], is_follow_up=True,
@@ -1786,6 +1991,8 @@ def parse_message(
             _last.query_type = QueryType.CHART_ANALYSIS
         # 시점어 없는 대운 질문('대운도 해석해 주실 수 있나요?', 2026-12-02 데굴님 결정 2) — 지금
         # 대운을 묻는 것으로 보고 대운 단위 창을 준다. 다음 대운 한 줄은 chat 이 덧붙인다.
+        # 아래 본인 성향 분기보다 먼저 본다 — '제 대운이 좋은 편인가요'가 성향 꼴에 먼저 걸려 대운
+        # 창 없이 원국 풀이로 가던 결함(2026-12-03 검수).
         if (
             _last.query_type is QueryType.FORTUNE_OVERVIEW and _last.domain is Domain.GENERAL
             and _last.time_range is None and _last.event_key is None
@@ -1797,6 +2004,34 @@ def parse_message(
             if _dw_tr is not None:
                 _last.time_range, _last.time_scope = _dw_tr, _dw_scope
                 _last.daewoon_default = True
+        # 본인 성향 확인형·신살 보유형·생활 선택형(2026-12-03 영상 101편 대조) — 분야·사건·시점이
+        # 없고 종합운(Q1)으로 떨어졌을 때만 원국 풀이(Q8)로 본다. 주어가 남이면 관계 분석(Q9)으로
+        # 보내 대상 확인을 거친다. 삼재 질문은 표지를 세워 삼재 블록을 창에 해가 없어도 싣게 한다.
+        if SAMJAE_WORD_RE.search(piece):
+            _last.samjae_question = True
+            # '삼재 때 뭘 조심해야 하나요'는 개운형(REMEDY)으로 잡혀 시점이 없으면 범위 좁힘 안내로
+            # 막혔다(2026-12-03 검수) — 시점·분야·사건이 없으면 삼재를 묻는 원국 풀이로 본다.
+            if (
+                _last.query_type is QueryType.REMEDY and _last.domain is Domain.GENERAL
+                and _last.time_range is None and _last.event_key is None
+            ):
+                _last.query_type = QueryType.CHART_ANALYSIS
+        _q1_bare = (
+            _last.query_type is QueryType.FORTUNE_OVERVIEW and _last.domain is Domain.GENERAL
+            and _last.time_range is None and _last.event_key is None
+        )
+        if _q1_bare:
+            if is_other_person_trait_question(piece):
+                _last.query_type = QueryType.RELATIONSHIP_ANALYSIS
+                _last.domain = Domain.RELATIONSHIP
+            elif _AGE_GAP_RE.search(piece):
+                _last.query_type = QueryType.CHART_ANALYSIS
+                _last.domain = Domain.RELATIONSHIP
+            elif _APPROACH_RE.search(piece) and not is_self_trait_question(piece):
+                _last.query_type = QueryType.DOMAIN_ANALYSIS
+                _last.domain = Domain.RELATIONSHIP
+            elif is_self_trait_question(piece) or _last.samjae_question:
+                _last.query_type = QueryType.CHART_ANALYSIS
         # 육친 운 — 원국 육친 축 질문. 관계어가 대상으로 잡혔어도 미해소면 본인 명식으로 본다
         # (등록 동반자 해소는 스레드 엔진이 subjects를 덮어쓴다).
         if detect_kin_axis(piece) is not None:

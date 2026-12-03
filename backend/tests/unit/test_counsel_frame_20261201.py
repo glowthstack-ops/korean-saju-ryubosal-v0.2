@@ -285,7 +285,7 @@ def test_matched_items_luck_lines_depend_on_today() -> None:
             if atom in it["when"]
         ]
 
-    assert any("멀쩡한 일을 해야 하나" in t for t in luck_lines(date(2026, 6, 1), "luck:관성"))
+    assert any("맞춰 살 수 있겠다" in t for t in luck_lines(date(2026, 6, 1), "luck:관성"))
     # 반례 — 관성 운이 아니던 2021년에는 관성 운 줄이 없고, 기준일이 없으면 지금 운 줄이 없다.
     assert luck_lines(date(2021, 6, 1), "luck:관성") == [] and luck_lines(None) == []
     # 인성 많음 + 재성 운 — 고민이 드는 까닭 줄.
@@ -308,8 +308,17 @@ def test_scene_bank_round5_lines_and_lint() -> None:
     assert sum(1 for w in whens if ":single" in w) >= 6
     assert sum(1 for w in whens if "luck:" in w) >= 10
     # '운이 들어오면' 일반 줄은 십성군 조건에서 지금 운 조건으로 옮겨 갔다(용신운 두 줄만 남는다).
-    general = [it for it in raw["items"] if "luck" in it["topics"]]
-    assert {it["when"] for it in general} == {"side:weak", "side:strong"}
+    # 8차(2026-12-03)부터는 지금 운 조건(luck:·luckel:·luckrole:·luckclash) 줄도 영역 luck 을 쓴다 —
+    # 시점 없는 luck 줄은 용신운 두 줄에 운 일반을 말하는 8차 줄(화개살·합 많음+충·고른 명식)이
+    # 더해졌다 — 모두 '운'을 밝힌다.
+    now_heads = ("luck", "luckel", "luckrole", "luckclash")
+    general = [
+        it for it in raw["items"]
+        if "luck" in it["topics"]
+        and not any(a.split(":")[0] in now_heads for a in it["when"].split("+"))
+    ]
+    assert {"side:weak", "side:strong"} <= {it["when"] for it in general}
+    assert all("운" in it["text"] for it in general), [it["text"] for it in general]
     for it in raw["items"]:
         if "luck:" in it["when"]:
             assert "지금" in it["text"] or "요즘" in it["text"], it["text"]

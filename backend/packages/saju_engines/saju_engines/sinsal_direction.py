@@ -58,7 +58,7 @@ from saju_shared_types.twelve_sinsal import (
 
 _DICTS_DEFAULT = Path(__file__).resolve().parents[3] / "dictionaries"
 _COMPILED_DEFAULT = Path(__file__).resolve().parents[3] / "compiled"
-SINSAL_DIRECTION_VERSION = "1.2.0"
+SINSAL_DIRECTION_VERSION = "1.3.0"
 
 #: 12지지 고정 방위 — 寅卯辰=동 / 巳午未=남 / 申酉戌=서 / 亥子丑=북. 각도 경계는 두지 않는다.
 BRANCH_CARDINAL: dict[Branch, Cardinal4] = {
@@ -669,11 +669,17 @@ def format_samjae_lines(
     dictionary: SinsalDirectionDict | None = None,
     current_year: int | None = None,
     candidates: list | None = None,
+    asked: bool = False,
 ) -> list[str]:
     """[삼재 흐름] 블록 — 창 안에 삼재 해가 없으면 빈 목록(무소음).
 
+    `asked`(삼재를 직접 물은 질문, 2026-12-03)면 창에 삼재 해가 없어도 '지금은 삼재가 아니다'와
+    앞뒤 삼재 세 해를 싣는다 — 재료가 없으면 LLM 이 삼재 여부를 답할 수 없다. 연도는 세운 지지
+    (입춘 기준)로만 셈하고 성격(복/평/악) 판정은 붙이지 않는다.
+
     각 삼재 해에 stage(들/눌/날) + quality(복/평/악, `samjae_quality.evaluate_samjae`)·강도·
-    겹삼재·근거·도메인 등급·단계×품질 표현을 싣는다. 수치·내부 신호명·후보 유무는 싣지 않는다
+    겹삼재·근거·도메인 등급·단계×품질 표현을 싣는다. 사전에 해별·공통 태도가 있으면 서술 전용으로
+    함께 싣는다(2026-12-03 8차 — 판정 불변). 수치·내부 신호명·후보 유무는 싣지 않는다
     (LLM이 그대로 옮기는 것을 막기 위해 — 2026-09-20 데굴님 지시).
     """
     from .samjae_quality import evaluate_samjae  # 순환 import 방지(지연)
@@ -685,10 +691,20 @@ def format_samjae_lines(
         (y, info) for y in years
         if (info := evaluate_samjae(result, y, candidates, dictionary=dic)) is not None
     ]
-    if not hits:
-        return []
     yb = Branch(result.pillars.year.branch)
     enter, stay, leave = samjae_branches(yb)
+    if not hits:
+        if not asked or current_year is None:
+            return []
+        prev_y, next_y = _adjacent_samjae_spans(enter, current_year)
+        return [
+            "",
+            "[삼재 여부 — 연지 삼합 기준(입춘 기준 세운)]",
+            f"연지 {yb}({trine_group_label(yb)}) → 삼재 해 지지: "
+            f"{enter}(들) → {stay}(눌) → {leave}(날)",
+            f"- {current_year}년은 삼재 해가 아니다.",
+            f"- 지난 삼재: {prev_y}~{prev_y + 2}년 · 다음 삼재: {next_y}~{next_y + 2}년",
+        ]
     lines = [
         "",
         "[삼재 흐름 — 연지 삼합 기준 역마→육해→화개 3년"
@@ -696,6 +712,24 @@ def format_samjae_lines(
         f"연지 {yb}({trine_group_label(yb)}) → 삼재 해 지지: "
         f"{enter}(들) → {stay}(눌) → {leave}(날)",
     ]
+    if dic.samjae_common_attitude:
+        lines.append(f"세 해 공통으로 가질 태도: {dic.samjae_common_attitude}")
+    if asked and current_year is not None:
+        # 삼재를 직접 물은 질문 — 올해가 삼재인지부터 답하게 한다(창에 다른 해가 있어도 먼저).
+        this_year = next((info for y, info in hits if y == current_year), None)
+        asked_head = "- 삼재를 직접 물은 질문: "
+        later = [y for y, _info in hits if y > current_year]
+        # 아래 해가 모두 지난 해이면 '아래 해부터'가 아니라 '지난 삼재'다(2026-12-03 검수).
+        tail = (
+            f"다음 삼재는 {later[0]}년부터라고 이을 것." if later
+            else f"가장 가까운 삼재는 {max(y for y, _i in hits)}년에 끝났다고 이을 것."
+        )
+        lines.append(
+            f"{asked_head}첫 문장에서 '{current_year}년은 {this_year.label_ko}'임을 먼저 답할 것."
+            if this_year is not None
+            else f"{asked_head}{current_year}년은 삼재 해가 아니다 — 첫 문장에서 이것부터 "
+            f"답하고, {tail}"
+        )
     for y, info in hits:
         stage_entry = next(s for s in dic.samjae_stages if s.stage == info.stage.value)
         mark = " ◀ 올해" if current_year is not None and y == current_year else ""
@@ -709,6 +743,8 @@ def format_samjae_lines(
         if info.overlap_label:
             head += f" · {info.overlap_label}"
         lines.append(head + f": {stage_entry.core_signal}")
+        if stage_entry.attitude:
+            lines.append(f"  이 해의 태도: {stage_entry.attitude}")
         if info.stage_quality_phrase:
             lines.append(f"  단계×성격: {info.stage_quality_phrase}")
         if info.evidence:
@@ -726,6 +762,27 @@ def format_samjae_lines(
                 lines.append(f"  {kind.label_ko}: {kind.phrase}")
         lines.append(f"  사건 후보 예: {', '.join(stage_entry.event_candidates[:5])}")
     return lines
+
+
+def _adjacent_samjae_spans(enter: Branch, current_year: int) -> tuple[int, int]:
+    """(지난 삼재의 첫 해, 다음 삼재의 첫 해) — 들삼재 지지가 세운 지지인 해(서기 4년 = 甲子년).
+
+    올해가 삼재 세 해 밖일 때만 부른다. 12년 주기라 앞뒤 12년 안에서 하나씩 찾는다.
+    """
+    order = list(Branch)
+    first = next(y for y in range(current_year - 11, current_year + 1)
+                 if order[(y - 4) % 12] == enter)
+    return first, first + 12
+
+
+#: 삼재를 직접 물었는데 가까운 해에 삼재가 없을 때(2026-12-03) — 삼재 지침 ⑤(삼재 해가 아닌 해에
+#: 삼재 언급 금지)의 예외. 여부와 앞뒤 해만 답하고 겁주지 않는다.
+SAMJAE_ASKED_ABSENT_INSTRUCTION = (
+    "[삼재 질문 답] 사용자가 삼재를 직접 물었다. 첫 문장에서 '올해는 삼재가 아니다'를 분명히 "
+    "답하고, [삼재 여부]의 지난·다음 삼재 해를 그대로 옮길 것(연도를 새로 셈하지 말 것). 삼재는 "
+    "'나쁜 해'가 아니라 벌여 온 일을 거두고 자리를 옮기고 정리하는 세 해라는 뜻을 한 문장으로만 "
+    "덧붙이고, 다음 삼재의 길흉을 미리 단정하지 말 것."
+)
 
 
 SAMJAE_INSTRUCTION = (

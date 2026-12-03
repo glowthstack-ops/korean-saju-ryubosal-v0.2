@@ -4,6 +4,7 @@
 
 - 방향: 앞 대운 역할 좋음(강한·부분 용신운) → 다음 나쁨(강한·부분 기신운) = 과열·무리한 확장 경계,
   나쁨 → 좋음 = 마지막 고비는 길지 않으니 준비. 혼합·평운·트리거운은 방향 판정에서 뺀다(결정 3).
+- 나쁨 → 좋음 교운 줄 뒤에는 넘어갈 무렵의 징조 한 줄(`bad_to_good_signs`, 2026-12-03 8차)을 붙인다.
 - 범위: 엔진 교운 가중(`event_scoring.daewoon_transition_weight`, 교운일 기준 라플라스형
   스케일 365일)으로 가중 ≥ e^-1(앞뒤 1년) = 교운기 핵심, ≥ e^-2(앞뒤 2년) = 교운기 여파
   (결정 2: 엔진 기준).
@@ -96,6 +97,9 @@ def daewoon_turn_lines(result: ManseV2Result, start_year: int, end_year: int) ->
             f"- {jiao.year}년 무렵 교운({prev.ganji} {prev.luck_label} → {nxt.ganji} "
             f"{nxt.luck_label}) [{span}]: {t[key]}"
         )
+        if key == "bad_to_good" and "bad_to_good_signs" in t:
+            # 8차(2026-12-03): 맞는 흐름으로 넘어갈 무렵의 징조 — 같은 교운에만 붙인다.
+            lines.append(f"  · 넘어갈 무렵의 징조: {t['bad_to_good_signs']}")
     if not lines:
         return []
     return [

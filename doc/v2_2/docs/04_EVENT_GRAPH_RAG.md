@@ -144,3 +144,22 @@ interface EvidencePath {
 ```
 
 이 readable path가 "왜 이런 풀이가 나왔는가"를 설명하는 유료 서비스의 핵심 차별점이다.
+
+## 구현 상태 (2026-12-03, 그래프 1.2.0)
+
+위 설계는 "명식·운의 사실을 노드로 올린 그래프에서 경로를 찾는다"를 뜻했지만, 실제 구현은 두 층으로 나뉜다.
+점검 기록과 고도화 경위는 `doc/v2_2/REVIEW_EVENT_GRAPH_AUDIT_20261203.md`.
+
+| 층 | 무엇 | 원본 | 명식마다 달라지나 | LLM 입력 |
+|---|---|---|---|---|
+| 정적 층 | 신호 → 해석 규칙 → 사건 경로, 반대 극성 규칙, 해석 힌트, 금기 표현 | `events/*.json`(구 규칙 67)·`relations.json`·`event_taxonomy_v2.PROHIBITIONS` | 아니다(사건 키만 본다) | 금기 표현만. 경로는 스코어러 경로가 빈 사건의 폴백. 반대 근거·해석 힌트는 싣지 않는다 |
+| 명식 층 | 구조 → 사건(`manifests_as`) 엣지 + 검색 입력으로 받은 구조 사실 | `structure_patterns.json`(156종) + 엔진 판정(`detect_structure_patterns`·`PatternTimeline`) | 달라진다 | `[근거 경로]`의 '이어진 구조' 줄(채팅), `[내부 근거]` 뒤(리포트) |
+
+- 명식별 사건 경로(신호 → 사건)는 그래프가 아니라 스코어러(`EventEngineV2.readable_path`)가 만든다.
+- 그래프는 성립을 판정하지 않는다. 구조의 성립·운 변동은 엔진 값이고, 그래프는 "어느 구조가 어느 사건으로 이어지는가"만 안다.
+- 노드 종류: 설계 30종 가운데 지장간·12운성·대운·세운·월운·일운·신강약·과다부족 8종은 노드로 올리지 않는다(운 층의 사실은
+  검색 입력 `StructureFact.layers` 로 받는다). 설계에 없는 `structure_pattern`·`ten_god_group`·`relation`·`wealth_capacity` 를 쓴다.
+- 엣지 종류: `triggers`·`conflicts_with`·`supports`·`combines_with`·`has_element`·`punishes`·`prohibits_style`·`generates`·
+  `overcomes`·`manifests_as` 10종을 쓴다. `activates`·`boosts`·`weakens`·`cancels` 는 엣지가 아니라 운 층 문구(강화·완화·신규 성립·해소)로 나온다.
+- 스냅샷: `compiled/event_graph_v1.2.0.json`(노드 356·엣지 766). 재생성 `python scripts/build_event_graph.py`,
+  원본 일치 검사 `tests/unit/test_compiled_snapshot_drift.py`.

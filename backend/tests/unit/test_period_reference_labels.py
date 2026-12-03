@@ -120,10 +120,12 @@ def test_relative_labels_reuse_the_parser_vocabulary() -> None:
     """파싱과 서술이 같은 어휘를 쓴다 — 사용자가 '모레'라 물었는데 '2일 뒤'로 부르면 어긋난다."""
     from saju_engines.time_parser import DAY_WORD_OFFSETS
 
+    # 같은 날을 가리키는 낱말이 둘이면(그제·그저께 = 2일 전) 서술은 그중 하나를 쓴다.
     for word, offset in DAY_WORD_OFFSETS.items():
+        same_day = {w for w, o in DAY_WORD_OFFSETS.items() if o == offset}
         assert chat_service._relative_day_label(
             _TODAY + timedelta(days=offset), _TODAY
-        ) == word
+        ) in same_day, word
 
 
 # ── 지시문의 블록명이 실제 헤더와 일치 ───────────────────────────────────

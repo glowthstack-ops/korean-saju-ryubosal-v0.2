@@ -132,7 +132,7 @@ def test_no_upper_support_claim_reaches_real_prompt() -> None:
     candidates = scorer.score_legacy(
         chart, levels={GanjiLevel.YEAR, GanjiLevel.MONTH}
     )
-    graph = load_event_graph(_BACKEND / "compiled" / "event_graph_v1.1.0.json")
+    graph = load_event_graph(_BACKEND / "compiled" / "event_graph_v1.2.0.json")
     bundles = GraphIndex(graph).retrieve(
         [EventKey.CAREER_CHANGE, EventKey.CONTRACT_DOCUMENT]
     )

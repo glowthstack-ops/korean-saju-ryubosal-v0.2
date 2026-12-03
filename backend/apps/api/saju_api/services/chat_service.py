@@ -16,7 +16,7 @@ import logging
 import re
 import time
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -93,6 +93,7 @@ from saju_engines.counsel_frame import (
     counsel_style_directives,
     frame_directive,
     frame_kind,
+    strength_side_of,
     verdict_first,
 )
 from saju_engines.counterfactual_context import (
@@ -121,6 +122,8 @@ from saju_engines.event_lexicon import event_narration_directive
 from saju_engines.exam_stage_traits import exam_stage_trait_lines
 from saju_engines.gender_kin_audit import audit_gender_kin_claims
 from saju_engines.gongmang_claim_audit import audit_gongmang_claims
+from saju_engines.graph_builder import GRAPH_VERSION
+from saju_engines.graph_retrieval import structure_facts, timeline_year_of
 from saju_engines.hidden_latent_activation import hidden_latent_block
 from saju_engines.horizon import (
     ENTRY_WINDOW_DIRECTIVE,
@@ -195,6 +198,7 @@ from saju_engines.query_parser import (
     detect_kin_axis,
     implies_self_counterpart,
     is_business_in_progress,
+    is_other_person_trait_question,
     parse_message,
     parse_pillar_claim,
 )
@@ -219,7 +223,12 @@ from saju_engines.relationship_hints import (
 )
 from saju_engines.relationship_tendency import relationship_tendency_lines
 from saju_engines.rewriter import QueryAssessment, assess
-from saju_engines.scene_bank import is_body_complaint, scene_aside_block, topics_for_domain
+from saju_engines.scene_bank import (
+    focus_words_for,
+    is_body_complaint,
+    scene_aside_block,
+    topics_for_domain,
+)
 from saju_engines.scene_vocab import find_on_off_claims
 from saju_engines.selection_intent import detect_selection_query
 from saju_engines.shadow_scoring import domain_to_expression_key
@@ -261,6 +270,7 @@ from saju_engines.structural_context import (
     spouse_form_directive,
     spouse_star_directive,
 )
+from saju_engines.structure_patterns import detect_structure_patterns
 from saju_engines.task_procedures import (
     build_capability_answer,
     detect_task_pack,
@@ -306,9 +316,10 @@ from saju_shared_types.conversation import (
 from saju_shared_types.date_selection import DateCandidate, DateSelectionResult
 from saju_shared_types.enums import Branch, Stem
 from saju_shared_types.event_taxonomy_v2 import DATE_PURPOSES, EVENT_TYPE
-from saju_shared_types.events import EventKey
+from saju_shared_types.events import EventCandidate, EventKey
 from saju_shared_types.execution_plan import ExecutionPlan, SubjectInjectionPolicy
 from saju_shared_types.ganji_calendar import GanjiLevel
+from saju_shared_types.graph import EvidenceBundle
 from saju_shared_types.intent import (
     AnchorDate,
     Domain,
@@ -365,7 +376,7 @@ from .personalization import (
 
 _BACKEND = Path(__file__).resolve().parents[4]
 _DICTS = _BACKEND / "dictionaries"
-_COMPILED_GRAPH = _BACKEND / "compiled" / "event_graph_v1.1.0.json"
+_COMPILED_GRAPH = _BACKEND / "compiled" / f"event_graph_v{GRAPH_VERSION}.json"
 
 _logger = logging.getLogger(__name__)
 
@@ -1221,6 +1232,61 @@ def _get_graph() -> GraphIndex:
     if _graph_index is None:
         _graph_index = GraphIndex(load_event_graph(_COMPILED_GRAPH))
     return _graph_index
+
+
+#: '이어진 구조'를 붙이려고 타임라인을 계산하는 해의 상한 — 질문 창 안의 해, 점수 높은 해 순.
+_GRAPH_FACT_MAX_YEARS = 6
+
+
+def _graph_fact_years(
+    candidates: Sequence[EventCandidate], window: tuple[int, int] | None,
+) -> tuple[list[int], set[int]]:
+    """타임라인을 계산할 해(상한 `_GRAPH_FACT_MAX_YEARS`)와 월 층까지 계산할 해.
+
+    순서 = 질문 창 안의 해 먼저 → 그 해 후보의 최고 점수가 높은 순 → 이른 해. 2026-12-03 검수 전에는
+    가장 이른 여섯 해만 골라, 후보 창이 올해±5일 때 '내년' 질문(2027)의 운 층이 하나도 없었다.
+    """
+    best: dict[int, int] = {}
+    month_years: set[int] = set()
+    for c in candidates:
+        y = timeline_year_of(c.period)
+        if y is None:
+            continue
+        best[y] = max(best.get(y, 0), c.score)
+        if len(c.period) == 7:
+            month_years.add(y)
+
+    def order(y: int) -> tuple[int, int, int]:
+        inside = window is not None and window[0] <= y <= window[1]
+        return (0 if inside else 1, -best[y], y)
+
+    return sorted(best, key=order)[:_GRAPH_FACT_MAX_YEARS], month_years
+
+
+def _graph_bundles(
+    birth: BirthInput, keys: Sequence[EventKey], candidates: Sequence[EventCandidate],
+    *, window: tuple[int, int] | None = None,
+) -> list[EvidenceBundle]:
+    """사건 키별 근거 묶음 — 그래프 정적 층에 이 명식·이 기간의 구조 사실을 덧씌워 검색한다.
+
+    `keys` 는 검색 범위(plan 의 graphScope 또는 후보 상위), `candidates` 는 기간을 읽을 후보 전체다.
+    `window` 는 질문 창(시작 해, 끝 해) — 그 안의 해부터 타임라인을 계산한다(`_graph_fact_years`).
+
+    그래프는 '어느 구조가 어느 사건으로 이어지는가'만 알고, 성립·운 변동은 엔진이 판정한다
+    (`detect_structure_patterns`·`pattern_timeline` — 만세력 '구조 배합 흐름'과 같은 값). 후보
+    기간이 걸친 해의 타임라인만 계산하고(월 후보가 있는 해만 월 12층), 구조 사실을 만들지 못하면
+    (시주 미상·산출 불가) 정적 층만 돌려준다 — 근거 묶음이 없어 답이 막히는 일은 없다.
+    """
+    if not keys:
+        return []
+    facts = None
+    try:
+        wanted, month_years = _graph_fact_years(candidates, window)
+        timelines = [pattern_timeline(birth, y, include_months=y in month_years) for y in wanted]
+        facts = structure_facts(detect_structure_patterns(calculate(birth)), timelines)
+    except Exception:  # noqa: BLE001 — 보강 실패가 답을 막지 않는다(정적 층으로 진행)
+        _logger.exception("graph structure facts failed")
+    return _get_graph().retrieve(list(keys), facts=facts)
 
 
 def _get_intent_filter() -> IntentEventFilter:
@@ -4204,12 +4270,28 @@ _SINGLE_DAY_FOCUS_DIRECTIVE = (
     "사용자가 특정한 '그 날'({date} = 기준 시점 대비 {relative})을 물었다. 그 날을 "
     "지칭할 때 이 관계를 그대로 쓰고, 오늘이 아닌 날을 '오늘'이라고 부르지 마라. "
     "답의 중심은 그 날이다: 위 [해당 일 운세] "
-    "블록의 간지·길흉·십성을 1차 근거로, 그 날 실행할 행동 지침을 구체적 단위(계약·서류 "
-    "확인, 금전 지출, 이동 동선·일정 관리, 컨디션·감정 관리 등)로 정리하라. 월·연 단위 "
+    "블록의 간지·길흉·십성을 1차 근거로, {focus} 월·연 단위 "
     "기운 서술은 배경 설명 한두 줄로만 제한하고, 질문받지 않은 다른 기간의 흐름을 늘어놓지 "
     "말 것 — 질문 창 밖의 다른 해 흐름(내년 용신운 등)은 위로·전망용으로도 언급 금지. "
     "제공된 데이터에 없는 간지 상호작용(합·충·형 성립 여부)을 임의로 계산해 "
     "서술하는 것은 금지 — 근거 블록에 있는 신호만 쓰라.{solar_month_note}"
+)
+#: 특정일 지시문의 답 초점 — 다가오는 날(오늘 포함)은 그 날 할 일, 이미 지난 날은 그 날 흐른
+#: 기운(2026-12-03 실답: "어제 내 운세는 어땠어?"에 회고 모드와 '그 날 실행할 행동 지침'이 함께
+#: 붙어 지시가 엇갈렸고, 시제 없는 '12월 2일 운세 알려줘'는 지난 날에 할 일을 지시받았다).
+_SINGLE_DAY_FOCUS_AHEAD = (
+    "그 날 실행할 행동 지침을 구체적 단위(계약·서류 확인, 금전 지출, 이동 동선·일정 관리, "
+    "컨디션·감정 관리 등)로 정리하라."
+)
+_SINGLE_DAY_FOCUS_PAST = (
+    "그 날은 이미 지났다 — 그 날 어떤 기운이 흘렀는지를 지난 일로 풀고('…였을 것으로 보여요'), "
+    "그 날 할 일을 앞날의 지시처럼 쓰지 말 것. 그 날 있었던 일의 결과를 물었으면 그 날의 "
+    "간지·길흉·십성을 근거로 그 결과 쪽을 답하라."
+)
+#: 복수 날짜가 모두 지난 날일 때 덧붙이는 말(특정일 지시문과 같은 기준).
+_MULTI_DAY_PAST_NOTE = (
+    " 물은 날은 모두 이미 지났다 — 날짜별 흐름을 지난 일로 풀고, 그 날 할 일을 앞날의 지시처럼 "
+    "쓰지 말 것."
 )
 # 복수 명시 일자·짧은 일 범위(2026-10-02 데굴님 승인) — 날짜별 동일 깊이 + 비교 결론 강제.
 # 실답 결함: "10월 7일과 9일은 어때?"에 7일만 풀고 "9일 세부 정보는 제공되지 않았다"로 넘김.
@@ -7347,7 +7429,7 @@ def chat(
         candidates = _get_intent_filter().filter(
             candidates, str(intent.domain), _event_filter_context,
         )
-        bundles = _get_graph().retrieve([c.event_key for c in candidates]) if candidates else []
+        bundles = _graph_bundles(birth, [c.event_key for c in candidates], candidates)
         try:
             from saju_engines.event_scoring import favorability_map
 
@@ -7376,7 +7458,7 @@ def chat(
             candidates, str(intent.domain), _event_filter_context,
         )
         scope_h: list[EventKey] = plan.graph_scope or [c.event_key for c in candidates[:5]]
-        bundles = _get_graph().retrieve(scope_h)
+        bundles = _graph_bundles(birth, scope_h, candidates)
     elif lifetime_scan and _lt_hi_y:
         # 전 생애/단계 창 내 연 후보만 — 월 후보는 빼서 연 단위 발견에 집중하게 한다.
         _lo_s, _hi_s = str(_lt_lo_y), str(_lt_hi_y)
@@ -7387,7 +7469,7 @@ def chat(
             candidates, str(intent.domain), _event_filter_context,
         )
         scope_lt: list[EventKey] = plan.graph_scope or [c.event_key for c in candidates[:5]]
-        bundles = _get_graph().retrieve(scope_lt)
+        bundles = _graph_bundles(birth, scope_lt, candidates)
     elif vague_future:
         # 세운(연) 중심 — 월 후보는 빼서 LLM이 10년 연 단위 흐름에 집중하게 한다.
         # 대운 단위 질문이면 그 대운의 연 창(2026-10-30).
@@ -7400,7 +7482,7 @@ def chat(
             candidates, str(intent.domain), _event_filter_context,
         )
         scope_v: list[EventKey] = plan.graph_scope or [c.event_key for c in candidates[:5]]
-        bundles = _get_graph().retrieve(scope_v)
+        bundles = _graph_bundles(birth, scope_v, candidates, window=(int(lo), int(hi)))
     else:
         # 원거리 시점 창(2026-07-23): 질문 창이 기본 세운 창(올해±5)을 벗어나면
         # 해당 연도 세운을 온디맨드로 채워 **실제 채점 근거**를 만든다 — 나이
@@ -7488,7 +7570,9 @@ def chat(
         )
         # Graph Retrieval — plan의 graphScope만(전체 검색 금지).
         scope: list[EventKey] = plan.graph_scope or [c.event_key for c in candidates[:5]]
-        bundles = _get_graph().retrieve(scope)
+        bundles = _graph_bundles(
+            birth, scope, candidates, window=tr_year_span(intent.time_range),
+        )
 
     # 후속①(2026-07-14) — 배제 기간의 이벤트 후보를 산출 단계에서 제외한다. 서술 차단
     # 지시문만으로는 후보·근거가 LLM 입력에 남아 배제 연도가 재언급될 여지가 있다.
@@ -8522,6 +8606,9 @@ def chat(
                 body_complaint=is_body_complaint(question),
             ),
             minor=_minor_dir is not None, seed=today.toordinal(), today=today,
+            focus=focus_words_for(question),
+            # 사용자가 확정한 용신이 있으면 '지금 운의 역할' 줄도 그 역할표로(2026-12-03 검수).
+            role_override=_fav_override,
         ))
     if _minor_dir is not None:
         trailing.append(_minor_dir)
@@ -8854,22 +8941,26 @@ def chat(
                     )
         except Exception:  # noqa: BLE001 — 앵커 산출 실패가 특정일 지시 자체를 막지 않도록
             _sm_note = ""
+        _d0_day = date.fromisoformat(_d0_iso)
         trailing.append(
             _SINGLE_DAY_FOCUS_DIRECTIVE.format(
                 date=_d0_iso,
-                relative=_relative_day_label(date.fromisoformat(_d0_iso), today),
+                relative=_relative_day_label(_d0_day, today),
+                focus=_SINGLE_DAY_FOCUS_PAST if _d0_day < today else _SINGLE_DAY_FOCUS_AHEAD,
                 solar_month_note=_sm_note,
             )
         )
     elif not _task_check and _multi_day_focus_dates(intent):
         # 복수 명시 일자·짧은 일 범위 — 날짜별 동일 깊이 + 비교 결론(2026-10-02).
+        _focus_days = _multi_day_focus_dates(intent)
         trailing.append(
             _MULTI_DAY_FOCUS_DIRECTIVE.format(
                 dates=", ".join(
                     f"{d.isoformat()} = 기준 시점 대비 {_relative_day_label(d, today)}"
-                    for d in _multi_day_focus_dates(intent)
+                    for d in _focus_days
                 )
             )
+            + (_MULTI_DAY_PAST_NOTE if all(d < today for d in _focus_days) else "")
         )
     # 구설 질문 — 소재(원인)와 갈등 당사자 구분 강제(2026-08-11). 원인 절이 추출된
     # 경우에만 주입 — 무원인 구설 질문("구설수 있을까?")은 기존 서술 그대로.
@@ -8931,6 +9022,9 @@ def chat(
             trailing.append(_frame_dir)
     # 상담 화법(2026-12-01) — 바라는 답과 판정이 다를 때·옆자리 제안·부딪친 이야기. 문자열 표지로
     # 붙이며 판정은 건드리지 않는다. 회고·설명 요청 턴은 대상이 아니다.
+    # 본인 명식 하나만 실린 턴인가 — 즉석 상대(partner_birth)·등록 동반자 블록·동반자 기준 교체가
+    # 모두 없을 때만 참.
+    _alone_turn = partner_birth is None and not subject_blocks and _swapped_primary is None
     if (
         period_v2_config.COUNSEL_FRAME_ENABLED
         and not is_retro and intent.dialogue_act != "explain_request"
@@ -8938,6 +9032,18 @@ def chat(
         trailing.extend(counsel_style_directives(
             question, domain=intent.domain.value, frame=_answer_frame,
             career_field=bool(intent.career_field),
+            # 남의 성향을 물었는데 그 사람 명식이 없을 때만(동반자가 붙은 턴은 두 명식을 함께 본다).
+            # 등록 동반자는 `partner_birth` 가 아니라 `subject_blocks`(쌍·비교·순위·함께 보기)나
+            # 기준 명식 교체(`_swapped_primary`, 동반자 전용)로 들어온다 — 2026-12-03 검수 전에는
+            # 이 둘을 보지 않아 동반자 명식이 실린 턴에도 '그분 명식이 없다'가 붙었다.
+            other_person=(
+                _alone_turn and is_other_person_trait_question(question)
+            ),
+            # 신강·신약 화법(2026-12-03 8차 S6) — 말하는 방식만, 판정 불변. 동반자와 함께 보는 턴·
+            # 동반자 명식이 기준인 턴은 답의 주인공이 본인 하나가 아니라 붙이지 않는다.
+            strength_side=(
+                strength_side_of(result) if result is not None and _alone_turn else None
+            ),
         ))
     # 사고수 — 사고·안전 위험 질문이면 해석 축(이동·문서·통제력·외부유입)과 단정 금지
     # 프레임을 고정한다(2026-07-23 데굴님 제공 자료 증류). 파서가 HEALTH로 흡수하므로

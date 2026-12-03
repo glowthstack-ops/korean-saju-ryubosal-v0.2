@@ -97,6 +97,7 @@ from .event_lexicon import derive_process_types, process_type_legend
 from .event_scoring import favorability_map
 from .folk_direction import FOLK_TABOO_INSTRUCTION, folk_taboo_summary, format_folk_taboo_lines
 from .gongmang_state import natal_slot_lines, same_xun_line, transit_state, transit_suffix
+from .graph_retrieval import render_structure_links
 from .hap_lines import luck_hap_mode_lines
 from .hidden_latent_activation import NATAL_LATENT_PERIOD_RULE
 from .ipchun_boundary import (
@@ -126,6 +127,7 @@ from .scene_vocab import SCENE_KIND, SCENE_VOCAB_USE_RULE
 from .sinsal_direction import (
     ASKED_DIRECTION_DIRECTIVE,
     DIRECTION_ANSWER_DIRECTIVE,
+    SAMJAE_ASKED_ABSENT_INSTRUCTION,
     SAMJAE_INSTRUCTION,
     SINSAL_DIRECTION_INSTRUCTION,
     build_sinsal_direction_block,
@@ -161,6 +163,15 @@ from .yongsin_food import (
 TOP_N_CANDIDATES = 5  # 기본 Top N (docs/03 B5 — 3~5)
 SCORE_FLOOR = 40  # docs/06 톤 표: <40은 언급 생략 구간 → LLM 미전달
 MAX_PATHS_PER_EVENT = 3  # 근거 경로 상한(토큰 절약, 초안)
+#: [근거 경로]의 '이어진 구조' 줄을 읽는 법(2026-12-03) — 그래프가 사건과 구조를 잇고, 성립·변동은
+#: 엔진이 판정한 값이다. 사건의 배경을 설명하는 재료이지 사건 확정 근거가 아니다.
+STRUCTURE_LINK_GUIDE = (
+    "('이어진 구조' 읽는 법: 이 명식에서 성립했거나 이 기간 운에서 달라지는 구조 가운데 그 사건과 "
+    "이어진 것만 엔진이 고른 것이다. 사건이 왜 이 시기에 거론되는지 배경을 설명할 때 '원래 이런 "
+    "구조인데 이번 운에서 이렇게 달라져서'의 순서로 쓰고, 구조 이름은 한 번만 말한 뒤 일상어로 풀 "
+    "것. 여기 없는 구조를 이 사건의 근거로 들지 말 것. 구조의 강화·완화는 작동 방식의 변화이며 "
+    "길흉·성사 확정이 아니다.)"
+)
 # 도메인 → 대표 이벤트(다중 도메인 질문에서 secondary 도메인 후보를 포함시키기 위함).
 _DOMAIN_PRIMARY_EVENT: dict[str, EventKey] = {
     "career": EventKey.CAREER_CHANGE,
@@ -2541,11 +2552,21 @@ def _year_sinsal_years(intent: IntentJson, period_fortune: PeriodFortune | None)
     return list(range(min(years), max(years) + 1))
 
 
+def _sewoon_year(today: date_cls | None) -> int | None:
+    """기준일의 세운 연도(입춘 기준) — 1월 1일~입춘 전날은 앞 해다."""
+    return None if today is None else sewoon_year_of_day(today)
+
+
 def _samjae_years(intent: IntentJson, today: date_cls | None) -> list[int]:
-    """삼재 조회 연도 — 오늘~+2년 ∪ 질문 창 연도(최대 10년), 오름차순."""
+    """삼재 조회 연도 — 올해 세운(입춘 기준)~+2년 ∪ 질문 창 연도(최대 10년), 오름차순.
+
+    양력 연도로 잡으면 1월 1일~입춘 사이에 아직 지난해 세운인 삼재 해가 빠져 '올해는 삼재가
+    아니다'를 틀리게 단정한다(2026-12-03 검수).
+    """
     years: set[int] = set()
-    if today is not None:
-        years.update(range(today.year, today.year + 3))
+    this_year = _sewoon_year(today)
+    if this_year is not None:
+        years.update(range(this_year, this_year + 3))
     tr = intent.time_range
     if tr is not None and tr.start:
         try:
@@ -2841,6 +2862,15 @@ def build_llm_input(
         path = scorer.readable_path(c)
         if path and path not in instance_paths.setdefault(c.event_key, []):
             instance_paths[c.event_key].append(path)
+    # 그래프의 정적 층(반대 근거·해석 힌트)은 싣지 않는다(2026-12-03) — 사건 키만 보고 고른 구
+    # 규칙 메모라 누구에게나 같고, 이 명식에서 성립하지 않은 조건이 근거 자리에 나란히 실렸다
+    # (doc/v2_2/REVIEW_EVENT_GRAPH_AUDIT_20261203.md §2). 대신 명식 층 — 이 사건으로 이어진 구조
+    # 가운데 이 명식에서 성립했거나 고른 후보 기간에 달라지는 것 — 을 싣는다.
+    event_periods: dict[EventKey, list[str]] = {}
+    # 기간은 질문 창 안에서 고른 후보의 것만 쓴다 — 창 밖 참고 후보(out_of_range)의 해를 넣으면
+    # 지난 대운·지난 해의 변동이 이 사건의 근거로 실린다(2026-12-03 dry-run 실측).
+    for c in selected:
+        event_periods.setdefault(c.event_key, []).append(c.period)
     evidence = []
     for b in bundles:
         if b.event_key not in selected_keys:
@@ -2852,9 +2882,9 @@ def build_llm_input(
             LlmEvidence(
                 event_key=b.event_key,
                 readable_paths=paths[:MAX_PATHS_PER_EVENT],
-                contradicts=b.contradicts,
-                supports=b.supports,
-                interpretation_hints=b.interpretation_hints,
+                structure_links=render_structure_links(
+                    b.structure_links, event_periods.get(b.event_key, []),
+                ),
             )
         )
     prohibited = list(_BASE_PROHIBITED)
@@ -2899,10 +2929,16 @@ def build_llm_input(
     _samjae_lines = (
         format_samjae_lines(
             result, _samjae_years(intent, today),
-            current_year=today.year if today else None,
+            current_year=_sewoon_year(today),
             candidates=candidates,  # 사건 방향·영역 등급(복/평/악) 합성용 — 점수 불변
+            asked=intent.samjae_question,
         )
-        if today is not None and intent.query_type not in _NO_SAMJAE_QUERY_TYPES
+        if today is not None and (
+            intent.query_type not in _NO_SAMJAE_QUERY_TYPES
+            # 삼재를 직접 물은 개운형('올해 삼재인데 뭘 조심해야 하나요') — 삼재 여부 재료가 없으면
+            # LLM 이 스스로 판단하게 된다(2026-12-03 검수).
+            or (intent.samjae_question and intent.query_type is QueryType.REMEDY)
+        )
         else []
     )
 
@@ -2911,7 +2947,7 @@ def build_llm_input(
     _year_sinsal_lines = (
         format_year_sinsal_lines(
             result, _year_sinsal_years(intent, period_fortune),
-            current_year=today.year if today else None,
+            current_year=_sewoon_year(today),  # 입춘 기준 — 삼재와 같은 기준(2026-12-03)
             compact=period_fortune is None,
         )
         if period_v2_config.YEAR_SINSAL_FLOW_ENABLED
@@ -4178,18 +4214,10 @@ def serialize_llm_input(payload: LlmInput) -> str:
                 steps = steps[:-1]
             if steps:
                 lines.append(f"{label}: " + " → ".join(steps))
-        if e.supports:
-            cleaned_sup = [s for x in e.supports if (s := _clean_evidence_text(x))]
-            if cleaned_sup:
-                lines.append(f"{label} 보조 근거: {', '.join(cleaned_sup)}")
-        if e.contradicts:
-            cleaned_contra = [s for x in e.contradicts if (s := _clean_evidence_text(x))]
-            if cleaned_contra:
-                lines.append(f"{label} 반대 근거: {', '.join(cleaned_contra)}")
-        if e.interpretation_hints:
-            cleaned_hints = [s for x in e.interpretation_hints if (s := _clean_evidence_text(x))]
-            if cleaned_hints:
-                lines.append(f"{label} 해석 힌트: {', '.join(cleaned_hints)}")
+        if e.structure_links:
+            lines.append(f"{label} 이어진 구조: " + " / ".join(e.structure_links))
+    if any(e.structure_links for e in payload.evidence):
+        lines.append(STRUCTURE_LINK_GUIDE)
     lines.append("")
     lines.append("[지시]")
     lines.append(payload.style_rules.llm_instruction)
@@ -4224,7 +4252,9 @@ def serialize_llm_input(payload: LlmInput) -> str:
     if payload.year_sinsal_context:
         lines.append(YEAR_SINSAL_INSTRUCTION)
     if payload.samjae_context:
-        lines.append(SAMJAE_INSTRUCTION)
+        # 삼재를 직접 물었는데 가까운 해에 삼재가 없으면 '여부' 블록만 실린다 — 그때는 여부 답 지침.
+        _samjae_absent = any(ln.startswith("[삼재 여부") for ln in payload.samjae_context)
+        lines.append(SAMJAE_ASKED_ABSENT_INSTRUCTION if _samjae_absent else SAMJAE_INSTRUCTION)
     if payload.folk_taboo_context:
         lines.append(FOLK_TABOO_INSTRUCTION)
     if payload.profile_facts:

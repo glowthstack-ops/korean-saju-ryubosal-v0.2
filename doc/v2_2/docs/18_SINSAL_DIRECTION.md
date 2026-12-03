@@ -68,8 +68,11 @@
   같은 구간 안에서도 등급이 갈린다(소개팅: 년살 fit / 월살 caution).
 - `entrance_customer_group`(선택, 2026-10-16): 간지론 출입구 제2기준 표(4삼합국 → 앞 그룹·왕지·방위)·적용 목적(`sales`)·문구 템플릿. 모델 `EntranceCustomerGroup`, 결과 `EntranceSecondBasis`(`SinsalDirectionRecommendation.second_basis`). 렌더는 cautions 뒤 `[제2기준·간지론]` 한 줄.
 - `samjae_stages[3]`: 들삼재(역마살)·눌삼재(육해살)·날삼재(화개살) — 핵심 신호·현대 사건 후보·서술 지침.
+  선택 `attitude`(그 해의 태도 한 줄, 셋 다 있거나 셋 다 없음)와 루트 `samjae_common_attitude`(세 해 공통 태도) — 1.3.0(2026-12-03,
+  영상 대조 8차). `[삼재 흐름]` 블록이 연지 줄 뒤에 공통 태도를, 해마다 '이 해의 태도'를 싣는다(채팅·리포트 F-20b/Y-11b 공용,
+  서술 전용 — 판정·점수 불변). 첫 해·셋째 해는 원문에 그 해만의 처방이 없어 공통 태도로 적었다.
 - lint(`_lint_sinsal_direction`): 12신살 전수·'연살' 금지·구간 순서·목적 1순위=fit·primary에 caution 금지·삼재 대응.
-- 파이프라인: validate → `scripts/build_sinsal_direction_snapshot.py` → `compiled/sinsal_direction_v{VERSION}.json`(현재 1.2.0 — 2026-09-21 등급 합집합·목적 16종·신살 맥락 필드) →
+- 파이프라인: validate → `scripts/build_sinsal_direction_snapshot.py` → `compiled/sinsal_direction_v{VERSION}.json`(현재 1.3.0 — 2026-12-03 삼재 해별·공통 태도. 1.2.0 — 2026-09-21 등급 합집합·목적 16종·신살 맥락 필드) →
   드리프트 테스트(`test_compiled_snapshot_drift.py`). 런타임은 스냅샷 우선 로드.
 
 ## 4. 삼재 (시간 축)

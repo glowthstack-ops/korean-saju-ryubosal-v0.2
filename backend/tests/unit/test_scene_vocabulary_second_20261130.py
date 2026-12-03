@@ -91,11 +91,12 @@ def test_sixty_ilju_have_scenes_without_touching_narrative() -> None:
     # 반례: 장면 중복·낙인 어휘·단정 어휘는 lint 가 잡는다.
     bad = copy.deepcopy(raw)
     bad["items"][0]["scenes"][1] = bad["items"][0]["scenes"][0]
-    bad["items"][1]["tease"] = "바람을 피우기 쉬운 쪽이라고들 하는 쪽."
+    # 2026-12-03 결정 4: '바람'은 낱말 그대로 주의형으로 쓴다 — 사람 낙인 '바람둥이'만 막는다.
+    bad["items"][1]["tease"] = "바람둥이라고들 하는 쪽."
     bad["items"][2]["howToTreat"] = "반드시 먼저 사과해야 풀리는 사람이다."
     errors = _lint_ilju(IljuFile.model_validate(bad))
     assert any("甲子 scenes 에 같은 문장이 중복" in e for e in errors)
-    assert any("乙丑 tease 에 금지 어휘 '바람'" in e for e in errors)
+    assert any("乙丑 tease 에 금지 어휘 '바람둥이'" in e for e in errors)
     assert any("丙寅 howToTreat 에 단정 어휘 '반드시'" in e for e in errors)
 
 

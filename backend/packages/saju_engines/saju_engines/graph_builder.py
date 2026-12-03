@@ -28,7 +28,7 @@ from .dictionaries import (
     TenGodsFile,
 )
 
-GRAPH_VERSION = "1.1.0"
+GRAPH_VERSION = "1.2.0"
 
 # 관계 type → 참여 글자 엣지 종류 (docs/04 EdgeType).
 _PARTICIPANT_EDGE: dict[str, str] = {
@@ -284,6 +284,31 @@ def _rule_nodes(directory: Path) -> tuple[list[GraphNode], list[GraphEdge]]:
     return nodes, edges
 
 
+def _pattern_nodes(directory: Path) -> tuple[list[GraphNode], list[GraphEdge]]:
+    """구조 패턴 노드와 '구조 → 사건' 엣지(그래프 1.2.0, 2026-12-03).
+
+    원본은 운영 사전 `structure_patterns.json`(엔진 `detect_structure_patterns` 가 쓰는 그 사전)의
+    `domain_hints` 다. 구 규칙 사전(`events/*.json`)에서 온 해석 규칙 노드와 달리, 이 노드는 엔진이
+    명식마다 성립을 판정하는 대상이라 검색 때 '이 명식에서 성립한 것'만 고를 수 있다
+    (doc/v2_2/REVIEW_EVENT_GRAPH_AUDIT_20261203.md §6).
+    """
+    nodes: list[GraphNode] = []
+    edges: list[GraphEdge] = []
+    for pat in _load(directory, "structure_patterns.json")["patterns"]:
+        node_id = f"pattern_{pat['pattern_id']}"
+        nodes.append(GraphNode(
+            id=node_id, type="structure_pattern", label=pat["name_ko"],
+            attrs={"family": list(pat.get("family") or []), "polarityMode": pat["polarity_mode"]},
+        ))
+        seen: set[str] = set()
+        for hint in pat.get("domain_hints") or []:
+            norm = _norm_event(str(hint))
+            if norm is not None and norm not in seen:
+                seen.add(norm)
+                edges.append(GraphEdge(from_=node_id, to=f"event_{norm}", type="manifests_as"))
+    return nodes, edges
+
+
 def build_event_graph(directory: Path, updated_at: str | None = None) -> EventGraph:
     """사전 디렉토리에서 이벤트 그래프를 컴파일한다.
 
@@ -316,6 +341,10 @@ def build_event_graph(directory: Path, updated_at: str | None = None) -> EventGr
     rule_nodes, rule_edges = _rule_nodes(directory)
     nodes += rule_nodes
     edges += rule_edges
+
+    pattern_nodes, pattern_edges = _pattern_nodes(directory)
+    nodes += pattern_nodes
+    edges += pattern_edges
 
     for pid, label, events in PROHIBITIONS:
         nodes.append(GraphNode(

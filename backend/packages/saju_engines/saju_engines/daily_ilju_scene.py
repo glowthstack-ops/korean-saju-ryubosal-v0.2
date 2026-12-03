@@ -82,11 +82,16 @@ def ilju_scene(item: dict[str, Any], index: int, the_date: date) -> DailyIljuSce
 
 
 def bank_teases(ganji: str) -> list[str]:
-    """말맛 사전에서 그 일주에 해당하는 오늘의 운세용 놀림 — 일주 → 일간 → 일지 순(중복 없이)."""
+    """말맛 사전에서 그 일주에 해당하는 오늘의 운세용 놀림 — 일주 → 일간 → 일지 순(중복 없이).
+
+    일지 줄은 `branch:`(일지·월지 공통)와 `daybranch:`(일지 전용, 2026-12-03 검수) 둘 다 쓴다.
+    """
     from .scene_bank import daily_lines_for  # 지역 import — 순환 의존 회피
 
     out: list[str] = []
-    for prefix, key in (("ilju", ganji), ("stem", ganji[0]), ("branch", ganji[1])):
+    for prefix, key in (
+        ("ilju", ganji), ("stem", ganji[0]), ("branch", ganji[1]), ("daybranch", ganji[1]),
+    ):
         for text in daily_lines_for(prefix, key):
             if text not in out:
                 out.append(text)
