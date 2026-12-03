@@ -236,11 +236,12 @@ def test_lint_rejects_diagnosis_names_and_stigma_in_scene_fields() -> None:
     assert _lint_ten_god_group_traits(TenGodGroupTraitsFile.model_validate(raw)) == []
     by = {it["group"]: it for it in raw["items"]}
     by["인성"]["tease"] = "잠이 부족하면 불면증이 오는 쪽."
-    by["식상"]["parting"] = "마음이 식으면 바람처럼 떠나는 편이다."
+    # 2026-12-03 결정 4: '바람'·'외도'는 낱말 그대로 주의형으로 쓴다 — 낙인 '바람둥이'만 막는다.
+    by["식상"]["parting"] = "마음이 식으면 바람둥이처럼 떠나는 편이다."
     by["관성"]["scenesAbsent"] = [by["관성"]["scenes"][0]]
     errors = _lint_ten_god_group_traits(TenGodGroupTraitsFile.model_validate(raw))
     assert any("인성 tease" in e and "진단명 '불면증'" in e for e in errors)
-    assert any("식상 parting" in e and "금지 어휘 '바람'" in e for e in errors)
+    assert any("식상 parting" in e and "금지 어휘 '바람둥이'" in e for e in errors)
     assert any("관성 장면 문장이 중복" in e for e in errors)
 
     raw2 = json.loads((_INTERP / "ten_gods_text.json").read_text("utf-8"))

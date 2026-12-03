@@ -198,9 +198,17 @@ def test_retro_thread_anchors_bare_date_to_past() -> None:
 
 
 def test_future_thread_keeps_bare_date_future_bias() -> None:
-    """회고 스레드가 아니면 기존 택일 미래 편향 유지(회귀 방지)."""
+    """회고 스레드가 아니면 회고 앵커링을 하지 않는다 — 파서 규칙 그대로.
+
+    연도 없는 중립 날짜는 오늘 전후로 가장 가까운 날(2026-12-03 데굴님 결정 B — 종전 미래 편향
+    2027-06-17 폐기). 9월 6일 기준 6월 17일은 올해 쪽이 가깝다. 계획 표지가 있으면 다가오는 해.
+    """
     parsed, _s, _r, _l = ConversationEngine().process_turn(
         _relocation_retro_state(last_retro=False), "6월 17일", _TODAY,
+    )
+    assert parsed.intents[0].time_range.start == "2026-06-17"
+    parsed, _s, _r, _l = ConversationEngine().process_turn(
+        _relocation_retro_state(last_retro=False), "6월 17일에 이사하려고", _TODAY,
     )
     assert parsed.intents[0].time_range.start == "2027-06-17"
 

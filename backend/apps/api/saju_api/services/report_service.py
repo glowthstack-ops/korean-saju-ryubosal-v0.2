@@ -259,7 +259,7 @@ from saju_shared_types.birth_input import BirthInput
 from saju_shared_types.constants import BRANCH_KO, STEM_KO
 from saju_shared_types.event_taxonomy_v2 import EVENT_DOMAIN as _EVENT_DOMAIN_V2
 from saju_shared_types.event_taxonomy_v2 import event_facets
-from saju_shared_types.events import EventCandidate, EventPolarity
+from saju_shared_types.events import EventCandidate, EventKey, EventPolarity
 from saju_shared_types.ganji_calendar import GanjiLevel
 from saju_shared_types.intent import Domain, IntentJson, QueryType, SubjectKind
 from saju_shared_types.life_graph import LifeGraph
@@ -1254,6 +1254,8 @@ class _ReportData:
             owner_id,
             subject_id,
         )
+        #: 확정 용신의 {오행: 역할} — 말맛 사전 '지금 운의 역할' 줄도 이 표를 쓴다(2026-12-03).
+        self.fav_override: dict[str, str] | None = fav_override
         # 직업/관계 상태 분기(공직자 등)·특수직군 충형 길화(자료 9-6) — 채팅과 동일 신호를
         # 테마사주(리포트)에도 반영. 프로필 미설정·무DB면 None(게이트 미적용 — 규칙11).
         _form, occ_status, rel_status, occ_category = profile_event_signals(subject_id)
@@ -3643,7 +3645,42 @@ class _ReportData:
                 "이 인과를 일상어로 풀어 설명에 자연스럽게 녹일 것]"
             )
             lines += paths
+        link_lines = self._structure_link_lines(cands)
+        if link_lines:
+            lines.append("")
+            lines += link_lines
         return lines
+
+    def _structure_link_lines(self, cands: list[EventCandidate]) -> list[str]:
+        """후보 상위 3건의 '이어진 구조' 줄 — 채팅 [근거 경로]와 같은 그래프 검색(2026-12-03).
+
+        그래프가 사건과 구조를 잇고, 성립·운 변동은 엔진 판정(원국 감지·구조 타임라인)이다. 후보
+        기간에 걸친 층만 싣는다. 이어진 구조가 없거나 산출하지 못하면 빈 목록(섹션 생성 불변).
+        """
+        from saju_engines.context_reducer import STRUCTURE_LINK_GUIDE
+        from saju_engines.graph_retrieval import render_structure_links
+
+        from .chat_service import _graph_bundles
+
+        top = cands[:3]
+        if not top:
+            return []
+        periods: dict[EventKey, list[str]] = {}
+        for c in top:
+            periods.setdefault(c.event_key, []).append(c.period)
+        out: list[str] = []
+        try:
+            bundles = _graph_bundles(self.birth, list(periods), top)
+        except Exception:  # noqa: BLE001 — 그래프 스냅샷을 읽지 못해도 섹션 생성은 계속한다
+            _logger.exception("report structure links failed")
+            return []
+        for bundle in bundles:
+            links = render_structure_links(
+                bundle.structure_links, periods.get(bundle.event_key, []),
+            )
+            if links:
+                out.append(f"{event_ko(bundle.event_key)} 이어진 구조: " + " / ".join(links))
+        return [*out, STRUCTURE_LINK_GUIDE] if out else []
 
     def _co_signal_lines(
         self, cands: list[EventCandidate], shown: Sequence[EventCandidate] = (),
@@ -5107,6 +5144,7 @@ def build_section_context(
                 data.result, topics_for_domain(section_domain),
                 minor=0 <= data.today.year - data.birth.birth_date.year <= 19,
                 seed=sum(ord(ch) for ch in sid), today=data.today,
+                role_override=data.fav_override,
             )
             if _aside:
                 lines += ["", *_aside]

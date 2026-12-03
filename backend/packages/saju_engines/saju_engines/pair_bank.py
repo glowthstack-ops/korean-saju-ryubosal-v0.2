@@ -52,11 +52,23 @@ _PAIR_PATTERNS: tuple[str, ...] = (
     rf"year:({'|'.join(BRANCH_RELATIONS)})",
     rf"elems:[{_ELEMENTS}]{{2}}",
     rf"mix:{_GROUP_STATE}/{_GROUP_STATE}",
+    # 8차(2026-12-03, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §6-2 C6)
+    r"samepillar",
+    r"mirror:(month|year)",
+    r"fit:(채움|맞섬|같은쏠림)",
+    rf"lackboth:[{_ELEMENTS}]",
 )
 #: 두 사람 조건 문법 — 낱개 하나(조합 '+' 없음).
 PAIR_WHEN_RE = re.compile(rf"^({'|'.join(_PAIR_PATTERNS)})$")
 #: 블록에서 고르는 순서 — 구체적인 조건부터.
-_KIND_ORDER: tuple[str, ...] = ("stems", "day", "year", "mix", "elems", "polar")
+_KIND_ORDER: tuple[str, ...] = (
+    "stems", "mirror", "samepillar", "day", "year", "fit", "lackboth", "mix", "elems", "polar",
+)
+#: 오행의 극(剋) — 앞 글자가 뒤 글자를 누른다(`fit:맞섬`).
+_CONTROLS: frozenset[tuple[str, str]] = frozenset(
+    {("木", "土"), ("土", "水"), ("水", "火"), ("火", "金"), ("金", "木")}
+)
+_MIRROR_KO = {"month": "월주", "year": "연주"}
 _KIND_KO: dict[str, str] = {
     "scene": "직설", "tease": "놀림", "treat": "대하는 법", "advice": "권하는 행동",
 }
@@ -108,6 +120,8 @@ class PairFacts:
     year_relations: frozenset[str]
     elems: str  # 두 일간 오행(정렬 표기)
     sides: tuple[_sb.ChartFacts, _sb.ChartFacts]
+    #: 두 사람의 기둥 간지(자리 → 간지, 시주 미상이면 시주 없음) — `samepillar`·`mirror:` 의 사실.
+    pillars: tuple[dict[str, str], dict[str, str]] = ({}, {})
 
 
 def pair_facts(a: ManseV2Result, b: ManseV2Result) -> PairFacts | None:
@@ -131,7 +145,38 @@ def pair_facts(a: ManseV2Result, b: ManseV2Result) -> PairFacts | None:
         year_relations=branch_relations(ya, yb),
         elems=elems,
         sides=(fa, fb),
+        pillars=(_pillar_ganji(a), _pillar_ganji(b)),
     )
+
+
+def _pillar_ganji(result: ManseV2Result) -> dict[str, str]:
+    """자리(year·month·day·hour) → 간지. 원국이 없거나 시주 미상인 자리는 뺀다."""
+    out: dict[str, str] = {}
+    for name in ("year", "month", "day", "hour"):
+        pil = getattr(result.pillars, name, None) if result.pillars is not None else None
+        if pil is not None:
+            out[name] = str(pil.ganji)
+    return out
+
+
+def _fit_kinds(fa: _sb.ChartFacts, fb: _sb.ChartFacts) -> frozenset[str]:
+    """두 사람의 오행 분포가 만나는 방식 — 엔진의 과다·없음 판정만 읽는다(한 쌍에 여럿일 수 있다).
+
+    - 채움: 한쪽에 없는 오행이 다른 쪽에 많다.
+    - 맞섬: 한쪽에 많은 오행을 다른 쪽에 많은 오행이 누른다(극).
+    - 같은쏠림: 두 사람이 같은 오행으로 쏠려 있다.
+    """
+    out: set[str] = set()
+    if (fa.absent_elements & fb.excess_elements) or (fb.absent_elements & fa.excess_elements):
+        out.add("채움")
+    if fa.excess_elements & fb.excess_elements:
+        out.add("같은쏠림")
+    if any(
+        (x, y) in _CONTROLS or (y, x) in _CONTROLS
+        for x in fa.excess_elements for y in fb.excess_elements
+    ):
+        out.add("맞섬")
+    return frozenset(out)
 
 
 def pair_when_holds(when: str, f: PairFacts) -> bool:
@@ -153,6 +198,18 @@ def pair_when_holds(when: str, f: PairFacts) -> bool:
         return (_sb.when_holds(left, fa) and _sb.when_holds(right, fb)) or (
             _sb.when_holds(left, fb) and _sb.when_holds(right, fa)
         )
+    pa, pb = f.pillars
+    if kind == "samepillar":
+        return bool(set(pa.values()) & set(pb.values()))
+    if kind == "mirror":
+        return (rest in pa and pa[rest] == pb.get("day")) or (
+            rest in pb and pb[rest] == pa.get("day")
+        )
+    if kind == "fit":
+        return rest in _fit_kinds(*f.sides)
+    if kind == "lackboth":
+        fa, fb = f.sides
+        return rest in fa.absent_elements and rest in fb.absent_elements
     return False
 
 
@@ -172,6 +229,19 @@ def pair_when_label(when: str, f: PairFacts) -> str:
         return f"띠끼리 {rel}({f.year_branches[0]}·{f.year_branches[1]})"
     if kind == "elems":
         return f"두 일간의 오행 {rest[0]}·{rest[1]}"
+    if kind == "samepillar":
+        shared = sorted(set(f.pillars[0].values()) & set(f.pillars[1].values()))
+        return "두 사람이 같은 기둥을 가짐(" + "·".join(shared) + ")"
+    if kind == "mirror":
+        return f"한쪽의 {_MIRROR_KO[rest]}가 다른 쪽의 일주와 같음"
+    if kind == "fit":
+        return {
+            "채움": "한쪽에 없는 오행이 다른 쪽에 많음",
+            "맞섬": "한쪽에 많은 오행을 다른 쪽에 많은 오행이 누름",
+            "같은쏠림": "두 사람이 같은 오행으로 쏠림",
+        }[rest]
+    if kind == "lackboth":
+        return f"두 사람 모두 {rest} 없음"
     left, right = rest.split("/")
     parts = []
     for part in (left, right):

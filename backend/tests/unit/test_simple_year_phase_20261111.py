@@ -457,7 +457,7 @@ def test_serialized_prompt_places_condition_block_after_the_simple_rules() -> No
     chart = chat_service.calculate(_birth())
     scorer = EventEngineV2(backend / "dictionaries")
     candidates = scorer.score_legacy(chart, levels={GanjiLevel.YEAR})
-    graph = load_event_graph(backend / "compiled" / "event_graph_v1.1.0.json")
+    graph = load_event_graph(backend / "compiled" / "event_graph_v1.2.0.json")
     bundles = GraphIndex(graph).retrieve([EventKey.CAREER_CHANGE])
     pf = chat_service._build_period_fortune(_birth(), _year_intent(2027), today, "yearly")
     assert pf is not None and pf.simple_condition_lines

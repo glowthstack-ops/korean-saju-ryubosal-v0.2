@@ -60,7 +60,8 @@ def _birth(d: date) -> BirthInput:
 
 def test_all_sixty_iljus_have_three_scenes_and_patterns() -> None:
     data = _ilju()
-    assert data["version"] == "1.4.0" and len(data["items"]) == 60
+    # 1.4.0 에서 세 줄 틀 도입, 1.5.0(2026-12-03 8차)에서 문장 보정 — 틀은 그대로다.
+    assert data["version"] in ("1.4.0", "1.5.0") and len(data["items"]) == 60
     for it in data["items"]:
         assert len(it["scenes"]) == 3 and len(it["dailyScenes"]) == 3, it["ganji"]
         # 속으로는(천간에서 온 뜻) / 겉으로는·겉으로도(지지에서 온 방식) / 그래서(맞물린 결과).
@@ -208,7 +209,12 @@ def test_condition_kinds_hold_on_real_charts() -> None:
             birth_date=d, birth_time=time(random.randrange(24), random.randrange(60)),
             birth_place_name="서울", gender=random.choice(["female", "male"]),
         ))
-        facts = sb.chart_facts(r, luck_groups=sb.current_luck_groups(r, today))
+        facts = sb.chart_facts(
+            r, luck_groups=sb.current_luck_groups(r, today),
+            luck_elements=sb.current_luck_elements(r, today),
+            luck_branches=sb.current_luck_branches(r, today),  # luckclash(8차, 2026-12-03)
+            luck_glyphs=sb.current_luck_glyphs(r, today),  # lucktwin(8차 검수, 2026-12-03)
+        )
         for a in atoms:
             if sb._atom_holds(a, facts):
                 hit[a] += 1

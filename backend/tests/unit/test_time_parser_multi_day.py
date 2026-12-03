@@ -65,12 +65,17 @@ def test_three_days_with_month_inherited() -> None:
 
 
 def test_cross_month_full_dates_collected() -> None:
-    """월이 각각 붙은 날짜들('8월 31일 … 9월 30일')도 모두 잡힌다 — 지난 날짜는 C5b 와 같이 내년."""
+    """월이 각각 붙은 날짜들('8월 31일 … 9월 30일')도 모두 잡힌다.
+
+    연도 없는 날짜는 오늘 전후로 가장 가까운 그 날짜다(2026-12-03 데굴님 "현재시점 전후로 가장
+    가까운 12월 2일" — 종전엔 지난 날짜를 내년으로 넘겨 2027 이었다). 10월 2일 기준 8월 31일·
+    9월 30일은 올해 쪽이 가깝다.
+    """
     tr, _ = _parse(
         "중도금을 치르는 8월 31일은 운이 어떤지, 이사를 하는 9월 30일은 운이 어떤지 봐줄래?"
     )
     assert tr is not None
-    assert tr.dates == ["2027-08-31", "2027-09-30"]
+    assert tr.dates == ["2026-08-31", "2026-09-30"]
 
 
 def test_explicit_year_is_respected() -> None:
@@ -85,7 +90,11 @@ def test_single_day_and_neighbors_unchanged() -> None:
     assert tr is not None and (tr.start, tr.end, tr.dates) == ("2026-10-07", "2026-10-07", [])
     tr, _ = _parse("28일 오전에 시험")
     assert tr is not None and tr.start == "2026-10-28" and tr.dates == []
+    # 10월 2일 기준 7월 4일은 올해 쪽이 가깝다(2026-12-03 결정 B) — 개방형 창의 지난 날은 택일
+    # 단계가 후보에서 뺀다. 계획 표지('이사하려고')가 있으면 종전대로 다가오는 해.
     tr, _ = _parse("7월 4일 이후 이사일 추천")
+    assert tr is not None and tr.start == "2026-07-04" and tr.end is None
+    tr, _ = _parse("7월 4일 이후로 이사하려고")
     assert tr is not None and tr.start == "2027-07-04" and tr.end is None
     tr, _ = _parse("3일 동안 여행 가는데 10월 10일은 어때")
     assert tr is not None and (tr.start, tr.end) == ("2026-10-10", "2026-10-10")

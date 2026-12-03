@@ -62,7 +62,7 @@ def candidates(chart: ManseV2Result, scorer: EventEngineV2) -> list[EventCandida
 
 @pytest.fixture(scope="module")
 def bundles() -> list[EvidenceBundle]:
-    graph = load_event_graph(_BACKEND / "compiled" / "event_graph_v1.1.0.json")
+    graph = load_event_graph(_BACKEND / "compiled" / "event_graph_v1.2.0.json")
     return GraphIndex(graph).retrieve([EventKey.CAREER_CHANGE])
 
 

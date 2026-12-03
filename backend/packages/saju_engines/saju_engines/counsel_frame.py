@@ -31,6 +31,10 @@
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from saju_shared_types.manse_result import ManseV2Result
 
 #: '언제'를 묻는 표지 — 있으면 고르기·해낼 수 있나 틀을 쓰지 않는다(종전 시기 질문).
 _TIMING_RE = re.compile(r"언제|몇\s*(?:월|년|살|일|달)|어느\s*(?:달|해|시기)|시기|시점|타이밍|며칠")
@@ -209,6 +213,21 @@ COUNTERPART_DIRECTIVE = (
     "옳았는지는 가리지 않는다."
 )
 
+#: 남(남편·상사·엄마 …)의 성향을 물었는데 그 사람 명식이 자료에 없을 때(2026-12-03). 대상 우선
+#: 확정(절대 원칙 7) — 이 명식으로 남의 성격을 단정하지 않고, 이 명식의 그 관계 자리로만 말한다.
+#: 민감한 성향(바람기 등)은 이름을 돌려 말하지 않고 주의형으로 쓴다(데굴님 2026-12-03).
+OTHER_PERSON_TRAIT_DIRECTIVE = (
+    "[화법 — 남의 성향을 물은 질문] 질문은 다른 사람(남편·아내·연인·부모·상사·친구 등)의 "
+    "성향·행동을 묻는다. 그 사람의 명식은 자료에 없다. ①첫 문장에서 '그분 명식이 있어야 그분의 "
+    "성향을 직접 볼 수 있다'는 점을 한 문장으로 밝히고, 그 사람의 성격·속마음·앞으로의 행동을 이 "
+    "명식만으로 단정하지 않는다. ②이어서 이 명식에서 볼 수 있는 것을 말한다 — 그 관계 자리(배우자 "
+    "자리·윗사람 자리·부모 자리)에 어떤 결의 사람이 오기 쉬운지, 이 명식의 성향이 그 사람과 어디서 "
+    "부딪치기 쉬운지. ③바람기·집착·폭언 같은 민감한 성향은 낱말을 돌려 말하지 않고 그대로 쓰되 "
+    "'이 명식 또는 상대에게 이런 면이 있을 수 있으니 이런 때 주의하라'는 꼴로 말한다 — '반드시 "
+    "그렇게 된다'처럼 결과를 확정하지 않는다. ④끝에 그분의 생년월일을 동반자로 등록하면 두 명식을 "
+    "함께 볼 수 있다는 안내를 평서문 한 문장으로 붙인다."
+)
+
 
 DECIDED_MIND_DIRECTIVE = (
     "[화법 — 이미 마음을 정하고 온 질문] 질문에 이미 하기로 한 일이 드러나 "
@@ -232,9 +251,36 @@ def is_decided_question(text: str | None) -> bool:
     return decided and bool(_CONFIRM_ASK_RE.search(q))
 
 
+#: 신강·신약에 따른 화법(2026-12-03 8차 S6,
+#: doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §6-3·§7 결정 5 — 제안대로).
+#: 명식이 문체에 영향을 주는 규칙이지만 판정·점수·날짜는 건드리지 않고 말하는 방식만 정한다.
+#: 답 마무리 소유자(시스템 규칙 8)와 겹치지 않게 '답 끝에'를 요구하지 않는다.
+STRONG_SIDE_STYLE_DIRECTIVE = (
+    "화법(신강 쪽 명식) — 이 사람은 자기 판단이 서 있어 듣고 싶은 말만 골라 남기기 쉽다. 조심할 "
+    "점이나 꼭 지킬 한 가지는 돌려 말하지 말고 결론 문장 안에서 분명한 말로 짚는다. 새 판정·새 "
+    "근거를 보태거나 같은 말을 되풀이하지 않는다."
+)
+WEAK_SIDE_STYLE_DIRECTIVE = (
+    "화법(신약 쪽 명식) — 이 사람은 무거운 말을 오래 붙들고 마음이 가라앉기 쉽다. 부담·조심을 "
+    "말할 때는 바로 이어서 지금 할 수 있는 일 하나를 붙인다. 판정을 낮추거나 흐리지 않는다 — "
+    "같은 판정을 감당할 수 있는 순서로 말할 뿐이다."
+)
+
+
+def strength_side_of(result: ManseV2Result) -> str | None:
+    """명식의 강약 쪽 — 'strong'·'weak'·'balanced', 시주 미상으로 등급이 미확정이면 None.
+
+    엔진 강약 등급(`force_analysis.strength.band`)을 `strength_traits.json` 의 쪽으로 옮긴 값이다
+    (말맛 사전 `side:` 조건과 같은 기준). 화법 지시문을 고르는 데만 쓴다.
+    """
+    from . import scene_vocab  # 지역 import — 순환 의존 회피
+
+    return scene_vocab._strength_side(result)  # noqa: SLF001 — 같은 패키지의 강약 쪽 기준을 공유
+
+
 def counsel_style_directives(
     question: str | None, *, domain: str | None, frame: str | None = None,
-    career_field: bool = False,
+    career_field: bool = False, other_person: bool = False, strength_side: str | None = None,
 ) -> list[str]:
     """질문에 맞는 상담 화법 지시문 — 해당 없으면 빈 목록.
 
@@ -243,6 +289,10 @@ def counsel_style_directives(
         domain: 질문 도메인 값('career'·'relationship' 등). 건강 질문에는 붙이지 않는다.
         frame: `frame_kind` 결과 — 고르기·해낼 수 있나 질문이면 옆자리 화법을 함께 붙인다.
         career_field: 적성·분야 질문 여부 — 참이면 옆자리 화법을 붙인다.
+        other_person: 남의 성향을 물었고 그 사람 명식이 없는 질문 — 참이면 그 화법을 붙인다.
+        strength_side: 이 명식의 강약 쪽('strong'·'weak'·'balanced'·None — 엔진 강약 등급에서 옮긴
+            값). 신강·신약 쪽이면 그 화법을 붙인다. 남의 성향 화법이 붙는 턴에는 붙이지 않는다
+            (그 답의 주인공은 이 명식이 아니다).
 
     Returns:
         지시문 목록(바라는 답과 판정이 다를 때 → 옆자리 → 부딪친 이야기 → 정한 마음 순).
@@ -261,6 +311,12 @@ def counsel_style_directives(
         out.append(COUNTERPART_DIRECTIVE)
     if is_decided_question(q):
         out.append(DECIDED_MIND_DIRECTIVE)
+    if other_person:
+        out.append(OTHER_PERSON_TRAIT_DIRECTIVE)
+    elif strength_side == "strong":
+        out.append(STRONG_SIDE_STYLE_DIRECTIVE)
+    elif strength_side == "weak":
+        out.append(WEAK_SIDE_STYLE_DIRECTIVE)
     return out
 
 
@@ -283,6 +339,9 @@ def verdict_first(text: str) -> str:
 
 
 __all__ = [
+    "STRONG_SIDE_STYLE_DIRECTIVE",
+    "strength_side_of",
+    "WEAK_SIDE_STYLE_DIRECTIVE",
     "ADJACENT_ROLE_DIRECTIVE",
     "DECIDED_MIND_DIRECTIVE",
     "is_decided_question",
@@ -295,6 +354,7 @@ __all__ = [
     "UNWELCOME_ANSWER_DIRECTIVE",
     "VERDICT_FIRST_LEAD",
     "WISH_CUES",
+    "OTHER_PERSON_TRAIT_DIRECTIVE",
     "counsel_style_directives",
     "frame_directive",
     "frame_kind",

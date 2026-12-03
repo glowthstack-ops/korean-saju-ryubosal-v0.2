@@ -323,6 +323,8 @@ class LlmEvidence(BaseModel):
     # graph rag 실효화(항목 15) — 보조 근거·해석 규칙 힌트도 프롬프트에 전달.
     supports: list[str] = Field(default_factory=list)
     interpretation_hints: list[str] = Field(default_factory=list)
+    #: 이 사건에 이어진 구조(이 명식·이 기간에 성립·변동한 것만) — 렌더된 문구(2026-12-03).
+    structure_links: list[str] = Field(default_factory=list)
 
 
 class LlmStyleRules(BaseModel):

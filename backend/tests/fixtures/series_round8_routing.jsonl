@@ -1,0 +1,101 @@
+{"q": "제가 이성을 너무 밝히는 사주인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 가만히 있어도 인기가 있는 편인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 연애 스타일이 어떤지 알려주세요", "group": "kept", "query_type": "domain_analysis", "domain": "relationship", "event": "new_relationship"}
+{"q": "좋아하는 사람이 있는데 어떻게 다가가면 좋을까요?", "group": "unblocked", "query_type": "domain_analysis", "domain": "relationship", "event": null}
+{"q": "저는 어떤 상황에서 화가 폭발하나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 왜 자꾸 이상한 사람만 꼬일까요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 평생 돈 걱정 없이 살 수 있을까요?", "group": "kept", "query_type": "domain_analysis", "domain": "wealth", "event": null}
+{"q": "저는 대기만성형 사주인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 배우자는 어떤 사람일까요?", "group": "kept", "query_type": "chart_analysis", "domain": "relationship", "event": null}
+{"q": "제가 끌리는 이상형이 사주에 나오나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 촉이 좋은 편인가요? 신기가 있나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 숨겨진 매력이 뭔가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "남자친구랑 왜 이렇게 못 헤어지는 걸까요?", "group": "kept", "query_type": "fortune_overview", "domain": "relationship", "event": "relationship_change"}
+{"q": "저는 사회성이 없는 사주인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제가 닮고 싶어 하는 모습, 추구하는 모습이 뭔가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 외모는 사주로 보면 어떤 편인가요?", "group": "kept", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "올해 연애운 어때요? 언제쯤 연애할 수 있을까요?", "group": "kept", "query_type": "domain_analysis", "domain": "relationship", "event": "new_relationship"}
+{"q": "삼재가 끝나면 좀 나아지나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 무언가에 잘 빠지는 편인가요? 덕질 체질인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저한테 맞는 직업이 뭘까요?", "group": "kept", "query_type": "domain_analysis", "domain": "career", "event": null}
+{"q": "화개살이 있다는데 어떻게 쓰면 되나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "연애운은 언제 들어오나요?", "group": "kept", "query_type": "timing_search", "domain": "relationship", "event": "new_relationship"}
+{"q": "저 지금 삼재인가요? 삼재 때 뭘 조심해야 하나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 먹을 복이 있나요? 요리 쪽 재능이 있을까요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 사주를 한 줄로 요약하면 어떤 사람인가요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "사주에 같은 글자가 나란히 있으면 뭐가 다른가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 사주는 좋은 사주인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "올해 운이 풀리나요? 제 용신이 뭔가요?", "group": "kept", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "제 사주에 없는 게 뭐고 어떻게 보완하면 되나요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 기가 센 사주인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 신강인가요 신약인가요? 그게 무슨 뜻이에요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 건드리면 안 되는 사람인가요? 화나면 어떻게 되나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 사주에 뭐가 많고 그러면 어떤 성격인가요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 결혼을 늦게 하는 게 좋은가요?", "group": "kept", "query_type": "domain_analysis", "domain": "relationship", "event": "marriage_signal"}
+{"q": "저는 욕구가 강한 편인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 귀인이 있는 사주인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "어떤 사람을 놓치면 안 되나요? 결혼 상대로 어떤 사람이 좋을까요?", "group": "kept", "query_type": "chart_analysis", "domain": "relationship", "event": null}
+{"q": "저는 음기가 강한가요 양기가 강한가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "도화살이랑 홍염살이 있나요? 차이가 뭔가요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "유독 저랑 안 맞는 사람은 왜 그런 건가요?", "group": "kept", "query_type": "domain_analysis", "domain": "relationship", "event": null}
+{"q": "저는 혼자 사는 게 나을까요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 어떤 사람한테 끌리나요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 사주는 정신연령이 몇 살쯤 되나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "운이 좋아질 때 어떤 징조가 있나요? 제 대운이 바뀌나요?", "group": "kept", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "사람들이 저를 왜 좋아하나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저를 좋아하게 만들려면 어떤 사람이 되어야 하나요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 예민한 사람인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 사주에 공망이 있나요? 그러면 뭐가 안 풀리나요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "요즘 정신적으로 너무 힘든데 사주 때문인가요?", "group": "still_broad", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "저희는 결국 헤어질 궁합인가요?", "group": "kept", "query_type": "comparison", "domain": "relationship", "event": "relationship_change"}
+{"q": "저는 곰 같은 사람인가요 여우 같은 사람인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 사주에 오행이 어떻게 분포돼 있고 부족한 건 어떻게 채우나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "사고수가 있다는데 어떻게 피하나요? 개운법 알려주세요", "group": "kept", "query_type": "remedy", "domain": "health", "event": null}
+{"q": "엄마랑 저는 왜 이렇게 안 맞을까요?", "group": "kept", "query_type": "domain_analysis", "domain": "relationship", "event": null}
+{"q": "우리 아이는 저한테 어떤 자식인가요?", "group": "still_broad", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "간여지동이 있다는데 무슨 뜻이에요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 어떤 걸 건드리면 화가 나나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제가 회피형인가요? 제 연애가 왜 자꾸 끝나나요?", "group": "kept", "query_type": "fortune_overview", "domain": "relationship", "event": null}
+{"q": "내년에 대박 나는 사주인가요?", "group": "kept", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "도화살이 없는데 저도 매력이 있나요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 해외에서 사는 게 더 맞나요?", "group": "still_broad", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "삼재인데 큰일을 벌여도 되나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "신년운세 볼 때 뭘 물어봐야 하나요?", "group": "still_broad", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "내년에 전체적으로 어떤 일이 벌어지나요?", "group": "kept", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "저 좋다고 따라다닐 사람은 어떤 사람인가요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 겉과 속이 다른 편인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제가 태어난 계절이 성격에 영향을 주나요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "3월에 연애운 있나요?", "group": "kept", "query_type": "domain_analysis", "domain": "relationship", "event": "new_relationship"}
+{"q": "저는 왜 이렇게 생각이 많을까요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저희는 서로 잘 맞는 궁합인가요?", "group": "kept", "query_type": "comparison", "domain": "relationship", "event": null}
+{"q": "제 연애가 항상 망하는 이유가 뭘까요?", "group": "kept", "query_type": "domain_analysis", "domain": "relationship", "event": "new_relationship"}
+{"q": "저는 냉정한 사람인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 배우 같은 예술 쪽이 맞나요?", "group": "still_broad", "query_type": "fortune_overview", "domain": "general", "event": null}
+{"q": "저는 잔소리가 많은 편인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제가 태어난 시간이 성격에 어떤 영향을 주나요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저한테 맞는 산이나 여행지가 있나요?", "group": "kept", "query_type": "fortune_overview", "domain": "relocation", "event": "relocation"}
+{"q": "살을 빼려는데 저한테 맞는 방법이 있나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 연하랑 맞나요 연상이랑 맞나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "relationship", "event": null}
+{"q": "저는 바람기가 있는 사주인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "남편이 바람을 피울 사주인가요?", "group": "unblocked", "query_type": "relationship_analysis", "domain": "relationship", "event": null}
+{"q": "저는 리더가 될 사주인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 띠는 어떤 성격인가요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "제 상사는 왜 그럴까요? 상사랑 어떻게 지내야 하나요?", "group": "unblocked", "query_type": "relationship_analysis", "domain": "relationship", "event": null}
+{"q": "저는 제 마음대로 사는 사람인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 오행이 다 있는데 그러면 뭐가 좋은가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 너무 착해서 손해 보는 사주인가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 을목인데 어떤 사람인가요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "무관 사주라는데 회사 생활 못 하나요?", "group": "kept", "query_type": "domain_analysis", "domain": "career", "event": null}
+{"q": "재성이 없는데 돈을 못 버나요?", "group": "kept", "query_type": "domain_analysis", "domain": "wealth", "event": null}
+{"q": "인성이 없으면 사랑을 못 받나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "월지가 정관이면 어떤 사람인가요?", "group": "kept", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 사주에 충이 많은데 괜찮은가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "귀문관살이 있다는데 안 좋은 건가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "백호살이 있으면 사고가 나나요?", "group": "kept", "query_type": "domain_analysis", "domain": "health", "event": null}
+{"q": "천을귀인이 있으면 뭐가 좋나요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저랑 남자친구는 일주가 같은데 인연인가요?", "group": "kept", "query_type": "chart_analysis", "domain": "relationship", "event": "new_relationship"}
+{"q": "같이 살면 힘든 사람이 있나요? 룸메이트랑 잘 지낼 수 있을까요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "저는 재능이 뭔가요?", "group": "unblocked", "query_type": "chart_analysis", "domain": "general", "event": null}
+{"q": "요즘 구설수가 있는데 어떻게 넘기죠?", "group": "kept", "query_type": "fortune_overview", "domain": "career", "event": "social_conflict"}
+{"q": "돈이 자꾸 새는데 손재수인가요?", "group": "kept", "query_type": "domain_analysis", "domain": "wealth", "event": null}
+{"q": "제 인생에서 지금이 겨울인가요?", "group": "kept", "query_type": "fortune_overview", "domain": "general", "event": null}

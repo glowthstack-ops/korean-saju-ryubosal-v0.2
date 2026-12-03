@@ -78,9 +78,11 @@ def test_gihae_block_after_omission():
     """사고 일주 己亥 — 재물 감각·실속 문장이 빠지고 무관한 성향 문장은 남는다."""
     text = _serialize_ilju(_ilju_by_ganji()["己亥"])
     assert "재물 감각" not in text and "실속" not in text
-    assert "정원사 같은 외면" in text
+    # 8차(2026-12-03): 담담한 겉과 보듬는 속을 병렬로 — 정원사는 속마음 쪽 비유다.
+    assert "정원사 같은 속마음" in text
     assert (
-        "밝은 면: 다정하고 단정해 어디서나 환영받음 / 분위기를 부드럽게 만드는 유머와 여유" in text
+        "밝은 면: 반기는 티는 덜 내도 속정이 깊어 숨은 지지자가 많음 / "
+        "분위기를 부드럽게 만드는 유머와 여유" in text
     )
 
 

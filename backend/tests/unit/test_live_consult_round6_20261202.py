@@ -291,7 +291,9 @@ def test_inout_and_yinyang_hold_on_real_charts() -> None:
 
 def test_round6_lines_present_and_lint_clean() -> None:
     raw = json.loads((_DICT / "interpretations" / "scene_bank.json").read_text("utf-8"))
-    assert raw["version"] == "1.3.0" and len(raw["items"]) == 943
+    # 1.3.0 에서 943줄. 8차(2026-12-03, 1.4.0)부터 줄이 더해져 하한으로만 본다.
+    assert tuple(int(x) for x in raw["version"].split(".")) >= (1, 3, 0)
+    assert len(raw["items"]) >= 943
     whens = {it["when"] for it in raw["items"]}
     for when in (
         "punish:자묘", "stemhap:丁壬", "stem:壬+group:인성:excess", "stem:壬+group:재성:excess",

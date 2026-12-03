@@ -26,8 +26,18 @@ from saju_shared_types.intent import (
     TimeScope,
 )
 
-# C3 일 단위 상대어 — 글피(+3일)까지 사전 등재(docs/08 C3).
-_DAY_WORDS = {"오늘": 0, "내일": 1, "모레": 2, "글피": 3}
+# C3 일 단위 상대어 — 글피(+3일)까지 사전 등재(docs/08 C3). 어제·그제·그저께(2026-12-03 데굴님
+# 실답: "어제 내 운세는 어땠어?"가 시점 미파싱 → 직전 턴의 12월 16일을 승계해 그날로 답함). 사건
+# 보고("어제 면접 봤는데 붙을까?")도 그 어제가 시점이다 — 어제 일어난 사건의 결과를 묻는 질문이다.
+# 순서가 우선순위다('어제 계약했는데 오늘 운세는?'은 오늘).
+_DAY_WORDS = {"오늘": 0, "내일": 1, "모레": 2, "글피": 3, "어제": -1, "그저께": -2, "그제": -2}
+#: 낱말 경계 — '엊그제'(며칠 전, 막연)·'그제서야·그제야'(그때에야)는 날짜가 아니다.
+_DAY_WORD_RES: dict[str, re.Pattern[str]] = {
+    w: re.compile(r"(?<!엊)그제(?!서야|야)" if w == "그제" else (
+        r"(?<!엊)그저께" if w == "그저께" else re.escape(w)
+    ))
+    for w in _DAY_WORDS
+}
 #: 같은 어휘를 서술 쪽(프롬프트의 날짜 지칭)에서도 쓴다 — 파싱과 서술이 다른 말을 쓰면
 #: 사용자가 '모레'라고 물었는데 답은 '2일 뒤'라고 부르는 어긋남이 생긴다(2026-08-06).
 DAY_WORD_OFFSETS: dict[str, int] = _DAY_WORDS
@@ -142,8 +152,12 @@ _SLASH_DATE_RE = re.compile(
 # 과거시제 표지 — 있으면 연도 미지정 과거 날짜를 '내년 택일'로 밀지 않고 그 해(과거)로 둔다
 # ("6/17에 계약했는데" → 2026-06-17). 미래 택일("7월 4일 이사하려고")은 표지가 없어 영향 없음.
 # 과거 관형형 서술('넣은 건 6월 17일이야'·'계약한 게 5월 3일')도 과거로 본다(2026-09-06).
+# '어땠어'·'좋았어'·'어떻게 됐나'(2026-12-03 실답: "12월 2일 운세는 어땠어?"가 과거 표지를 못
+# 찾아 2027-12-02 로 넘어감). 어미를 한정해 '좋았으면·됐으면'(소원·가정)은 빼고, 대화 맞장구
+# '알았어'·'됐어(그만)'·'됐고'는 앞 말을 받는 말이라 뺀다.
 _PAST_TENSE_RE = re.compile(
-    r"했|찍었|샀|봤|갔|왔|였|었[어은는을다나]|지났|끝났|난\s*뒤|[가-힣][은ㄴ]\s*(?:건|게|거)\b"
+    r"했|찍었|샀|봤|갔|왔|였|었[어은는을다나]|땠|(?<!알)았[어나는다지고]|됐[나는지]"
+    r"|지났|끝났|난\s*뒤|[가-힣][은ㄴ]\s*(?:건|게|거)\b"
 )
 
 # ── 날짜가 걸린 문장 기준의 과거·계획 판정(2026-11-21 데굴님 실답) ─────────────────────
@@ -352,19 +366,46 @@ def _nearest_month_day(dy: int, today: date, prefix: str, past_ok: bool) -> date
     return None
 
 
+def _shift_year(d: date, years: int) -> date | None:
+    """같은 달·일의 다른 해 날짜(2월 29일처럼 그 해에 없으면 None)."""
+    try:
+        return date(d.year + years, d.month, d.day)
+    except ValueError:
+        return None
+
+
 def _roll_future(
     d: date, today: date, year_explicit: bool, text: str, pos: int | None = None
 ) -> date:
-    """연도 미지정 지난 날짜는 내년으로(C5b 규칙) — 명시 연도·'내년'·과거시제면 그대로.
+    """연도 미지정 'N월 N일'의 해를 정한다(C5b·C5d·C11).
 
-    pos(날짜 표현 위치)를 주면 과거시제는 그 문장 기준으로 본다(`_past_context`).
+    - 명시 연도·'내년' → 그대로(d 는 올해 또는 '내년' 기준 해).
+    - 과거 표지 → 지난 날짜는 그대로, 아직 오지 않은 날짜는 그 날과 한 해 전 중 가까운 쪽.
+    - 날짜가 든 문장에 계획·미래 표지('하려고·할까·해야') → 지난 날짜만 내년으로(택일 의도).
+    - 둘 다 없는 중립 문장 → 오늘 전후로 가장 가까운 그 날짜, 같은 거리면 다가오는 쪽
+      (2026-12-03 데굴님 "현재시점 전후로 가장 가까운 12월 2일" — 종전엔 12월 3일의 '12월 2일
+      운세 알려줘'가 364일 뒤인 2027-12-02 로 넘어갔다).
+
+    pos(날짜 표현 위치)를 주면 과거·계획 표지는 그 문장 기준으로 본다(`_past_context`).
     """
-    if year_explicit or "내년" in text or d >= today or _past_context(text, pos):
+    if year_explicit or "내년" in text:
         return d
-    try:
-        return date(d.year + 1, d.month, d.day)
-    except ValueError:
-        return d
+    cands = [c for c in (_shift_year(d, -1), d, _shift_year(d, 1)) if c is not None]
+    if _past_context(text, pos):
+        # 지난 날짜는 올해 그대로(내년으로 넘기지 않는다). 아직 오지 않은 날짜는 앞뒤로 가장 가까운
+        # 쪽 — 1월의 '12월 30일 운세 어땠어?'는 지난 12월, 6월 26일의 '7월 4일에 이사가게
+        # 되었어'(결정의 과거형)는 다가오는 7월.
+        if d <= today:
+            return d
+        return min((c for c in cands if c <= d), key=lambda c: abs((c - today).days))
+    if pos is None:
+        plan = _has_plan_marker(text)
+    else:
+        start, end = _sentence_bounds(text, pos)
+        plan = _has_plan_marker(text[start:end])
+    if plan:
+        return d if d >= today else (_shift_year(d, 1) or d)
+    return min(cands, key=lambda c: (abs((c - today).days), c < today))
 
 
 def parse_multi_day(
@@ -830,7 +871,15 @@ def parse_time(
     m = re.search(r"(투표일|개표|발표|시험일?|면접)[은는이]?\s*(\d{1,2})월\s*(\d{1,2})일", text)
     if m:
         label, month, day = m.group(1), int(m.group(2)), int(m.group(3))
-        year = today.year if (month, day) >= (today.month, today.day) else today.year + 1
+        # 연도 미지정 날짜의 해는 C5b 와 같은 규칙(2026-12-03 — 종전엔 지난 날짜면 무조건 내년).
+        try:
+            when = _roll_future(
+                date(today.year + (1 if "내년" in text else 0), month, day),
+                today, False, text, m.start(),
+            )
+        except ValueError:  # 2월 30일 등 — 종전처럼 문자열로 둔다
+            when = None
+        year = when.year if when else today.year
         anchor = AnchorDate(label=label, date=f"{year}-{month:02d}-{day:02d}")
         return TimeRange(
             type="anchor_based", granularity=Granularity.DAY,
@@ -1013,7 +1062,7 @@ def parse_time(
 
     # C3 일 단위 상대어 (글피 포함).
     for word, offset in _DAY_WORDS.items():
-        if word in text:
+        if _DAY_WORD_RES[word].search(text):
             target = today + timedelta(days=offset)
             return TimeRange(
                 type="relative", granularity=Granularity.DAY,
@@ -1155,11 +1204,9 @@ def parse_time(
         except ValueError:  # 2월 30일 등 비정상 날짜는 무시(다음 규칙으로 통과)
             anchor_d = None
         if anchor_d is not None:
-            # 연도 미지정인데 이미 지난 날짜면 내년으로(미래 택일 의도). 단 과거시제 표지가
-            # 있으면('계약했는데') 그 해 과거 그대로 둔다. 명시 연도는 항상 존중.
-            if (yr_explicit is None and "내년" not in text and anchor_d < today
-                    and not _past_context(text, g.start())):
-                anchor_d = date(yr + 1, mo, dy)
+            # 연도 미지정이면 `_roll_future` — 과거 표지면 올해 그대로, 계획 표지면 지난 날짜만
+            # 내년, 중립이면 오늘 전후로 가장 가까운 그 날짜(2026-12-03). 명시 연도는 항상 존중.
+            anchor_d = _roll_future(anchor_d, today, yr_explicit is not None, text, g.start())
             # 근사 날짜('2월 12일 정도·쯤·무렵', 2026-11-21 데굴님 승인) — 그 날 하루의 일진이
             # 아니라 그 날이 든 절기월을 대상으로 하고, 말한 날짜는 앵커로 남긴다(그 무렵 일운은
             # 호출 측이 붙인다). '이후/부터'·시간대 요청은 날짜 고정이라 제외.
@@ -1265,7 +1312,9 @@ def parse_time(
                 type="absolute", granularity=Granularity.MONTH,
                 start=ranged[0], end=ranged[1], urgency=urgency,
             ), (TimeScope.SHORT_TERM if ranged[0] == ranged[1] else TimeScope.MID_TERM)
-    months_found = re.findall(r"(\d{1,2})\s*월", text)
+    # 없는 달("13월"·"0월")은 달로 치지 않는다 — 걸러 내지 않으면 아래에서 빈 목록의 첫 원소를 읽어
+    # 파서가 죽었다(2026-12-03 질문 문자열 전수 재생에서 확인, 사용자 입력 한 줄로 재현).
+    months_found = [m for m in re.findall(r"(\d{1,2})\s*월", text) if 1 <= int(m) <= 12]
     if months_found and not re.search(r"\d{1,2}\s*월\s*\d{1,2}\s*일", text):
         ym = re.search(r"(20\d{2})\s*년", text)
         year = int(ym.group(1)) if ym else today.year + (1 if "내년" in text else 0)

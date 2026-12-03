@@ -973,7 +973,9 @@ class RelationshipTendencyTextFile(_AliasModel):
 class DaewoonTurnTextItem(_AliasModel):
     """교운 방향 조언 문구 1건 (daewoon_turn_text.json, 2026-10-29)."""
 
-    id: Literal["good_to_bad", "bad_to_good", "core_label", "extended_label"]
+    id: Literal[
+        "good_to_bad", "bad_to_good", "bad_to_good_signs", "core_label", "extended_label",
+    ]
     condition: str
     text: str = Field(min_length=5)
     basis: str = Field(min_length=10)
@@ -981,11 +983,14 @@ class DaewoonTurnTextItem(_AliasModel):
 
 
 class DaewoonTurnTextFile(_AliasModel):
-    """교운 방향 사전 — 4항목 정확 커버리지·단정 어휘 금지(lint)."""
+    """교운 방향 사전 — 5항목 정확 커버리지·단정 어휘 금지(lint).
+
+    2026-12-03 8차: bad_to_good 줄 뒤에 붙는 징조 문구 bad_to_good_signs 를 더해 5항목.
+    """
 
     version: str
     note: str | None = None
-    items: list[DaewoonTurnTextItem] = Field(min_length=4, max_length=4)
+    items: list[DaewoonTurnTextItem] = Field(min_length=5, max_length=5)
 
 
 class YearlyEnvTenGodItem(_AliasModel):
@@ -4470,12 +4475,12 @@ def _lint_luck_phase_text(file: LuckPhaseTextFile) -> list[str]:
 
 
 def _lint_daewoon_turn_text(file: DaewoonTurnTextFile) -> list[str]:
-    """daewoon_turn_text.json — 4 id 정확 커버리지·단정 어휘 금지."""
+    """daewoon_turn_text.json — 5 id 정확 커버리지·단정 어휘 금지."""
     head = "interpretations/daewoon_turn_text.json"
     errors: list[str] = []
     ids = [it.id for it in file.items]
-    if len(set(ids)) != 4:
-        errors.append(f"{head}: id 중복 또는 4종 아님 — {ids}")
+    if len(set(ids)) != 5:
+        errors.append(f"{head}: id 중복 또는 5종 아님 — {ids}")
     for it in file.items:
         for bad in ("반드시", "확실히", "틀림없이", "무조건", "나락"):
             if bad in it.text:
@@ -4538,7 +4543,10 @@ def _lint_dohwa_text(file: DohwaTextFile) -> list[str]:
     return errors
 
 
-_LOVE_TYPE_BANNED = ("외도", "바람", "바람둥이", "과부", "반드시", "확정")
+#: 2026-12-03 데굴님 결정(8차 결정 4): 바람기는 돌려 말하지 않고 낱말 그대로 '이 명식 또는 상대에게
+#: 그런 면이 있으니 주의하라' 꼴로 싣는다 — '외도'·'바람'은 금지 목록에서 뺐다. 사람에게 붙이는
+#: 낙인 이름('바람둥이')과 결과 확정 어휘는 그대로 막는다.
+_LOVE_TYPE_BANNED = ("바람둥이", "과부", "반드시", "확정")
 
 
 def _lint_love_types(file: LoveTypesFile) -> list[str]:
@@ -4929,7 +4937,7 @@ def _scene_when_errors(head: str, name: str, when: str, sinsal_names: set[str]) 
     errors: list[str] = []
     for atom in when.split("+"):
         kind, _, rest = atom.partition(":")
-        if kind == "sinsal" and sinsal_names and rest not in sinsal_names:
+        if kind == "sinsal" and sinsal_names and rest.removesuffix(":many") not in sinsal_names:
             errors.append(f"{head}: {name} when 의 신살 '{rest}' 이 sinsal_text.json 에 없음")
         if kind == "ilju" and "甲乙丙丁戊己庚辛壬癸".index(rest[0]) % 2 != (
             "子丑寅卯辰巳午未申酉戌亥".index(rest[1]) % 2
@@ -4999,6 +5007,24 @@ _SCENE_BANK_DAILY_MAX = 80
 _SCENE_BANK_DAILY_MIN_PER_KEY = 2
 
 
+#: 기준일의 대운·세운을 읽는 조건 머리 — `luck:`·`luckel:`·`luckrole:`·`luckclash`(2026-12-03 8차).
+_NOW_LUCK_HEADS: frozenset[str] = frozenset(
+    {"luck", "luckel", "luckrole", "luckclash", "lucktwin"}
+)
+
+
+def _is_now_luck_when(when: str) -> bool:
+    """`when` 에 기준일의 운을 읽는 조건이 들었는가."""
+    return any(atom.partition(":")[0] in _NOW_LUCK_HEADS for atom in when.split("+"))
+
+
+#: 오늘의 운세(daily) 줄이 쓸 수 있는 조건 — 일주 하나로 정해지는 한 조건.
+_SCENE_DAILY_WHEN_RE = re.compile(
+    r"^(?:stem:[甲乙丙丁戊己庚辛壬癸]|(?:day)?branch:[子丑寅卯辰巳午未申酉戌亥]"
+    r"|ilju:[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])$"
+)
+
+
 def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list[str]:
     """scene_bank.json — when 문법·영역 태그·단정 어휘·진단명·낙인 어휘, 같은 줄 중복 금지,
     오늘의 운세 줄(daily)의 화면 문장 규칙, 일간 10·지지 12 의 오늘의 운세 줄 커버리지,
@@ -5020,10 +5046,11 @@ def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list
             errors.append(f"{head}: {name} intimacy 줄은 love 영역과 함께 둔다")
         if "luck" in it.topics and "운" not in it.text[:16]:
             errors.append(f"{head}: {name} luck 줄은 '~의 운…'으로 시작해 조건을 밝힌다")
-        if "luck:" in it.when and not any(w in it.text for w in ("지금", "요즘")):
-            errors.append(f"{head}: {name} luck: 조건 줄은 '지금·요즘'으로 때를 밝힌다")
-        if "luck:" in it.when and it.daily:
-            errors.append(f"{head}: {name} luck: 조건 줄은 오늘의 운세(daily)에 쓰지 않는다")
+        now_luck = _is_now_luck_when(it.when)
+        if now_luck and not any(w in it.text for w in ("지금", "요즘")):
+            errors.append(f"{head}: {name} 지금 운 조건 줄은 '지금·요즘'으로 때를 밝힌다")
+        if now_luck and it.daily:
+            errors.append(f"{head}: {name} 지금 운 조건 줄은 오늘의 운세(daily)에 쓰지 않는다")
         if (it.when, it.text) in seen:
             errors.append(f"{head}: {name} 같은 줄이 중복")
         seen.add((it.when, it.text))
@@ -5032,7 +5059,13 @@ def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list
         errors.extend(_stigma_errors(head, name, fields))
         if not it.daily:
             continue
-        daily_count[it.when] = daily_count.get(it.when, 0) + 1
+        # 오늘의 운세는 일주 하나만 안다 — 일간·일지·일주 한 조건짜리 줄만 쓸 수 있다
+        # (2026-12-03 검수 전에는 테스트만 첫 조건을 봤다). 일지는 `branch:`·`daybranch:` 둘 다
+        # 일지 커버리지로 센다.
+        if not _SCENE_DAILY_WHEN_RE.match(it.when):
+            errors.append(f"{head}: {name} daily 줄은 일간·일지·일주 한 조건만 된다")
+        key = it.when.replace("daybranch:", "branch:", 1)
+        daily_count[key] = daily_count.get(key, 0) + 1
         if it.kind != "tease":
             errors.append(f"{head}: {name} daily 줄은 놀림(tease)만 된다")
         if len(it.text) > _SCENE_BANK_DAILY_MAX:
@@ -5693,6 +5726,14 @@ def _lint_sinsal_direction(file: SinsalDirectionDict) -> list[str]:
             errors.append(
                 f"{rel}: 삼재 {st.stage} ↔ {st.sinsal} 대응 오류(기대 {expected.get(st.stage)})"
             )
+    # 해별 태도(2026-12-03 8차) — 셋 다 있거나 셋 다 없다. 결과 확정 어휘는 막는다.
+    attitudes = [st.attitude for st in file.samjae_stages]
+    if any(attitudes) and not all(attitudes):
+        errors.append(f"{rel}: 삼재 해별 태도가 일부 단계에만 있다 — 셋 다 두거나 셋 다 뺀다")
+    for text in [*(a for a in attitudes if a), file.samjae_common_attitude or ""]:
+        for bad in ("반드시", "틀림없이", "무조건", "확정"):
+            if bad in text:
+                errors.append(f"{rel}: 삼재 태도 문구에 금지 어휘 '{bad}'")
     return errors
 
 

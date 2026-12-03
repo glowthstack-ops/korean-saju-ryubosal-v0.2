@@ -212,6 +212,8 @@ class SamjaeStageEntry(BaseModel):
     core_signal: str
     event_candidates: list[str] = Field(min_length=1)
     reading_note: str  # '움직임이 커지는 단계' 등 서술 지침
+    # 그 해에 가질 태도 한 줄(서술 전용, 2026-12-03 8차). 셋 다 있거나 셋 다 없어야 한다(lint).
+    attitude: str | None = None
 
 
 # ── 삼재 품질 캘리브레이션(docs/18 §4-2) ────────────────────────────────────
@@ -335,6 +337,7 @@ class SinsalDirectionDict(BaseModel):
     groups: list[SinsalGroupEntry] = Field(min_length=4, max_length=4)
     purposes: list[PurposeEntry] = Field(min_length=16, max_length=16)
     samjae_stages: list[SamjaeStageEntry] = Field(min_length=3, max_length=3)
+    samjae_common_attitude: str | None = None  # 삼재 세 해 공통 태도(서술 전용, 2026-12-03 8차)
     samjae_quality: SamjaeQualityConfig
     forbidden_framings: list[str] = Field(default_factory=list)
     entrance_customer_group: EntranceCustomerGroup | None = None  # 간지론 제2기준(선택)

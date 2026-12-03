@@ -82,3 +82,13 @@ def test_far_window_has_no_block() -> None:
 
 def test_omen_clause_in_transition_signals() -> None:
     assert "사소한 문제·작은 징조가 잦아질 수" in DAEWOON_TRANSITION_SIGNALS_DIRECTIVE
+
+
+def test_signs_line_follows_bad_to_good_only() -> None:
+    """8차(2026-12-03): 넘어갈 무렵의 징조는 맞지 않는 → 맞는 교운 줄 바로 뒤에만 붙는다."""
+    up = daewoon_turn_lines(_chart("1966-01-12"), 2026, 2030)
+    idx = next(i for i, x in enumerate(up) if "맞지 않는 흐름에서 맞는" in x)
+    assert up[idx + 1].startswith("  · 넘어갈 무렵의 징조:")
+    assert "저절로" in up[idx + 1]
+    down = daewoon_turn_lines(_chart("1977-09-12"), 2026, 2030)
+    assert down and not any("징조" in x for x in down)

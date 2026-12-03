@@ -24,7 +24,7 @@ from saju_shared_types.sinsal_direction import SinsalDirectionDict
 _BACKEND = Path(__file__).resolve().parent.parent
 _DEFAULT_DICTS = _BACKEND / "dictionaries"
 _DEFAULT_COMPILED = _BACKEND / "compiled"
-SINSAL_DIRECTION_VERSION = "1.2.0"
+SINSAL_DIRECTION_VERSION = "1.3.0"
 
 
 def build(dictionaries_dir: Path, compiled_dir: Path) -> int:
