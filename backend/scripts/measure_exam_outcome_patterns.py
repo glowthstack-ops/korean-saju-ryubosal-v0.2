@@ -17,6 +17,23 @@
 - group_pillar   : (참고) 채점 대상 기둥의 천간·지지 본기가 관성군+인성군 — 정편 구분 없는
                    글의 원 규칙
 
+
+강의 규칙 변형(2026-12-05 일간×세운 합격운 강의 대조,
+doc/v2_2/EXTERNAL_TEXT_GAP_EXAM_YEAR_LECTURE.md) — 사전 패턴이 아니라 강의의 규칙을 한 기둥(천간 +
+지지 본기) 단위로 그대로 옮긴 것. 성립하면 표지만 붙인다(가정값 +0.20, 불합격 쪽 없음).
+- lec          : 대상 기둥에 정관+정인 / 편관+편인 / 식신+정재(강의 1~3번)
+- lec+겁재     : lec 또는 대상 기둥에 겁재가 있고 상관이 없음(4번 — 겁재+상관은 강의가 낮게 봤다)
+- lec+운성     : lec 또는 대상 기둥 지지가 일간의 관대·제왕(5번)
+- lec+원국쌍   : lec 또는 대상 기둥의 관성·인성이 원국의 같은 정편 짝과 만남(정관×원국 정인,
+                 편관×원국 편인, 정인×원국 정관, 편인×원국 편관 — 원국은 천간 + 지지 본기,
+                 일간 제외)
+- lec전부      : 위 네 가지의 합집합
+- lec전부@세운 : 같은 규칙을 **세운 기둥**으로 판정(월 단위에서는 그 해 모든 달에 표지 — 강의의
+                 '그 해의 합격운'. 연 단위에서는 lec전부 와 같다)
+- lec전부@세운∧월운 : 세운 기둥도 월운 기둥도 성립(강의의 '발표 달 월운 보강'. 연 단위에는 월운이
+                 없어 성립하지 않는다)
+- lec전부@세운∨월운 : 둘 중 하나라도 성립
+
 표지: 변형별 보정 합(상한 적용)이 양수면 '합격 기류', 음수면 '불합격 위험'.
 
 측정 중심(데굴님 2026-11-11): **예측 안에 실제가 얼마나 들어오는가(포함률)**. 합격 발표 → 처우
@@ -71,13 +88,37 @@ from saju_shared_types.manse_result import ManseV2Result  # noqa: E402
 _ENV_PATHS = [_BACKEND.parent / ".env", _BACKEND / ".env"]
 _DICT = _BACKEND / "dictionaries" / "event_engine" / "exam_outcome_patterns.json"
 _CASES = _BACKEND / "tests" / "fixtures" / "comparison_casebook" / "cases.jsonl"
+#: 강의 규칙 변형(2026-12-05) — 이름 → 켜는 규칙 부분(pair = 1~3번 쌍, peer = 겁재, stage = 관대·
+#: 제왕, natal = 원국 짝).
+LECTURE_PARTS: dict[str, frozenset[str]] = {
+    "lec": frozenset({"pair"}),
+    "lec+겁재": frozenset({"pair", "peer"}),
+    "lec+운성": frozenset({"pair", "stage"}),
+    "lec+원국쌍": frozenset({"pair", "natal"}),
+    "lec전부": frozenset({"pair", "peer", "stage", "natal"}),
+}
+#: 층을 바꿔 보는 강의 변형 — 규칙은 lec전부.
+LECTURE_LAYERED: tuple[str, ...] = ("lec전부@세운", "lec전부@세운∧월운", "lec전부@세운∨월운")
 VARIANTS: tuple[str, ...] = (
     "current", "+jg_py", "target", "target+jg_py", "pillar+jg_py", "group_pillar",
+    *LECTURE_PARTS, *LECTURE_LAYERED,
 )
 #: 정관·편인 합격 쌍의 가정 보정값 — 살인상생(+0.25)과 편관·편인(+0.15) 사이.
 JG_PY_DELTA = 0.2
 _OFFICER = frozenset({TenGod("ZHENGGUAN"), TenGod("QISHA")})
 _RESOURCE = frozenset({TenGod("ZHENGYIN"), TenGod("PIANYIN")})
+#: 강의 1~3번 — 한 기둥 안의 쌍(정관+정인 / 편관+편인 / 식신+정재).
+_LECTURE_PAIRS: tuple[frozenset[TenGod], ...] = (
+    frozenset({TenGod("ZHENGGUAN"), TenGod("ZHENGYIN")}),
+    frozenset({TenGod("QISHA"), TenGod("PIANYIN")}),
+    frozenset({TenGod("SHISHEN"), TenGod("ZHENGCAI")}),
+)
+#: 강의의 원국 짝 — 운 글자 → 원국에 있어야 하는 같은 정편의 짝.
+_LECTURE_NATAL_MATE: dict[TenGod, TenGod] = {
+    TenGod("ZHENGGUAN"): TenGod("ZHENGYIN"), TenGod("ZHENGYIN"): TenGod("ZHENGGUAN"),
+    TenGod("QISHA"): TenGod("PIANYIN"), TenGod("PIANYIN"): TenGod("QISHA"),
+}
+_LECTURE_STAGES = frozenset({"관대", "제왕"})
 
 
 def _load_env() -> None:
@@ -131,13 +172,86 @@ def layer_gods(stack: list[tuple[LuckLayer, Any]]) -> dict[LuckLayer, frozenset[
     return out
 
 
+def layer_stages(stack: list[tuple[LuckLayer, Any]]) -> dict[LuckLayer, str]:
+    """스택의 층별 지지 12운성(한글, 일간 기준) — 엔진의 12운성 보정과 같은 재료."""
+    return {layer: str(pillar.twelve_unseong or "") for layer, pillar in stack}
+
+
+def natal_gods(chart: ManseV2Result) -> frozenset[TenGod]:
+    """원국에 드러난 십성(천간 + 지지 본기, 일간 제외)."""
+    out: set[TenGod] = set()
+    if chart.pillars is None:
+        return frozenset()
+    for palace in ("year", "month", "day", "hour"):
+        pil = getattr(chart.pillars, palace, None)
+        if pil is None:
+            continue
+        for ko in (pil.stem_ten_god, pil.branch_main_ten_god):
+            god = TEN_GOD_KO_TO_KEY.get(ko)
+            if god is not None:
+                out.add(god)
+    return frozenset(out)
+
+
+def lecture_hits(
+    gods: frozenset[TenGod], stage: str, natal: frozenset[TenGod], parts: frozenset[str],
+) -> list[str]:
+    """강의 규칙이 한 기둥에서 성립한 항목 이름(없으면 빈 목록).
+
+    Args:
+        gods: 그 기둥의 십성(천간 + 지지 본기).
+        stage: 그 기둥 지지의 12운성(한글).
+        natal: 원국에 드러난 십성.
+        parts: 켜는 규칙 부분(`LECTURE_PARTS` 의 값).
+    """
+    hits: list[str] = []
+    if "pair" in parts and any(pair <= gods for pair in _LECTURE_PAIRS):
+        hits.append("LEC_쌍")
+    if "peer" in parts and TenGod("JIECAI") in gods and TenGod("SHANGGUAN") not in gods:
+        hits.append("LEC_겁재")
+    if "stage" in parts and stage in _LECTURE_STAGES:
+        hits.append("LEC_운성")
+    if "natal" in parts and any(
+        mate in natal for god, mate in _LECTURE_NATAL_MATE.items() if god in gods
+    ):
+        hits.append("LEC_원국쌍")
+    return hits
+
+
 def variant_delta(
     variant: str, by_layer: dict[LuckLayer, frozenset[TenGod]], target: LuckLayer,
     rules: list[Rule], cap: float,
+    *,
+    stages: dict[LuckLayer, str] | None = None,
+    natal: frozenset[TenGod] = frozenset(),
 ) -> tuple[float, list[str]]:
-    """변형별 보정 합(상한 적용)과 성립 패턴 id."""
+    """변형별 보정 합(상한 적용)과 성립 패턴 id.
+
+    stages·natal 은 강의 규칙 변형(`lec…`)에만 쓰인다(층별 12운성, 원국에 드러난 십성).
+    """
     present = frozenset().union(*by_layer.values()) if by_layer else frozenset()
     tgt = by_layer.get(target, frozenset())
+    if variant.startswith("lec"):
+        st = stages or {}
+
+        def at(layer: LuckLayer, parts: frozenset[str]) -> list[str]:
+            if layer not in by_layer:
+                return []
+            return lecture_hits(by_layer[layer], st.get(layer, ""), natal, parts)
+
+        if variant in LECTURE_PARTS:
+            ids = at(target, LECTURE_PARTS[variant])
+        else:
+            everything = LECTURE_PARTS["lec전부"]
+            year_ids = at(LuckLayer.SEWOON, everything)
+            month_ids = at(LuckLayer.WOLWOON, everything)
+            if variant == "lec전부@세운":
+                ids = year_ids
+            elif variant == "lec전부@세운∧월운":
+                ids = [*year_ids, *month_ids] if year_ids and month_ids else []
+            else:
+                ids = [*year_ids, *month_ids]
+        return (JG_PY_DELTA if ids else 0.0), ids
     if variant == "group_pillar":
         hit = bool(tgt & _OFFICER) and bool(tgt & _RESOURCE)
         return (JG_PY_DELTA if hit else 0.0), (["GROUP_관인_한기둥"] if hit else [])
@@ -255,6 +369,7 @@ def measure_months(
             if lc is None:
                 continue
             idx = _StackIndex(chart)
+            natal = natal_gods(chart)
             engine_codes: dict[str, set[str]] = defaultdict(set)
             entry_done: dict[str, set[str]] = {}
             if engine is not None:
@@ -275,9 +390,13 @@ def measure_months(
                 for name, done in entry_done.items():
                     if p.label in done:
                         score_acc[name].pos.add(key)
-                by_layer = layer_gods(idx.stack_for(GanjiLevel.MONTH, p.label, p))
+                stack = idx.stack_for(GanjiLevel.MONTH, p.label, p)
+                by_layer = layer_gods(stack)
+                stages = layer_stages(stack)
                 for v in VARIANTS:
-                    delta, ids = variant_delta(v, by_layer, LuckLayer.WOLWOON, rules, cap)
+                    delta, ids = variant_delta(
+                        v, by_layer, LuckLayer.WOLWOON, rules, cap, stages=stages, natal=natal,
+                    )
                     if delta > 0:
                         acc[v].pos.add(key)
                     elif delta < 0:
@@ -384,11 +503,16 @@ def measure_years(dsn: str, rules: list[Rule], cap: float) -> dict[str, Any]:
         pillar = idx.sewoon_by_year.get(year)
         if pillar is None:
             continue
-        by_layer = layer_gods(idx.stack_for(GanjiLevel.YEAR, str(year), pillar))
+        stack = idx.stack_for(GanjiLevel.YEAR, str(year), pillar)
+        by_layer = layer_gods(stack)
+        stages = layer_stages(stack)
+        natal = natal_gods(chart)
         used += 1
         subjects.add(sid)
         for v in VARIANTS:
-            delta, _ = variant_delta(v, by_layer, LuckLayer.SEWOON, rules, cap)
+            delta, _ = variant_delta(
+                v, by_layer, LuckLayer.SEWOON, rules, cap, stages=stages, natal=natal,
+            )
             cell = table[v]["confirmed" if confirmed else "not_happened"]
             cell[0] += 1
             cell[1] += delta > 0
@@ -415,12 +539,17 @@ def measure_casebook(rules: list[Rule], cap: float) -> list[dict[str, Any]]:
                 pillar = idx.sewoon_by_year.get(int(year))
                 if pillar is None:
                     continue
-                by_layer = layer_gods(idx.stack_for(GanjiLevel.YEAR, str(year), pillar))
+                stack = idx.stack_for(GanjiLevel.YEAR, str(year), pillar)
+                by_layer = layer_gods(stack)
+                stages = layer_stages(stack)
+                natal = natal_gods(found[0])
                 out.append({
                     "case": case["case_id"], "key": s["key"], "year": year, "text": o["text"],
                     "polarity": o["polarity"],
                     "deltas": {
-                        v: variant_delta(v, by_layer, LuckLayer.SEWOON, rules, cap)[0]
+                        v: variant_delta(
+                            v, by_layer, LuckLayer.SEWOON, rules, cap, stages=stages, natal=natal,
+                        )[0]
                         for v in VARIANTS
                     },
                 })

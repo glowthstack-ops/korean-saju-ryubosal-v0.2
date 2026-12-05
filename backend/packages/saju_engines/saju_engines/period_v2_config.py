@@ -188,6 +188,14 @@ AXIS_LENS_BLOCK_ENABLED: bool = (
     os.environ.get("SAJU_AXIS_LENS_BLOCK_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 합격 형태 층(2026-12-05 데굴님 "모두 제안대로 진행" — 일간×세운 합격운 강의 대조) — 그 해 세운
+# 한 기둥의 십성 조합·지지 12운성(관대)·천을귀인으로 결이 맞는 전형의 형태(필기·작품 심사·면접·
+# 조직·자격증·특수 직렬)를 합격·취업 질문과 직업·학업 리포트 기간 섹션에 싣는다. 서술 전용(점수·
+# 합격 기류 표지·판정 불변), 기본 ON(문구·기능층은 노출해야 감수 가능). 'false'면 미노출.
+EXAM_FORM_LENS_ENABLED: bool = (
+    os.environ.get("SAJU_EXAM_FORM_LENS_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 세운 12신살 결 층(2026-11-21 데굴님 "권고대로 진행") — 그 해 세운 지지가 띠(연지)·일지 삼합국에서
 # 놓인 12신살의 결(장면·태도)을 연 총운·연 단위 질문·한해 리포트 세운 블록에 싣는다. 서술 전용
 # (점수·판정 불변), 기본 ON(문구·기능층은 노출해야 감수 가능). 'false'면 미노출.
@@ -419,6 +427,7 @@ def active_versions() -> dict[str, str | bool]:
         "period_other_signals_enabled": PERIOD_OTHER_SIGNALS_ENABLED,
         "natal_luck_role_block_enabled": NATAL_LUCK_ROLE_BLOCK_ENABLED,
         "axis_lens_block_enabled": AXIS_LENS_BLOCK_ENABLED,
+        "exam_form_lens_enabled": EXAM_FORM_LENS_ENABLED,
         "year_sinsal_flow_enabled": YEAR_SINSAL_FLOW_ENABLED,
         "entry_tenure_note_enabled": ENTRY_TENURE_NOTE_ENABLED,
         "invest_month_advice_enabled": INVEST_MONTH_ADVICE_ENABLED,
