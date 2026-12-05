@@ -55,7 +55,12 @@ from saju_engines.assistant_commitments import (
     merge_commitments,
     prior_statement_lines,
 )
-from saju_engines.axis_arrival_lens import axis_arrival_block, is_judged_selection, lens_for
+from saju_engines.axis_arrival_lens import (
+    LENS_POSITION,
+    axis_arrival_block,
+    is_judged_selection,
+    lens_for,
+)
 from saju_engines.career_field import build_career_field_facts, render_career_field_lines
 from saju_engines.chart_interpretation import (
     build_luck_grounding,
@@ -119,6 +124,7 @@ from saju_engines.entry_slots import (
 )
 from saju_engines.event_engine_config import build_event_engine_v2
 from saju_engines.event_lexicon import event_narration_directive
+from saju_engines.exam_form_lens import exam_form_block
 from saju_engines.exam_stage_traits import exam_stage_trait_lines
 from saju_engines.gender_kin_audit import audit_gender_kin_claims
 from saju_engines.gongmang_claim_audit import audit_gongmang_claims
@@ -8491,6 +8497,35 @@ def chat(
             _logger.info(
                 "axis_lens lens=%s lines=%d periods=%d thread=%s",
                 _ax_lens, len(_ax_lines), len(_ax_periods), thread_id,
+            )
+    # 합격 형태 층(2026-12-05 일간×세운 합격운 강의 대조) — 시험·자격·취업·공모 질문(자리·자격
+    # 렌즈와 같은 대상, 승진 제외)에 그 해 세운 글자와 결이 맞는 전형의 형태(필기·작품 심사·면접·
+    # 조직·자격증·특수 직렬)를 싣는다. 후보 기간 + 질문 기간의 해를 본다(서술 전용, 점수·표지
+    # 불변).
+    if (
+        result is not None
+        and period_v2_config.EXAM_FORM_LENS_ENABLED
+        and intent.event_key is not EventKey.PROMOTION
+    ):
+        _ef_sel = detect_selection_query(question)
+        _ef_lens = lens_for(
+            intent.event_key.value if intent.event_key is not None else None,
+            intent.domain.value,
+            selection=is_judged_selection(
+                _ef_sel.domain if _ef_sel is not None else None, question,
+            ),
+            gender=birth.gender,
+        )
+        if _ef_lens == LENS_POSITION:
+            _ef_periods = [(c.period, c.ganji) for c in payload.event_candidates]
+            _ef_span = tr_year_span(intent.time_range)
+            if _ef_span is not None:
+                _ef_periods += [(str(y), "") for y in range(_ef_span[0], _ef_span[1] + 1)]
+            _ef_lines = exam_form_block(result, _ef_periods)
+            trailing.extend(_ef_lines)
+            _logger.info(
+                "exam_form_lens lines=%d periods=%d thread=%s",
+                len(_ef_lines), len(_ef_periods), thread_id,
             )
     # 충 완화 글자(2026-11-07 충 강의 대조) — 후보 기간 운 지지가 원국 용·희신 글자를 충하면
     # 묶어 주는 글자·시기를 서술 전용으로 싣는다(도메인 무관, 조건 없으면 블록 없음).

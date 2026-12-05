@@ -462,6 +462,16 @@ compiled/
 - 2026-12-01(EXTERNAL_TEXT_GAP_CHOI_LIVE.md §14): `interpretations/exam_stage_traits.json` 1.2.0 — 3 → 5항목(`ExamStageTraitsFile` 정확 커버리지 5). 식상 다자를 식신이 상관보다 많을 때(`output_many_steady`)와 그 밖(`output_many`, 종전 문구)으로 가르고 재성이 표면에 없는 명식(시주를 알 때) `wealth_absent` 추가. · `direction_suggestions.json` `RESOURCE_EXCESS.reality_note` 끝에 한 문장 추가(많은 글자는 가장 잘 쓰는 도구 — 끝과 산출물이 있는 형태로), `compiled/direction_suggestions_v1.0.0.json` 재생성.
 - 검증 픽스처: 1980-11-22 09:40 남(관성 드러난 글자 없음) · 1969-12-13 02:30 남(관인상생 원국·庚 대운) · 1993-08-01 14:30 여(癸亥 대운) · 1981-02-12 06:30 남(관성·인성 모두 없음). 테스트 `test_axis_arrival_lens_20261120`.
 
+### interpretations/exam_form_lens.json — 합격 형태 층(세운 글자와 결이 맞는 전형) (2026-12-05 데굴님 결정)
+
+- 대조 문서 `doc/v2_2/EXTERNAL_TEXT_GAP_EXAM_YEAR_LECTURE.md`. 결정: "모두 제안대로 진행할께". 서술 전용(점수·합격 기류 표지·판정 불변).
+- 5항목 `ExamFormLensFile`(id 정확 커버리지·순서 포함 — `dictionaries.EXAM_FORM_LENS_IDS`): `officer_seal_jeong`(세운 한 기둥에 정관+정인 — 조직·공공 기관·자격증·학위) · `officer_seal_pyeon`(편관+편인 — 특수 직렬) · `output_wealth`(상관+정재 또는 식신+편재 — 필기보다 작품 심사) · `stage_gwandae`(세운 지지가 일간의 관대 — 면접) · `noble_cheoneul`(세운 지지가 일간의 천을귀인 — 사람이 정하는 전형).
+- 항목 필드: `id` · `condition` · `text` · `basis` · `reviewed`. 조건은 강의가 직접 말한 조합만이다 — 식신+정재(강의가 합격 쪽으로 따로 꼽음)·상관+편재·제왕지는 싣지 않는다.
+- `saju_engines.exam_form_lens`: `judge_year`(세운 한 기둥의 십성·12운성·천을귀인 → 성립한 id) · `exam_form_years`(기간 → 세운 해, 달 라벨은 그 해 세운으로) · `exam_form_block`(채팅 말미 + 리포트 직업 `lecture_block` 의 취업 후보 기간·학업 기간 섹션 공용). 세운 해가 6개를 넘거나 성립한 형태가 없으면 블록 없음. 플래그 `SAJU_EXAM_FORM_LENS_ENABLED`(기본 true).
+- lint: 5 id 정확 커버리지(순서 포함), 당락·단정·부재 선언 어휘 금지(`_AXIS_LENS_BANNED` 공용). 전부 reviewed:false.
+- 함께 바뀐 사전: `event_engine/exam_outcome_patterns.json` — 식신+편재 합격 쌍(`EXAM_PASS_식신생재_편`) 삭제(불합격 패턴으로 옮기지 않음) · 편관+편인 쌍(`EXAM_PASS_살인상생_편`) 0.15 → 0.25. 결과 유불리·'합격 기류 있음' 표지에만 닿고 사건 점수·순위는 불변.
+- 검증 픽스처: 1980-11-22 09:40 남(己 일간 — 2027 관대지) · 1993-08-01 14:30 여(甲 일간 — 상관+정재·천을귀인) · 1981-02-12 06:30 남(辛 일간 — 편관+편인) · 1969-12-13 02:30 남(壬 일간 — 형태 없음). 테스트 `test_exam_year_lecture_20261205`.
+
 ### interpretations/year_sinsal_text.json — 세운 12신살 결 층 (2026-11-21 데굴님 결정)
 
 - 설계 `docs/18_SINSAL_DIRECTION.md` §8(12신살 기준 자리 연지·일지 병용 복원 + 측정)·§9(결 층). 결정: 범위 "권고대로 진행할게"(12종 전체) · 방식 "후자를 우선적으로 측정해서 시도하고, 안 되면 권고대로 진행해" · 궁위 표 "그래".

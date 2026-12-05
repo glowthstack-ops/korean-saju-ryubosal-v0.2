@@ -193,6 +193,61 @@ def test_polish_prompt_has_prose_rule_without_version_bump() -> None:
     assert PROMPT_VERSION == "polish.v1"
     # 개정 표식은 감사 전용 — 2026-09-10 이모지·기호 금지(규칙 8), 2026-09-18 사건 어휘(규칙 9)도
     # REVISION 만 올렸다.
-    assert polish.PROMPT_REVISION == "2026-11-01.no-added-sentence"
+    # 2026-12-06 뜻이 두 갈래로 읽히는 낱말(규칙 10)도 REVISION 만 올렸다.
+    assert polish.PROMPT_REVISION == "2026-12-06.no-two-way-words"
     assert "8) 이모지" in polish._SYSTEM
     assert "9) 사건 어휘" in polish._SYSTEM and "빼앗긴다'로 못 박지" in polish._SYSTEM
+    assert "10) 한 문장이 좋은 뜻과 나쁜 뜻 두 갈래로" in polish._SYSTEM
+
+
+@pytest.mark.parametrize(
+    "polished, label",
+    [
+        # 데굴님 지적 원문 — 승인이 난다는 뜻으로 썼지만 '탈락한다'로도 읽힌다.
+        ("올려둔 서류에 승인이 똑 떨어질 수 있어요. 세부 조항을 미리 다듬어 두세요.", "떨어지다"),
+        ("기다리던 결과가 뚝 떨어져요.", "떨어지다"),
+        # 같은 계열 — 낸다 ↔ 건너뛴다, 통한다 ↔ 당한다.
+        ("제대로 끝맺으면 박수를 받아요. 미뤄둔 보고를 얼른 넘겨보세요.", "넘기다"),
+        ("아껴둔 제안은 오전에 꺼내야 쏙쏙 먹혀요.", "먹히다"),
+    ],
+)
+def test_two_way_word_newly_added_is_rejected(polished, label) -> None:
+    raw = "결재와 승인이 순조롭게 진행될 수 있어요. 계약 조건을 오늘 정리해 두세요."
+    assert polish._reject_reason(polished, raw, polish.MAX_HEADLINE_CHARS) == (
+        f"two_way_word:{label}"
+    )
+
+
+@pytest.mark.parametrize(
+    "polished, raw",
+    [
+        # 뜻이 하나인 굳은 말은 막지 않는다.
+        ("일이 척척 맞아떨어져요.", "오늘은 흐름을 타면 일이 잘 풀려요."),
+        ("현실과 동떨어진 계획은 접어 두세요.", "무리한 계획은 오늘 미루세요."),
+        ("부담 없이 편안하게 웃어넘기세요.", "가볍게 웃으며 지나가세요."),
+        ("혼자 넘겨짚지 말고 바로 물어보세요.", "추측하지 말고 직접 확인하세요."),
+        # 원문에 이미 있는 낱말은 문맥이 정해져 있어 그대로 둔다.
+        ("급한 일만 하고 나머지는 내일로 넘겨요.", "급한 일만 하고 나머지는 내일로 넘기세요."),
+        ("화면에서 잠깐 떨어져 쉬어 보세요.", "화면에서 잠깐 떨어질 날! 눈을 쉬게 해 주세요."),
+        # 반례 — 뜻이 하나로 읽히는 바꿔 쓰기는 통과한다.
+        ("올려둔 서류에 승인이 날 수 있어요.", "결재와 승인이 순조롭게 진행될 수 있어요."),
+    ],
+)
+def test_two_way_word_guard_keeps_single_meaning_lines(polished, raw) -> None:
+    assert polish._reject_reason(polished, raw, polish.MAX_HEADLINE_CHARS) is None
+
+
+def test_two_way_word_line_falls_back_to_raw(board) -> None:
+    """두 갈래로 읽히는 낱말이 새로 생긴 줄만 원문으로 돌아가고 나머지는 채택된다."""
+    target = next(f for f in board.fortunes if "떨어" not in f.headline)
+
+    def _t(f, rec):
+        if f.ilju == target.ilju:
+            rec["headline"] = "올려둔 서류에 승인이 똑 떨어질 수 있어요."
+        return rec
+
+    updated, audit = polish.validate_and_apply(board, _echo_response(board, _t))
+    assert audit["reject_reasons"] == {target.ilju: "two_way_word:떨어지다"}
+    kept = next(f for f in updated.fortunes if f.ilju == target.ilju)
+    assert kept.headline == target.headline and not kept.polished
+    assert audit["accepted"] == 59

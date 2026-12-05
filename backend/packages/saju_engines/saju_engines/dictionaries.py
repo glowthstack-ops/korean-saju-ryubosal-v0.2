@@ -903,6 +903,31 @@ class ExamStageTraitsFile(_AliasModel):
     items: list[ExamStageTraitItem] = Field(min_length=5, max_length=5)
 
 
+#: exam_form_lens.json id 정확 커버리지(2026-12-05 합격 형태 층) — 블록에 싣는 순서이기도 하다.
+EXAM_FORM_LENS_IDS: tuple[str, ...] = (
+    "officer_seal_jeong", "officer_seal_pyeon", "output_wealth", "stage_gwandae",
+    "noble_cheoneul",
+)
+
+
+class ExamFormLensItem(_AliasModel):
+    """합격 형태 문구 1건 (exam_form_lens.json, 2026-12-05) — 서술 전용."""
+
+    id: str
+    condition: str = Field(min_length=10)
+    text: str = Field(min_length=20)
+    basis: str = Field(min_length=10)
+    reviewed: bool
+
+
+class ExamFormLensFile(_AliasModel):
+    """합격 형태 사전 — 세운 한 기둥의 십성 쌍 3·관대지·천을귀인 5항목 정확 커버리지."""
+
+    version: str
+    note: str | None = None
+    items: list[ExamFormLensItem] = Field(min_length=5, max_length=5)
+
+
 #: axis_arrival_lens.json 렌즈 키 정확 커버리지(2026-11-20 축 글자 도래 층).
 AXIS_LENS_KEYS: tuple[str, ...] = (
     "position_seal", "business", "wealth", "children_female", "children_male",
@@ -3551,6 +3576,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/hidden_latent_text.json": HiddenLatentTextFile,
     "interpretations/storage_gate_text.json": StorageGateTextFile,
     "interpretations/exam_stage_traits.json": ExamStageTraitsFile,
+    "interpretations/exam_form_lens.json": ExamFormLensFile,
     "interpretations/axis_arrival_lens.json": AxisArrivalLensFile,
     "interpretations/year_sinsal_text.json": YearSinsalTextFile,
     "interpretations/relationship_tendency_text.json": RelationshipTendencyTextFile,
@@ -4400,6 +4426,20 @@ def _lint_exam_stage_traits(file: ExamStageTraitsFile) -> list[str]:
         ):
             if bad in it.text:
                 errors.append(f"{head}: {it.id} 문구에 당락·단정 어휘 '{bad}'")
+    return errors
+
+
+def _lint_exam_form_lens(file: ExamFormLensFile) -> list[str]:
+    """exam_form_lens.json — 5 id 정확 커버리지(순서 포함), 당락·단정·부재 선언 어휘 금지."""
+    head = "interpretations/exam_form_lens.json"
+    errors: list[str] = []
+    got = tuple(it.id for it in file.items)
+    if got != EXAM_FORM_LENS_IDS:
+        errors.append(f"{head}: id 가 정의와 다름 — {got}")
+    for it in file.items:
+        for bad in _AXIS_LENS_BANNED:
+            if bad in it.text:
+                errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
     return errors
 
 
@@ -5858,6 +5898,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_storage_gate_text(parsed))
         elif isinstance(parsed, ExamStageTraitsFile):
             errors.extend(_lint_exam_stage_traits(parsed))
+        elif isinstance(parsed, ExamFormLensFile):
+            errors.extend(_lint_exam_form_lens(parsed))
         elif isinstance(parsed, AxisArrivalLensFile):
             errors.extend(_lint_axis_arrival_lens(parsed, _structure_pattern_ids(directory)))
         elif isinstance(parsed, SinsalTextFile):

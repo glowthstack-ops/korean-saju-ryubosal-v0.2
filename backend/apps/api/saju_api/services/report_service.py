@@ -1935,6 +1935,20 @@ class _ReportData:
             self.result, periods, lens_key, natal_patterns=self.detected_patterns,
         )
 
+    def exam_form_lines(self, labels: list[str]) -> list[str]:
+        """합격 형태 블록 — 채팅 말미와 같은 엔진 함수(2026-12-05 일간×세운 합격운 강의 대조).
+
+        섹션 후보 기간의 세운 글자와 결이 맞는 전형의 형태(필기·작품 심사·면접·조직·자격증·특수
+        직렬)를 싣는다. 플래그 OFF·라벨 없음·성립한 형태 없음이면 빈 목록. 서술 전용(점수·합격 기류
+        표지·판정 불변).
+        """
+        from saju_engines.exam_form_lens import exam_form_block
+
+        if not period_v2_config.EXAM_FORM_LENS_ENABLED or not labels:
+            return []
+        periods = [(lb, self._ganji_by_label.get(lb, "")) for lb in sorted(set(labels))]
+        return exam_form_block(self.result, periods)
+
     def season_fortune_lines(self, labels: list[str]) -> list[str]:
         """계절 길흉 구간 참고 줄 — 채팅 창 블록과 같은 엔진 함수(2026-11-18).
 
@@ -2051,6 +2065,11 @@ class _ReportData:
             return [
                 *career_exit_lecture_block(self.result, periods),
                 *self.axis_lens_lines(_labels, "position_seal"),
+                # 합격 형태 층(2026-12-05) — 취업 합격 후보가 실린 기간에만(이직·승진 기간에는
+                # 전형의 형태를 말할 일이 없다).
+                *self.exam_form_lines(
+                    [c.period for c in cands if str(c.event_key) == "job_gain"]
+                ),
                 *self.axis_lens_lines(_biz, "business"),
                 *relief,
             ]
@@ -5168,6 +5187,10 @@ def build_section_context(
             _axis = data.axis_lens_lines(_role_labels, "position_seal")
             if _axis:
                 lines += ["", *_axis]
+            # 합격 형태 층(2026-12-05) — 같은 기간의 세운 글자와 결이 맞는 전형의 형태.
+            _exam_form = data.exam_form_lines(_role_labels)
+            if _exam_form:
+                lines += ["", *_exam_form]
         # 재물 섹션 — 원국 횡재 그릇(운 분리 잠재구조) 표면화(Phase 1).
         if sid in _WEALTH_CAPACITY_SECTIONS:
             lines += ["", *data.wealth_capacity_block()]
