@@ -32,6 +32,7 @@ from .health_vulnerability import (
     load_severe_codes,
     percentile_level,
     severe_event_code,
+    severe_event_sentence,
 )
 from .love_type import LoveTypeResult, absent_group_note, love_type_lines
 from .marriage_age_prior import analyze_marriage_age_prior
@@ -1119,8 +1120,6 @@ def health_lines(
         # 분위수 모집단은 출생~+90년 세운 창 점수(lifetime_health_scores). 임계 미만은 비노출.
         thresholds = health_percentile_thresholds(lifetime_health_scores(result, hv))
         codes = load_severe_codes()
-        default_tpl = "코드 {code}에 해당하는 사건이 발생할 가능성이 있습니다."
-        template = str(codes.get("render_template") or default_tpl)
         shown: list[str] = []
         coded: list[str] = []
         for w in windows:
@@ -1130,12 +1129,14 @@ def health_lines(
             code = severe_event_code(w, thresholds, codes) if thresholds else None
             bg = f" {w.daewoon}대운" if w.daewoon else ""
             if code:
-                # C5-4(데굴님 지시): 금지 어휘 대신 관리자 전용 코드 문장으로 표시 — 의미 비전달.
-                # 근거 병기(2026-10-10 데굴님 승인): 코드 근거 질문에 LLM이 다른 블록의 충·형·합을
-                # 끌어오던 결함 — 창 점수를 만든 운 글자·오행 관계만 덧붙인다(의미는 여전히 비공개).
+                # C5-4 직접 표기(2026-12-07 데굴님 지시): 코드 문장("코드 F-n에 해당하는 사건…")
+                # 대신 사건 종류를 그대로 말하는 주의형 문장을 싣는다 — 사용자가 위험 여부를 알 수
+                # 있어야 한다. 수명·생사 어휘는 문장에 없다(절대원칙 3 예외 유지).
+                # 근거 병기(2026-10-10 데굴님 승인): 근거 질문에 LLM이 다른 블록의 충·형·합을
+                # 끌어오던 결함 — 창 점수를 만든 운 글자·오행 관계만 덧붙인다.
                 evidence = health_window_evidence(w, result, hv, thresholds)
                 ev = f" [근거: {'; '.join(evidence)}]" if evidence else ""
-                coded.append(f"- {w.period}년{bg}: {template.format(code=code)}{ev}")
+                coded.append(f"- {w.period}년{bg}: {severe_event_sentence(code, codes)}{ev}")
             else:
                 shown.append(f"- {w.period}년{bg}: {level} ({', '.join(w.reasons)})")
         if shown:
@@ -1146,11 +1147,14 @@ def health_lines(
             lines.extend(shown)
         if coded:
             lines.append(
-                "[관리자 코드 표기 — 코드 문장은 **문자 그대로 한 번만** 전달하고, 코드의 의미"
-                "(어떤 종류의 사건인지)를 추측·설명·완곡화하지 말 것. 질병명·사망·사고·수명 어휘로 "
-                "바꾸지 말 것. 코드의 근거를 물으면 각 줄의 [근거]에 적힌 운 글자·오행·취약 장기 "
-                "관계만으로 설명하고, 다른 블록의 충·형·합·원진·공망·신살을 코드 근거로 끌어오지 "
-                "말 것]"
+                "[강한 주의 시기 — 본인 생애에서 건강·안전 신호가 가장 강하게 겹치는 해다. 이 줄은 "
+                "위 '예방 관점으로만'보다 우선한다: 문장에 적힌 사건 종류(큰 건강 문제 / 크게 "
+                "다치는 사고·부상)를 돌려 말하거나 '컨디션 관리' 같은 약한 말로 바꾸지 말고 "
+                "**그대로 한 번** 전하고, '크게 주의할 필요가 있습니다' 꼴로 맺을 것. "
+                "일어난다고 확정하지 말 것(가능성형). 특정 질병명을 지어내지 말고, 수명·생사 "
+                "어휘(사망·죽음·생명 위험 등)는 쓰지 말 것. 근거를 물으면 각 줄의 [근거]에 "
+                "적힌 운 글자·오행·취약 장기 관계만으로 "
+                "설명하고, 다른 블록의 충·형·합·원진·공망·신살을 근거로 끌어오지 말 것]"
             )
             lines.extend(coded)
     return lines

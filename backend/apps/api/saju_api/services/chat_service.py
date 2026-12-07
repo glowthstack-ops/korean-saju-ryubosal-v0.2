@@ -74,6 +74,7 @@ from saju_engines.commitment_audit import audit_answer
 from saju_engines.companion_alias import AliasEntry, merge_attached_partner
 from saju_engines.companion_similarity import augment_relation_type, augment_subject_mode
 from saju_engines.compatibility_engine import analyze_compatibility, compatibility_lines
+from saju_engines.context_reducer import _DOMAIN_EVENT_KEYS as DOMAIN_EVENT_KEYS
 from saju_engines.context_reducer import (
     PERSONAL_REPEAT_DIRECTIVE,
     PERSONAL_REPEAT_LABEL_PREFIX,
@@ -182,6 +183,8 @@ from saju_engines.overseas_work import (
     render_overseas_block,
 )
 from saju_engines.pair_bank import pair_aside_block
+from saju_engines.past_validation import PER_YEAR_MAX as PAST_VERIFY_PER_YEAR_MAX
+from saju_engines.past_validation import SCORE_FLOOR as PAST_VERIFY_SCORE_FLOOR
 from saju_engines.period_fortune_signals import (
     annotate_period_fortune,
     select_period_candidates,
@@ -204,6 +207,8 @@ from saju_engines.query_parser import (
     detect_kin_axis,
     implies_self_counterpart,
     is_business_in_progress,
+    is_death_timing_question,
+    is_fact_guess_question,
     is_other_person_trait_question,
     parse_message,
     parse_pillar_claim,
@@ -288,6 +293,7 @@ from saju_engines.time_parser import (
     LIFE_STAGE_AGE_RANGES,
     WEEK_FRAME_SUN_SAT,
     is_daewoon_when_question,
+    past_verification_kind,
 )
 from saju_engines.topic_builder import MODULES as _TOPIC_MODULES
 from saju_engines.topic_builder import build_lifestyle_context, build_topic_context
@@ -819,6 +825,13 @@ _POLICY_ANSWERS = {
         "이전 풀이에 대한 지적 감사합니다. 이 대화에서 이전 풀이 맥락을 찾지 못했어요. "
         "어떤 풀이(주제·시기)에 대한 지적인지 알려주시면 엔진 근거를 다시 확인해 드릴게요."
     ),
+    # 가족·타인의 사망 시점 질문(2026-12-07 데굴님 승인) — 지난 일이든 앞일이든 풀이하지 않는다
+    # (절대원칙 3 예외: 수명·생사). 종전에는 일반 회고·시기 탐색으로 흘러 본인의 재물·혼인 후보가
+    # 실렸다. 감지는 `query_parser.is_death_timing_question`.
+    "death_timing": (
+        "가족이나 다른 분이 돌아가신 때, 돌아가실 때처럼 생사와 관련된 시점은 풀이하지 않아요. "
+        "그 무렵 본인에게 어떤 흐름이 있었는지는 연도를 알려 주시면 살펴볼 수 있어요."
+    ),
 }
 
 _SCORE_LEVELS = {GanjiLevel.YEAR, GanjiLevel.MONTH}
@@ -892,6 +905,25 @@ _CONTRACTED_PAST_TAILS = ("을까", "을지", "을 때", "던")
 # 과거 표지·축약 과거형 검사 전에 이 구간을 가린다. 반사실 회고('갔었으면 어땠을까')는 뒤의
 # '어땠'이 남아 그대로 회고다.
 _WISH_CONDITIONAL_RE = re.compile(r"[가-힣]{1,6}(?:았|었|였|했|갔|왔|됐)으면")
+
+
+# 지난 경험을 깔고 묻는 절 — '돈을 크게 잃은 해가 있는데 언제일까'·'수술을 받은 적이 있는데'
+# (2026-12-07). 과거형 어미가 없어 미래 질문으로 읽히고 2028·2032년 후보가 실리던 결함.
+# 명사 앞 음절이 관형형(종성 ㄴ: 잃은·받은·한·던)일 때만 본다 — '우울한 때가 있는데 언제
+# 나아질까' 같은 현재 습관 서술은 '때·시기·시절 + 있었'(과거)일 때만 받는다.
+_PAST_EXPERIENCE_RE = re.compile(
+    r"([가-힣])\s*(?:(?:해|적)(?:이|가|은|는|도)?\s*(?:한\s*번\s*)?있(?:는데|었|거든|지만|어)"
+    r"|(?:때|시기|시절)(?:이|가|은|는|도)?\s*있었)"
+)
+_NIEUN_JONG = 4  # 한글 음절 종성 인덱스 — ㄴ(관형형 어미)
+
+
+def _has_past_experience_clause(question: str) -> bool:
+    """'~한 해가 있는데'·'~한 적이 있는데'처럼 지난 경험을 전제로 깐 절이 있는가."""
+    return any(
+        (ord(m.group(1)) - 0xAC00) % 28 == _NIEUN_JONG
+        for m in _PAST_EXPERIENCE_RE.finditer(question)
+    )
 
 
 def _has_contracted_past(question: str) -> bool:
@@ -971,7 +1003,10 @@ def _question_time_direction_reason(
     question = _WISH_CONDITIONAL_RE.sub(" ", question)
     if intent.query_type is QueryType.EVENT_EXPLANATION:
         return True, "event_explanation"
-    if any(k in question for k in _PAST_KEYWORDS) or _has_contracted_past(question):
+    if (
+        any(k in question for k in _PAST_KEYWORDS) or _has_contracted_past(question)
+        or _has_past_experience_clause(question)
+    ):
         return True, "past_phrase"
     if _FUTURE_WHEN_RE.search(question):
         return False, "future_phrase"
@@ -1114,6 +1149,113 @@ _RETRO_TENSE_DIRECTIVE = (
     "'…했을 가능성이 커요')으로만 서술할 것. '…될 것으로 보여요'·'…열릴 거예요'·'기대돼요' 같은 "
     "미래 예측·권고 표현 금지. 신호 데이터는 '그 시기에 그런 흐름이 있었다'는 확인·복원 용도로만 "
     "쓰고, 사용자가 묻지 않은 미래 조언을 덧붙이지 말 것. 마무리 정리도 과거 추정형으로 쓸 것."
+)
+
+
+# ── 과거 확인(검증) 질문 답의 틀(2026-12-07 데굴님 승인) ─────────────────────
+# 사용자는 이미 지난 일을 이 풀이가 짚어 내는지로 서비스를 시험한다. 여러 해를 늘어놓아 아무
+# 해나 맞게 만드는 답(콜드리딩)을 막고, 볼 수 있는 것과 없는 것을 가른다. 선별 규칙은 Past
+# Validation 엔진(docs/02 E7)의 연도당 상한·점수 임계를 그대로 쓴다.
+#: 지난 구간 스캔의 시작 나이(만 나이 근사) — Past Validation API 의 기본 구간(성년~작년)과 같다.
+_PAST_SCAN_START_AGE = 19
+#: 성년 뒤 지난 해가 이보다 적으면 최근 10년(출생 이후)으로 넓힌다.
+_PAST_SCAN_MIN_SPAN = 5
+
+
+def _past_scan_window(birth_year: int, this_year: int) -> tuple[int, int]:
+    """지난 구간 스캔 창 — (만 19세가 되는 해, 작년). 구간이 짧으면 최근 10년(출생 이후)."""
+    hi = max(birth_year, this_year - 1)
+    lo = birth_year + _PAST_SCAN_START_AGE
+    if hi - lo + 1 < _PAST_SCAN_MIN_SPAN:
+        lo = max(birth_year, hi - 9)
+    return min(lo, hi), hi
+
+
+def _past_verify_candidates(cands: list[EventCandidate], domain: str) -> list[EventCandidate]:
+    """과거 확인 질문에 실을 연 후보 — 점수 임계 이상, 연도당 상한(Past Validation 규칙).
+
+    상한은 질문 영역의 후보와 그 밖의 후보를 따로 센다 — 한데 세면 건강 질문에서 같은 해의
+    직업·혼인 후보가 상한을 먼저 채워 건강 후보가 빠진다(2026-12-07 실측: '수술 받은 해 맞춰봐').
+    임계를 넘는 후보가 하나도 없는 쪽은 임계 없이 상한만 적용한다 — 있는 신호를 강도대로 보여
+    주고 '없다'고 선언하지 않는다.
+
+    Args:
+        cands: 지난 구간의 연 단위 후보(의도 필터 통과분).
+        domain: 질문 영역(`str(intent.domain)`). 영역 사건 표에 없으면(general 등) 한 묶음으로 센다.
+
+    Returns:
+        선별된 후보(질문 영역 후보 먼저, 각 묶음 안에서는 점수 내림차순).
+    """
+    def _select(pool: list[EventCandidate]) -> list[EventCandidate]:
+        strong = [c for c in pool if c.score >= PAST_VERIFY_SCORE_FLOOR]
+        per_year: dict[str, int] = {}
+        out: list[EventCandidate] = []
+        for c in sorted(strong or pool, key=lambda c: (-c.score, c.period)):
+            if per_year.get(c.period, 0) >= PAST_VERIFY_PER_YEAR_MAX:
+                continue
+            per_year[c.period] = per_year.get(c.period, 0) + 1
+            out.append(c)
+        return out
+
+    keys = DOMAIN_EVENT_KEYS.get(domain)
+    if not keys:
+        return _select(cands)
+    inside = [c for c in cands if str(c.event_key) in keys]
+    outside = [c for c in cands if str(c.event_key) not in keys]
+    return _select(inside) + _select(outside)
+
+
+_PAST_VERIFY_COMMON = (
+    "전부 과거 추정형('…였을 가능성이 커요')으로 쓰고 일어났다고 확정하지 말 것. 제공된 후보에 "
+    "없는 해·사건을 지어내지 말 것. 사주는 그 해에 어떤 종류의 변화가 걸리기 쉬웠는지를 보는 "
+    "것이고 실제로 일어난 사실 자체를 아는 것은 아니라는 점을 한 문장으로 밝힐 것. 미래 조언은 "
+    "덧붙이지 않는다."
+)
+
+
+def _past_verify_scan_directive(lo_year: int, hi_year: int) -> str:
+    """시점 없는 과거 확인 질문('내 과거를 맞춰봐'·'언제 결혼했는지 맞춰봐')의 응답 형식.
+
+    Args:
+        lo_year: 스캔 창 시작 연도. hi_year: 스캔 창 끝 연도(작년).
+
+    Returns:
+        프롬프트 말미에 붙일 지시문.
+    """
+    return (
+        "[응답 형식 — 과거 확인 질문] 사용자는 이미 지난 일을 이 풀이가 짚어 내는지 확인하려 "
+        f"한다. 대상 구간은 {lo_year}–{hi_year}년(성년 뒤 지난 해)이고, 제공된 후보 연도는 "
+        "그 구간에서 신호가 강해 선별된 해다. 그 가운데 신호가 가장 강한 해 두세 개만 골라 "
+        "'몇 년 무렵 — 어떤 종류의 일(사건명) — 근거 한 줄' 순으로 짚을 것. 여러 해를 "
+        "늘어놓아 아무 해나 맞게 만들지 말 것. 질문이 특정 사건(결혼·이직·수술 등)의 해를 "
+        "묻는다면 그 사건 후보가 실린 해만 짚는다. "
+        "표에 없는 해를 '아무 일 없던 해'로 단정하지 말 것. 12개월 월별 나열은 하지 "
+        f"않는다. {_PAST_VERIFY_COMMON} 마무리 문단을 따로 더 만들지 말고, 시스템 지시의 마지막 "
+        "정리 안에 '실제로 있었던 해를 알려 주면 그 해를 기준으로 다시 본다'는 안내를 평서문 한 "
+        "문장으로 담아라(질문으로 만들지 않는다)."
+    )
+
+
+# 시점을 말한 과거 확인 질문('2019년에 안 좋은 일이 있었는데 뭔지 맞춰봐'·'3년 전에 이사했는데
+# 그게 사주에 나와?') — 그 기간 후보에서만 짚는다.
+_PAST_VERIFY_FIXED_DIRECTIVE = (
+    "[응답 형식 — 과거 확인 질문] 사용자는 질문한 기간에 있었던 일을 이 풀이가 짚어 내는지 "
+    "확인하려 한다. 그 기간 후보 가운데 신호가 강한 것 한두 개의 사건 종류를 먼저 짚고 근거를 "
+    "한 줄씩 붙일 것. 사용자가 사건을 이미 말했다면(이사·퇴사 등) 그 사건의 신호가 그 기간에 "
+    "있었는지, 있었다면 얼마나 강했는지를 첫 문장에서 답한다 — 신호가 약했다면 약했다고 그대로 "
+    f"말한다. {_PAST_VERIFY_COMMON} 마무리 정리 안에 '실제로 어떤 일이었는지 알려 주면 그 일을 "
+    "기준으로 다시 본다'는 안내를 평서문 한 문장으로 담아라(질문으로 만들지 않는다)."
+)
+
+# 사실 맞히기(혼인·이혼 여부, 직업 이름, 자녀·형제 수) — 사주로 정해지지 않는다. 찍어서 맞히는
+# 척하지 않고, 볼 수 있는 것으로 답한다.
+_FACT_GUESS_DIRECTIVE = (
+    "[사실 맞히기 질문] 사용자가 맞혀 보라는 것은 혼인·이혼 여부, 직업의 이름, 자녀·형제의 수 같은 "
+    "실제 사실이다. 이런 사실은 사주로 정해지지 않는다 — 첫 문장에서 그렇게 말하고, 하나를 찍어 "
+    "맞히는 척하지 말 것. 이어서 제공된 재료로 볼 수 있는 것만 답한다: 혼인·이혼 질문이면 그 "
+    "신호가 강했던 해, 직업 질문이면 이 명식에 맞는 일의 방식·분야, 자녀 질문이면 자녀 인연의 "
+    "신호가 강했던 해. 재료에 없는 것은 지어내지 않는다. 마무리 정리 안에 '실제 사정을 알려 주면 "
+    "그에 맞춰 다시 본다'는 안내를 평서문 한 문장으로 담아라(질문으로 만들지 않는다)."
 )
 
 
@@ -4608,23 +4750,42 @@ _ACCIDENT_RISK_DIRECTIVE = (
 )
 
 
-# 관리자 코드(F-n) 근거 질문(2026-10-10 데굴님 승인) — 답을 [원국 건강 취약 구조] 블록의 코드 줄
+# 강한 주의 시기 근거 질문(2026-10-10 데굴님 승인) — 답을 [원국 건강 취약 구조] 블록의 강한 주의 줄
 # [근거]로만 한정한다. 실로그: '2031년 F-2 코드의 근거'가 총운으로 라우팅돼 巳亥충·亥亥형·원진·
-# 공망을 근거처럼 끌어왔다(실제 근거는 취약 장기 재공격·대운 중첩). 코드 의미는 여전히 비공개.
-_SEVERE_CODE_EVIDENCE_DIRECTIVE = (
-    "[코드 근거 질문] 사용자는 관리자 코드(F-n) 표기의 근거를 묻고 있다. 답은 [원국 건강 취약 "
-    "구조] 블록의 해당 연도 코드 줄에 적힌 [근거](어느 운 글자·오행이 취약 장기·일간을 어떻게 "
-    "건드리는지, 대운·세운 중첩, 본인 생애 분포 상위 비율)만으로 구성하고, 코드 문장은 그대로 "
-    "한 번만 인용할 것. "
-    "코드의 의미·사건 종류는 추측·설명하지 말 것. 그 해의 총운·직업·재물·관계 서술과, 다른 블록의 "
-    "충·형·합·원진·공망·신살을 근거로 끌어오는 것은 금지. 의료 진단이 아니며 질병명·수명·사망 단정 "
-    "금지 — '그 무렵 컨디션·검진을 챙기라는 신호'라는 관리 프레임을 유지할 것. 해당 연도에 코드 "
-    "줄이 없으면 그 해에는 코드 표기가 없다고만 답할 것."
+# 공망을 근거처럼 끌어왔다(실제 근거는 취약 장기 재공격·대운 중첩).
+# 2026-12-07 데굴님 지시(직접 표기): 코드 문장은 더 나가지 않는다. 예전 답(10-07~12-06)에서 '코드
+# F-n'을 본 사용자가 뜻을 물으면 사전의 코드 풀이(사건 종류)를 그대로 알려 준다.
+_SEVERE_CODE_EVIDENCE_HEAD = (
+    "[강한 주의 시기 근거 질문] 사용자는 예전 답변에 나간 코드(F-n) 표기의 뜻이나 근거를 묻고 "
+    "있다. 예전에는 사건 종류를 코드로만 적었고, 지금은 코드 없이 문장으로 직접 안내한다. "
+    "코드의 뜻: "
+)
+_SEVERE_CODE_EVIDENCE_TAIL = (
+    " 뜻을 물으면 이 풀이를 그대로 알려 주고 '크게 주의할 필요가 있습니다' 꼴로 맺을 것. 근거는 "
+    "[원국 건강 취약 구조] 블록의 해당 연도 강한 주의 줄에 적힌 [근거](어느 운 글자·오행이 취약 "
+    "장기·일간을 어떻게 건드리는지, 대운·세운 중첩, 본인 생애 분포 상위 비율)만으로 구성할 것. "
+    "그 해의 총운·직업·재물·관계 서술과, 다른 블록의 충·형·합·원진·공망·신살을 근거로 끌어오는 "
+    "것은 금지. 의료 진단이 아니며 특정 질병명을 지어내지 말고, 일어난다고 확정하지 말 것"
+    "(가능성형). 수명·생사 어휘(사망·죽음·생명 위험 등)는 쓰지 말 것. 해당 연도에 강한 주의 줄이 "
+    "없으면 그 해에는 강한 주의 표지가 없다고만 답할 것."
 )
 
 
+def _severe_code_evidence_directive() -> str:
+    """강한 주의 시기 근거 질문 지시문 — 코드 풀이는 사전(`severe_event_codes.json`)에서 가져온다.
+
+    Returns:
+        머리말 + 코드 풀이(`코드 F-1 = …; 코드 F-2 = …`) + 근거 한정 지시. 사전이 없으면 풀이
+        자리에 '사전 없음'을 적어 LLM 이 뜻을 지어내지 않게 한다.
+    """
+    from saju_engines.health_vulnerability import severe_code_legend
+
+    legend = "; ".join(severe_code_legend()) or "(풀이 사전 없음 — 뜻을 추측하지 말 것)"
+    return f"{_SEVERE_CODE_EVIDENCE_HEAD}{legend}.{_SEVERE_CODE_EVIDENCE_TAIL}"
+
+
 def _is_severe_code_question(question: str) -> bool:
-    """관리자 코드(F-n) 근거 질문 여부 — 파서와 같은 정규식(SSOT)."""
+    """예전 코드 표기(F-n)의 뜻·근거 질문 여부 — 파서와 같은 정규식(SSOT)."""
     return bool(SEVERE_CODE_QUESTION_RE.search(question))
 
 
@@ -6909,6 +7070,17 @@ def chat(
             turn_no=state.turn_no if state else None,
             repeated=repeated,
         )
+    # 가족·타인의 사망 시점 질문 — 정책 응답(엔진/LLM 미호출, 2026-12-07).
+    if is_death_timing_question(question):
+        _save_thread(store, state, owner_id)
+        return ChatResponse(
+            status="policy",
+            answer=_POLICY_ANSWERS["death_timing"],
+            intents=parsed.intents,
+            thread_id=thread_id,
+            turn_no=state.turn_no if state else None,
+            repeated=repeated,
+        )
     # 비분석 라우트(T3.8) — 엔진/LLM 미호출.
     plan = build_execution_plan(intent)
     if plan.policy_route is not None:
@@ -7302,6 +7474,19 @@ def chat(
     _life_stage = intent.time_range.life_stage if intent.time_range is not None else None
     if _life_stage is None and _LIFETIME_RE.search(question):
         _life_stage = "평생"
+    # 과거 확인 질문의 지난 구간 스캔(2026-12-07 데굴님 승인) — 시점 없이 지난 일을 맞혀 보라는
+    # 질문('내 과거를 맞춰봐'·'언제 결혼했는지 맞춰봐'·'돈을 크게 잃은 해가 있는데 언제일까')은
+    # 최근 몇 해가 아니라 성년 뒤 지난 해 전체를 연 단위로 훑는다. 종전 창(최근 5년 세운 + 올해
+    # 달)은 40대 사용자의 20~30대 사건을 볼 수 없었고, 올해 뒤 후보까지 실렸다. 전 생애 스캔
+    # 경로를 그대로 쓰되 창을 지난 해로 자른다.
+    _past_verify = past_verification_kind(question)
+    _past_scan = (
+        is_retro
+        and (intent.time_range is None or not intent.time_range.start)
+        and (_past_verify in ("guess", "open") or _has_past_experience_clause(question))
+    )
+    if _past_scan:
+        _life_stage = "평생"
     lifetime_scan = (
         _life_stage is not None
         and period_fortune is None
@@ -7395,6 +7580,8 @@ def chat(
         )
         _lo_age, _hi_age = LIFE_STAGE_AGE_RANGES[_life_stage]
         _lt_lo_y, _lt_hi_y = _birth_y + _lo_age, _birth_y + _hi_age  # 상한=100세(경계표 최대)
+        if _past_scan:
+            _lt_lo_y, _lt_hi_y = _past_scan_window(_birth_y, today.year)
         # 조립은 lifetime_scan 엔진 공용(2026-08-13 승격) — 동작 불변(대운표 sewoon 재사용
         # + 첫 대운 이전 유년만 luck_years 보충 + 라벨 정렬 병합).
         _from_dw, _pre_dw_years = lifetime_pillars(result, _lt_lo_y, _lt_hi_y)
@@ -7474,6 +7661,8 @@ def chat(
         candidates = _get_intent_filter().filter(
             candidates, str(intent.domain), _event_filter_context,
         )
+        if _past_scan:
+            candidates = _past_verify_candidates(candidates, str(intent.domain))
         scope_lt: list[EventKey] = plan.graph_scope or [c.event_key for c in candidates[:5]]
         bundles = _graph_bundles(birth, scope_lt, candidates)
     elif vague_future:
@@ -8303,6 +8492,13 @@ def chat(
     # 회고 질문 — 전체 답변 시제를 과거 추정형으로 강제(미래 예측 표현 차단, 2026-07-21).
     if is_retro:
         trailing.append(_RETRO_TENSE_DIRECTIVE)
+    # 과거 확인 질문 답의 틀(2026-12-07) — 시점을 말한 확인 질문은 그 기간 후보에서만 짚고,
+    # 사실 맞히기는 사주로 정해지지 않는다고 먼저 말한다. 시점 없는 확인 질문의 틀은 아래
+    # 응답 형식 분기(_past_verify_scan_directive)가 붙인다.
+    if is_retro and _past_verify is not None and not _past_scan and not is_structural:
+        trailing.append(_PAST_VERIFY_FIXED_DIRECTIVE)
+    if is_fact_guess_question(question):
+        trailing.append(_FACT_GUESS_DIRECTIVE)
     # 주 호칭 말미 고정(2026-11-06) — [택일 결과] 블록 중간의 같은 문장이 밀려 '다음 주' 질문에
     # '이번 주'로 답한 실답. 주 단위 창(week_label)이 있는 모든 턴에 붙인다(택일 외 주간 운세 포함).
     _week_tr = intent.time_range
@@ -8840,7 +9036,10 @@ def chat(
     # 응답 형식 — 막연한 시점이면 10년 연(세운) digest+연도 지정 유도, 기간 없는 '달/날짜'
     # 입도 질문이면 12개월 월별 흐름에서 달 단위로(연 나열 금지 — 2026-07-03), 그 외 사건형
     # 연 질문은 12개월 나열 대신 연간 요약+핵심 달로.
-    if lifetime_scan and _lt_hi_y and not _relo_dest:
+    if lifetime_scan and _lt_hi_y and _past_scan and not _relo_dest:
+        # 과거 확인 질문 — 지난 구간에서 강한 해 두세 개만 짚는 틀(2026-12-07).
+        trailing.append(_past_verify_scan_directive(_lt_lo_y, _lt_hi_y))
+    elif lifetime_scan and _lt_hi_y and not _relo_dest:
         # 전 생애/단계 스캔 — 대운 배경 위 후보 연도 서술 + 과거/미래 분리 + 100세 안내.
         assert _life_stage is not None  # lifetime_scan=True가 보장(타입 좁히기)
         _lo_age_d, _hi_age_d = LIFE_STAGE_AGE_RANGES[_life_stage]
@@ -9085,9 +9284,10 @@ def chat(
     # 후보·위험 신호는 건강·안전 축으로 이미 필터돼 들어온다.
     if _is_accident_risk_question(question):
         trailing.append(_ACCIDENT_RISK_DIRECTIVE)
-    # 관리자 코드(F-n) 근거 질문 — 건강 블록 코드 줄 [근거]로만 답하게 고정(2026-10-10).
+    # 예전 코드 표기(F-n)의 뜻·근거 질문 — 코드 풀이 + 건강 블록 강한 주의 줄 [근거]로만 답하게
+    # 고정(2026-10-10, 2026-12-07 직접 표기 전환).
     if _is_severe_code_question(question):
-        trailing.append(_SEVERE_CODE_EVIDENCE_DIRECTIVE)
+        trailing.append(_severe_code_evidence_directive())
     # 인연·만남 시기 — 만남은 '택일'이 아니므로 약한/기신 달을 선택지로 끌어와 무르지 말고,
     # 가장 유리한 시기 하나(연·반기·계절)로. 만날 장소·경로는 사주로 단정 불가(과도한 구체화 금지).
     # 단 사용자가 '달'을 명시하면 '연·계절로 제시' 지시가 질문 입도와 충돌하므로(실사례 오답의

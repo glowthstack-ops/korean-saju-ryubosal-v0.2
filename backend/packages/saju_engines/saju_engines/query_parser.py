@@ -45,9 +45,11 @@ from .job_change_report import asks_new_job_change, is_job_change_report, strip_
 from .job_separation import is_job_separation
 from .overseas_work import JOB_KEYS_BY_KIND, PRIMARY_EVENT, detect_overseas_work
 from .time_parser import (
+    PAST_GUESS_MARK_RE,
     WEEK_FRAME_SUN_SAT,
     YEAR_WHEN_RE,
     is_daewoon_when_question,
+    is_open_past_scope,
     parse_time_with_constraints,
 )
 from .yongsin_color import detect_asked_colors, is_color_question
@@ -252,6 +254,48 @@ BEHAVIOR_PATTERN_RE = re.compile(
 NEUTRAL_PAST_EXPLANATION_RE = re.compile(
     r"왜.{0,24}(?:그랬|이랬|저랬|했을까|했었|한\s*걸까|했던\s*(?:걸까|거지))|그때.{0,10}왜"
 )
+
+
+# ── 과거 확인 질문의 두 갈래(2026-12-07 데굴님 승인) ─────────────────────────
+#: 사실 맞히기 — 혼인·이혼 여부, 직업 이름, 자녀·형제 수처럼 사주로 정해지지 않는 사실을 맞혀
+#: 보라는 질문. '언제 결혼했는지 맞춰봐'는 시기 질문이라 여기 들지 않는다(여부·이름·수만).
+_FACT_GUESS_TOPIC_RE = re.compile(
+    r"(?:결혼|이혼|재혼)\s*(?:했는지|한\s*적|을\s*했는지|여부|했게|했을까)|(?:미혼|기혼|돌싱)인지"
+    r"|직업이?\s*(?:뭔지|뭘까|뭐게|무엇인지|뭐인지|뭐야)|무슨\s*일\s*하는지|뭐\s*하는\s*사람"
+    r"|(?:자식|자녀|아이|애|형제|자매|남매)(?:가|이|는|은)?\s*(?:몇|있는지|없는지)"
+)
+#: 가족·타인의 사망 시점 — 지난 일이든 앞일이든 풀이하지 않는다(절대원칙 3 예외: 수명·생사).
+#: 시점어가 사망 술어에 붙을 때만 건다. '아버지 돌아가신 뒤로 언제쯤 안정될까'는 본인의 앞날을
+#: 묻는 말이라 걸리지 않는다.
+_DEATH_VERB = r"(?:돌아가[셨신실시]|사망|세상을?\s*떠나?|임종|죽[었은을])"
+_DEATH_WHEN_RE = re.compile(
+    rf"(?:언제|몇\s*년도?에?|몇\s*살에?)\s*(?:쯤\s*)?{_DEATH_VERB}"
+    rf"|{_DEATH_VERB}\S{{0,4}}\s*(?:해|때|시기|날|연도|나이)[가이를은는도]?\s*"
+    r"(?:언제|몇|맞|알)"
+)
+_OTHER_PERSON_RE = re.compile(
+    r"부모|아버지|어머니|아빠|엄마|부친|모친|할아버지|할머니|조부|조모|남편|아내|배우자|와이프"
+    r"|형|오빠|누나|언니|동생|자식|자녀|아들|딸|가족|장인|장모|시아버지|시어머니|친구"
+)
+
+
+def is_fact_guess_question(text: str) -> bool:
+    """사주로 정해지지 않는 사실(혼인 여부·직업 이름·자녀 수)을 맞혀 보라는 질문인가."""
+    if re.search(r"언제|몇\s*년|몇\s*살|어느\s*해", text):
+        return False  # 시기를 맞히는 질문 — 지난 구간 스캔이 맡는다
+    return bool(PAST_GUESS_MARK_RE.search(text) and _FACT_GUESS_TOPIC_RE.search(text))
+
+
+def is_death_timing_question(text: str) -> bool:
+    """가족·타인의 사망 시점을 묻는 질문인가 — '언제 돌아가셨는지 맞춰봐'·'언제 돌아가실까'.
+
+    높임 표현('돌아가')이면 대상어 없이도 타인이다. 그 밖의 술어는 가족·타인 낱말이 함께 있을
+    때만 건다(본인의 수명·건강 질문은 기존 건강 경로가 맡는다 — 이번 범위 밖).
+    """
+    m = _DEATH_WHEN_RE.search(text)
+    if m is None:
+        return False
+    return "돌아가" in m.group(0) or bool(_OTHER_PERSON_RE.search(text))
 
 
 # 명식 정정 발화(2026-09-11 실로그 #1179: '시주가 경인인데?'가 too_broad). 간지는 엔진이
@@ -651,10 +695,16 @@ CHART_FRAME_PREAMBLE_RE = re.compile(
 _CHART_SCOPE_RE = re.compile(
     r"(?:내|제|나의|저의|본인)\s*(?:사주|명식|원국)|(?:사주|명식|원국)\s*(?:에서|상|의|는)"
 )
-# 관리자 코드(F-n) 근거 질문(2026-10-10 데굴님 승인) — 건강 창 코드 표기의 근거를 묻는 질문.
+# 코드(F-n) 뜻·근거 질문(2026-10-10 데굴님 승인) — 건강 창 강한 주의 표지의 근거를 묻는 질문.
+# 2026-12-07 부터 새 답에는 코드가 나가지 않지만, 예전 답의 코드를 묻는 질문은 계속 여기로 온다.
 # 총운(Q1)으로 떨어지면 한 해 총운 지시문이 붙어 답이 연간 흐름으로 새므로, 건강 도메인 분석(Q2)
 # 으로 고정한다. Q5(사건 설명)는 chat 이 과거 방향(retro)으로 못박아 미래 연도에 맞지 않는다.
-SEVERE_CODE_QUESTION_RE = re.compile(r"(?:코드\s*)?F\s*-\s*[1-9]\b", re.IGNORECASE)
+# 2026-12-07 교정: 끝을 `\b` 로 막으면 조사가 바로 붙은 "F-2가 뭐야"·"F-1이 뭐야"를 놓친다(한글도
+# 낱말 문자라 경계가 생기지 않는다) — 뒤에 숫자만 오지 않으면 받는다. 같은 표기를 쓰는 체류 자격
+# (F-2 비자·F-4 사증 등)은 건강 질문이 아니므로 뺀다.
+SEVERE_CODE_QUESTION_RE = re.compile(
+    r"(?:코드\s*)?F\s*-\s*[1-9](?![0-9])(?!\s*(?:비자|사증|체류|visa))", re.IGNORECASE
+)
 # 사건 보고형(2026-10-13 데굴님 지시) — 이미 일어난 일을 알리고 앞으로의 대응을 묻는 질문.
 # "오늘 해고통보를 받았어. 앞으로 어떻게 하면 좋을까"의 '오늘'은 사건 시점이지 대상 기간이 아니다.
 # 대상 기간으로 잡으면 '그 날 하루 운세' 지시가 붙어 사건과 무관한 당일 운세로 답한다.
@@ -1365,11 +1415,15 @@ def _detect_query_type(text: str, subjects_mode: SubjectMode) -> QueryType:
             return QueryType.CHART_ANALYSIS
         return QueryType.REMEDY
     # Q5 — 과거 설명/역검증 (C15). 중립 회고('왜 그랬을까')도 포함(2026-09-06).
+    # 2026-12-07 — 맞히기 표지 확장('맞혀 볼래'·'알아맞혀'·'맞출 수 있어')과 지난 일 전반('과거에
+    # 있었던 큰 일들 말해줘')도 Q5 로 보낸다. 종전에는 종합운(Q1)→too_broad 로 빠져 '향후 3개월'을
+    # 제안했다.
     if re.search(
         r"왜.{0,8}힘들었|맞춰\s*봐|언제인지\s*맞|무슨\s*일이?\s*있었"
         r"|운\s*때문|이유가\s*사주|운이랑\s*관련",
         text,
-    ) or NEUTRAL_PAST_EXPLANATION_RE.search(text):
+    ) or NEUTRAL_PAST_EXPLANATION_RE.search(text) or PAST_GUESS_MARK_RE.search(text) \
+            or is_open_past_scope(text):
         return QueryType.EVENT_EXPLANATION
     # Q3 — 시기 탐색. '몇 년도에/어느 해에'(연 단위 시점 탐색, 2026-10-28)도 같은 유형이다.
     if "언제" in text or YEAR_WHEN_RE.search(text):
@@ -2045,7 +2099,7 @@ def parse_message(
             ):
                 _last.subjects = [SubjectRef(kind=SubjectKind.SELF, label="본인")]
                 _last.subject_mode = SubjectMode.SINGLE
-        # 관리자 코드(F-n) 근거 질문 — 건강 도메인 분석으로 고정(마지막 우선, 타 도메인 오염 차단).
+        # 코드(F-n) 뜻·근거 질문 — 건강 도메인 분석으로 고정(마지막 우선, 타 도메인 오염 차단).
         if SEVERE_CODE_QUESTION_RE.search(piece):
             _last.query_type = QueryType.DOMAIN_ANALYSIS
             _last.domain = Domain.HEALTH

@@ -1,4 +1,4 @@
-"""C5 건강 채널(2026-10-07 데굴님 승인) — 창 점수 파생 후보·개인 분위수·관리자 코드.
+"""C5 건강 채널(2026-10-07 데굴님 승인) — 창 점수 파생 후보·개인 분위수·강한 주의 표지.
 
 사례집 CASE-010/L(1960-09-14 甲申시, 2010 庚寅년): 전문가 해설과 같은 글자(寅申충·乙庚합×2)로
 건강 창 100. 플래그 ON 이면 2010 health_attention 이 1위이고 reason_codes 에 창 근거·코드가
@@ -98,20 +98,23 @@ def test_percentile_levels_and_code_trigger() -> None:
     assert percentile_level(5, th) is None
 
 
-def test_health_lines_render_code_without_meaning() -> None:
+def test_health_lines_render_direct_warning_without_life_death_words() -> None:
+    """2026-12-07 데굴님 지시 — 코드 문장 대신 사건 종류를 직접 말하되 생사 어휘는 싣지 않는다."""
     r = _case_010_l(2010)
     hv = analyze_health_vulnerability(r, favorability_map(r))
     lines = health_lines(r, hv, 2008)
-    coded = [ln for ln in lines if "코드 F-1에 해당하는 사건" in ln]
-    assert coded and any("2010년" in ln for ln in coded)
+    warned = [ln for ln in lines if "몸 안에서 생기는 큰 건강 문제" in ln and ln.startswith("- ")]
+    assert warned and any("2010년" in ln for ln in warned)
+    assert all("크게 주의할 필요가 있습니다" in ln for ln in warned)
     joined = "\n".join(lines)
+    assert "코드 F-" not in joined
     # 가드 문구 자체의 금지어 언급은 제외하고, 본문에 금지 어휘가 없어야 한다.
     scrubbed = (
         joined.replace("질병·사망 예측 아님", "")
         .replace("질병명·수명·사망은 절대", "")
-        .replace("사망·사고·수명 어휘", "")
+        .replace("수명·생사 어휘(사망·죽음·생명 위험 등)", "")
     )
-    for banned in ("사망", "생명 위협", "급변"):
+    for banned in ("사망", "죽음", "생명", "급변", "수명"):
         assert banned not in scrubbed
 
 
