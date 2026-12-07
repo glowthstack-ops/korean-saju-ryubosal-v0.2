@@ -61,6 +61,101 @@ THIS_YEAR_PATTERN = (
 THIS_YEAR_RE = re.compile(THIS_YEAR_PATTERN)
 #: C6 '지난 해'(=작년) 변형 — '지지난해'(재작년)·'지난 해외여행'은 제외한다.
 LAST_YEAR_RE = re.compile(r"작년|(?<![가-힣])지난해(?!외)|(?<![가-힣])지난\s*한\s*해")
+
+# ── 과거 확인(검증) 질문 표지 — C15 확장(2026-12-07 데굴님 승인) ──────────────
+# 사용자는 이미 지난 일을 이 풀이가 짚어 내는지로 서비스를 시험한다. 실측(검증 문형 31개): 연도를
+# 말해도 '맞춰봐'가 먼저 걸려 시점을 버리고, 'N년 전'·'2010년대'는 해석하지 못했다.
+#: 맞히기 요청 — '맞춰봐·맞혀 볼래·알아맞혀 봐·맞출 수 있어·언제였는지 알아'. '일정에 맞춰
+#: 이사'·'맞춰줘' 같은 조정의 '맞춰'는 뒤에 '보다' 요청 꼴이 없어 걸리지 않는다.
+PAST_GUESS_MARK_RE = re.compile(
+    r"맞[춰혀]\s*(?:봐|볼래|볼\s*수|보세요|보실래|보라)|알아\s*맞[춰혀히추]|맞[출힐]\s*수\s*있"
+    r"|언제인지\s*맞|언제였는지\s*(?:알|맞)|몇\s*년도?(?:였는지|인지)\s*(?:알|맞)"
+)
+#: 드러남 확인 — '그게 사주에 나와?'·'사주에 그런 게 보여?'.
+PAST_SHOWN_MARK_RE = re.compile(
+    r"사주에(?:도|서)?\s*(?:그런\s*게\s*|그게\s*)?(?:나와|나오|보여|보이|나타나|드러나|있어|있나|있니)"
+)
+#: 지난 일 전반 — '과거에 있었던 큰 일들'·'지금까지 살면서 큰 사건이 있었던 해'.
+_PAST_OPEN_SCOPE_RE = re.compile(
+    r"(?:과거|지금까지|그동안|여태|살아오면서|살아온|지나온|살면서)[^.?!]{0,16}"
+    r"(?:큰\s*일|큰\s*사건|사건|무슨\s*일|있었던\s*일|일들)"
+)
+#: 앞날을 묻는 말 — 지난 일 전반 표지가 있어도 이 말이 있으면 과거 확인 질문이 아니다
+#: ('지금까지 큰 일 없이 살았는데 앞으로 어떨까').
+_FUTURE_ASK_RE = re.compile(
+    r"앞으로|향후|이제부터|올해|내년|내후년|[될할올]까|[될할올]지|좋을까|괜찮을까|어떻게\s*(?:해|될)"
+)
+#: 지난 일을 묻는 의문 어미 — 과거형 음절(종성 ㅆ, '있'·'겠' 제외) 바로 뒤.
+_PAST_ASK_TAILS = ("을까", "을지", "는지", "던가", "나요", "어?", "어요?", "니?")
+#: C15 표지가 있어도 뒤 규칙이 해석할 시점 표현이 있으면 그 시점이 대상이다.
+_C15_OTHER_TIME_RE = re.compile(
+    r"\d{2,4}\s*년|\d{1,2}\s*월|작년|재작년|지난\s*(?:해|달|주|\d)|지난[달해주]|저번|올해|금년"
+    r"|이번\s*(?:달|해|주)|이달|어제|그제|최근\s*\d"
+)
+_YEARS_AGO_RE = re.compile(r"(?<!\d)(\d{1,2})\s*년\s*전(?!\s*부터)")
+_DECADE_YEARS_RE = re.compile(r"(?<!\d)((?:19|20)?\d0)\s*년대")
+#: 1900년대 연도 — 출생 표기('1980년생'·'1980년 11월 22일생')는 제외.
+_OLD_YEAR_RE = re.compile(r"(?<!\d)(19\d{2})\s*년(?!\s*대)(?![^.?!,]{0,10}생)")
+
+
+def is_open_past_scope(text: str) -> bool:
+    """지난 일 전반을 묻는 말인가('과거에 있었던 큰 일들 말해줘'). 앞날을 묻는 말이 있으면 제외."""
+    return bool(_PAST_OPEN_SCOPE_RE.search(text)) and not _FUTURE_ASK_RE.search(text)
+
+
+def past_verification_kind(text: str) -> str | None:
+    """과거 확인(검증) 질문의 종류 — 'guess'(맞히기)·'shown'(사주에 나오나)·'open'(지난 일 전반).
+
+    Returns:
+        해당하면 종류 문자열, 아니면 None. 여러 표지가 겹치면 guess → shown → open 순.
+    """
+    if PAST_GUESS_MARK_RE.search(text):
+        return "guess"
+    if PAST_SHOWN_MARK_RE.search(text):
+        return "shown"
+    if is_open_past_scope(text):
+        return "open"
+    return None
+
+
+def asks_about_past(text: str) -> bool:
+    """질문이 지난 일을 묻는가 — 과거 확인 표지 또는 과거형 의문 어미('있었을까'·'했는지').
+
+    'N년 전'·'2010년대'를 대상 기간으로 삼을지 가르는 데 쓴다. '3년 전에 시작한 사업이 앞으로
+    잘될까'·'3년 전에 헤어진 사람과 다시 만날 수 있을까'의 'N년 전'은 배경이지 대상이 아니다.
+    """
+    if past_verification_kind(text) is not None or "어땠" in text:
+        return True
+    for i, ch in enumerate(text):
+        if _is_past_syllable(ch) and text[i + 1:i + 5].lstrip().startswith(_PAST_ASK_TAILS):
+            return True
+    return False
+
+
+def _explicit_past_range(text: str, today: date) -> tuple[str, str, str] | None:
+    """지난 시점 표현 → (시작 연도, 끝 연도, type). 'N년 전'·'2010년대'·'1998년'.
+
+    C6(20NN년)·작년·재작년은 기존 규칙이 맡는다. 여기는 그 규칙들이 못 읽던 표현만 다룬다.
+    """
+    m = _YEARS_AGO_RE.search(text)
+    if m and 1 <= int(m.group(1)) <= 90:
+        y = str(today.year - int(m.group(1)))
+        return y, y, "relative"
+    m = _DECADE_YEARS_RE.search(text)
+    if m:
+        raw = m.group(1)
+        if len(raw) == 2:  # '90년대'·'10년대' — 올해보다 뒤가 되는 십년대는 1900년대로 읽는다.
+            lo = 2000 + int(raw)
+            if lo > today.year:
+                lo -= 100
+        else:
+            lo = int(raw)
+        if lo <= today.year:
+            return str(lo), str(min(lo + 9, today.year)), "absolute"
+    m = _OLD_YEAR_RE.search(text)
+    if m:
+        return m.group(1), m.group(1), "absolute"
+    return None
 #: C14 대운 단위 — 지금·이번·다음 대운, 대운 교운·교체(2026-10-29: '지금 대운은 어때요?'가
 #: 시점 미파싱 → too_broad 로 반려되던 결함 — '지금·요즘' 추가, '대운이 언제 바뀌어요?' 포함).
 DAEWOON_UNIT_RE = re.compile(
@@ -983,8 +1078,23 @@ def parse_time(
             life_stage=stage_hit, start=start, end=end, urgency=urgency,
         ), TimeScope.LIFE_STAGE
 
-    # C15 과거 개방형(역검증) — "언제인지 맞춰봐", "왜 힘들었을까".
-    if re.search(r"맞춰\s*봐|왜\s*힘들었|언제인지\s*맞", text):
+    # C15 과거 개방형(역검증) — "언제인지 맞춰봐", "왜 힘들었을까", "과거에 있었던 큰 일들".
+    # 2026-12-07: 표지가 있어도 시점을 말했으면 그 시점이 대상이다("2019년에 안 좋은 일이
+    # 있었는데 뭔지 맞춰봐"가 2019를 버리고 올해 달로 답하던 결함). 'N년 전'·'2010년대'·'1998년'은
+    # 지난 일을 묻는 질문에서만 대상으로 읽고, 그 밖의 시점 표현은 뒤 규칙에 넘긴다. 시점이 끝내
+    # 없으면 C14 앞에서 개방형으로 돌려준다.
+    c15_open = bool(
+        PAST_GUESS_MARK_RE.search(text) or re.search(r"왜\s*힘들었", text)
+        or is_open_past_scope(text)
+    )
+    if c15_open or asks_about_past(text):
+        past_rng = _explicit_past_range(text, today)
+        if past_rng is not None:
+            return TimeRange(
+                type=past_rng[2], granularity=Granularity.YEAR,
+                start=past_rng[0], end=past_rng[1], urgency=urgency,
+            ), TimeScope.PAST
+    if c15_open and not _C15_OTHER_TIME_RE.search(text):
         return TimeRange(
             type="open_when", granularity=Granularity.YEAR, urgency=urgency,
         ), TimeScope.PAST
@@ -1453,6 +1563,12 @@ def parse_time(
             type="absolute", granularity=Granularity.YEAR, start=year_key, end=year_key,
             urgency=urgency,
         ), TimeScope.MID_TERM
+
+    # C15 표지는 있는데 위 규칙이 시점을 못 읽었으면 개방형 과거로 돌려준다(2026-12-07).
+    if c15_open:
+        return TimeRange(
+            type="open_when", granularity=Granularity.YEAR, urgency=urgency,
+        ), TimeScope.PAST
 
     # C14 대운 단위 — 명시 시점(연·월·상대 기간·나이) 규칙 **뒤**에 둔다(2026-10-30 점검: '지금
     # 대운이 안 좋은데 내년엔?'·'2030년 3월에 대운이 바뀌나요?'가 내년·2030-03 을 잃고 대운 단위로

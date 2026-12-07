@@ -9,8 +9,9 @@ health_attention 후보는 창 점수에서 파생하고, 기존 규칙 후보�
 - 후보 생성 임계는 창 ≥30. 표시 점수는 창 30→45, 100→95 로 선형 사상.
 - 월 후보는 그 달 창 ≥30 이고 (그 해 세운 창이 본인 p85 이상이거나 월 창 ≥60)일 때만 —
   과다 경고 억제.
-- 사망·질병 어휘를 만들지 않는다. 비밀 코드(C5-4)는 `health_vulnerability.severe_event_code` 가
-  따로 다루며 reason_codes 에 `HEALTH_CODE:F-n` 으로만 실린다(의미 미포함).
+- 수명·생사 어휘를 만들지 않는다. 강한 주의 표지(C5-4)는 `health_vulnerability.severe_event_code`
+  가 따로 다루며 reason_codes 에는 내부 식별자 `HEALTH_CODE:F-n` 으로만 실린다. 사용자에게 보이는
+  문장(사건 종류 직접 표기, 2026-12-07)은 `structural_context.health_lines` 가 싣는다.
 """
 
 from __future__ import annotations
