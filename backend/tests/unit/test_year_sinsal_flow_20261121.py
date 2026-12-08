@@ -270,7 +270,7 @@ def _simple(d: dt.date) -> dict:
 
 
 def test_daily_version_boundary() -> None:
-    assert DICT_VERSION == "dict.v1.25" and DICT_VERSION_BEFORE_LUCK_SINSAL == "dict.v1.23"
+    assert DICT_VERSION == "dict.v1.26" and DICT_VERSION_BEFORE_LUCK_SINSAL == "dict.v1.23"
     assert LUCK_SINSAL_EFFECTIVE_FROM == dt.date(2026, 11, 23)
     assert active_dict_version(LUCK_SINSAL_EFFECTIVE_FROM) == "dict.v1.24"
     before = LUCK_SINSAL_EFFECTIVE_FROM - dt.timedelta(days=1)
@@ -359,9 +359,10 @@ def test_daily_board_lines_appear_only_when_branch_is_storage() -> None:
     # 丑월(세운은 아직 午): 이번 달 줄 60일주 전부, 올해 줄에는 없다.
     assert len(month_notes(jan)) == 60 and all(lead_m in n for n in month_notes(jan))
     assert not any(lead_y in n for n in year_notes(jan))
-    # 未년 寅월: 올해 줄 60일주 전부 + 조건 줄 4개 추가, 이번 달 줄에는 없다.
+    # 未년 寅월: 올해 줄 60일주 전부 + 조건 줄 4개 추가, 이번 달 줄에는 없다. 기본 조건 줄은 6개다
+    # (dict.v1.26 §45-4 — 누르는/키우는 기운 줄 두 개가 더해졌다. 11/23 계약은 4개 그대로).
     assert len(year_notes(mar)) == 60 and all(lead_y in n for n in year_notes(mar))
-    assert all(len(f.conditions) == 8 for f in mar.year_flow)
+    assert all(len(f.conditions) == 10 for f in mar.year_flow)
     assert not any(lead_m in n for n in month_notes(mar))
 
 

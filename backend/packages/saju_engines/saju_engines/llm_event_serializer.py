@@ -165,6 +165,12 @@ _CONTENT_LABELS = frozenset({
     "문서 교체 자극(기존 계약·문서를 깨고 갈아타는 흐름)",
     "문서 동요(받치는 힘 약함 — 성사보다 흔들림·지연 배경)",
 })
+#: 접두어 대조 순서 — 긴 접두어부터. 표에 적힌 순서대로 대조하면 `格_운파격` 이
+#: `格_운파격_구응손상` 을 가려 구응 손상이 "원국 구응 없음" 라벨로 나갔다(2026-12-08 교정).
+#: 길이가 같은 접두어끼리는 서로의 접두어가 될 수 없으므로 표 순서를 그대로 둔다.
+_REASON_PREFIXES_LONGEST_FIRST: tuple[str, ...] = tuple(
+    sorted(_REASON_PREFIX_KO, key=len, reverse=True)
+)
 INTERNAL_JARGON_LABELS: tuple[str, ...] = tuple(
     ko
     for ko in dict.fromkeys(_REASON_PREFIX_KO.values())
@@ -247,8 +253,9 @@ def reason_codes_ko(reason_codes: list[str]) -> list[str]:
             if pair_label not in out:
                 out.append(pair_label)
             continue
-        for prefix, ko in _REASON_PREFIX_KO.items():
+        for prefix in _REASON_PREFIXES_LONGEST_FIRST:
             if code.startswith(prefix):
+                ko = _REASON_PREFIX_KO[prefix]
                 if ko not in out:
                     out.append(ko)
                 break

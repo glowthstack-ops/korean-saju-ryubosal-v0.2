@@ -134,7 +134,12 @@ def _stem_common_line(
         if stem_stage:
             parts.append(stem_stage[str(twelve_unseong(day_master, month_branch))])
         year_group = _GROUP[_sipseong(day_master, Stem(ctx.year_stem))]
-        if year_group in (stem_group, branch_group):
+        if layer.get("year_surge") and _simple.is_surge_month(
+            day_master, Stem(ctx.year_stem), Branch(ctx.year_branch), month_stem, month_branch,
+        ):
+            # v1.26(§45-2): 쏠림 달 — 세운·월운 네 글자가 모두 인성·비겁. 겹침·연결 문장 대신 쓴다.
+            parts.append(layer["year_surge"][year_group])
+        elif year_group in (stem_group, branch_group):
             parts.append(layer["year_overlap"])
         elif layer.get("year_link"):
             # v1.22(§34): 올해 흐름(세운 천간 군) 위에서 이번 달(월운 천간 군)이 하는 일 — 한 문장.
@@ -362,6 +367,15 @@ def year_flow(
             _simple.year_phase_lines(stem, year_stem, simple, peak_passed=peak_passed)
             if extended else []
         )
+        # v1.26(§45-2): 쏠림 달 한 줄 — 그 해에 있을 때만. 이미 지난 달이면 과거형.
+        surge = _simple.year_surge_line(
+            stem, year_stem, year_branch, simple,
+            passed=_simple.surge_passed(
+                Branch(ctx.month_branch), _simple.surge_months(stem, year_stem, year_branch),
+            ),
+        )
+        if surge:
+            phase = [*phase, surge]
         notes = [
             DailyMonthIljuFlow(
                 ilju=f"{ilju_stem.value}{ilju_branch.value}",

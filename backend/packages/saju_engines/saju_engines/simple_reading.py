@@ -21,6 +21,8 @@ from typing import Any
 from saju_shared_types.constants import (
     BRANCH_CLASHES,
     BRANCH_KO,
+    CONTROLS,
+    GENERATES,
     PUNISHMENT_MUTUAL,
     PUNISHMENT_TRIPLES,
     SELF_PUNISHMENT,
@@ -255,6 +257,92 @@ def strong_months(day_master: Stem, year_stem: Stem) -> list[tuple[int, str]]:
         if sg == _GROUP_OF[branch_god_name(day_master, m_branch)]:
             out.append((month_no, sg))
     return out
+
+
+#: 기운이 '나'에게 고이는 십성군 — 나를 낳는 기운(인성)과 나와 같은 기운(비겁).
+_SELF_GROUPS: frozenset[str] = frozenset({"인성", "비겁"})
+
+
+def is_surge_month(
+    day_master: Stem, year_stem: Stem, year_branch: Branch, month_stem: Stem, month_branch: Branch,
+) -> bool:
+    """쏠림 달인가 — 세운 천간·지지 본기와 월운 천간·지지 본기 **네 글자가 모두 인성·비겁**.
+
+    2026-12-08 점검(docs/17 §45): 올해 단식 원문이 戊·己 일간의 丙午년 가운데 10월(戊戌월)만
+    '아팠거나 의욕 바닥·하던 일 정지'로 꼽은 구조다 — 세운 두 글자가 인성, 월운 두 글자가 비겁이라
+    받는 기운과 내 기운만 겹치고 쓰는 쪽(식상·재성·관성) 글자가 하나도 없다. 같은 해 열두 달 가운데
+    戊戌월만 이 조건을 채운다. 60갑자 × 10일간 × 12달 전수에서 190/7,200(2.64%).
+    세운 지지와의 합(午戌 반합)은 조건에 넣지 않았다 — 네 글자 조건만으로 원문의 달이 정해진다.
+    """
+    groups = (
+        _GROUP_OF[ten_god_name(day_master, year_stem)],
+        _GROUP_OF[branch_god_name(day_master, year_branch)],
+        _GROUP_OF[ten_god_name(day_master, month_stem)],
+        _GROUP_OF[branch_god_name(day_master, month_branch)],
+    )
+    return all(g in _SELF_GROUPS for g in groups)
+
+
+def surge_months(
+    day_master: Stem, year_stem: Stem, year_branch: Branch,
+) -> list[tuple[int, Branch]]:
+    """그 해의 쏠림 달 — (양력 월 번호, 월운 지지), 절기 연도 순(寅월 → 丑월). 없으면 빈 목록."""
+    return [
+        (month_no, m_branch)
+        for m_stem, m_branch, month_no in month_ganji_of_year(year_stem)
+        if is_surge_month(day_master, year_stem, year_branch, m_stem, m_branch)
+    ]
+
+
+def surge_passed(month_branch: Branch, months: list[tuple[int, Branch]]) -> bool:
+    """오늘 월운 지지가 그 세운의 쏠림 달을 **모두** 지났는가(절기 순 寅 → 丑 — 양력 달 아님)."""
+    if not months:
+        return False
+    order = [b for _e, branches, _m in _SEASONS for b in branches]
+    return order.index(month_branch) > max(order.index(b) for _m, b in months)
+
+
+def surge_passed_on(
+    today: date, year: int, day_master: Stem, year_stem: Stem, year_branch: Branch,
+) -> bool:
+    """오늘이 그 세운 안에 있고 쏠림 달이 이미 지났는가 — 지났으면 그 문장만 과거형으로 쓴다.
+
+    오늘이 다른 세운이면(내년·작년 질문) False 다(`year_phase_passed_on` 과 같은 규칙).
+    """
+    from saju_engines.daily_ilju_fortune import build_day_context  # 지연 import — 순환 회피
+
+    ctx = build_day_context(today)
+    if (ctx.year_stem, ctx.year_branch) != (year_stem.value, year_branch.value):
+        return False
+    if abs(today.year - year) > 1:  # 60년 뒤 같은 간지
+        return False
+    return surge_passed(
+        Branch(ctx.month_branch), surge_months(day_master, year_stem, year_branch),
+    )
+
+
+def year_surge_line(
+    day_master: Stem,
+    year_stem: Stem,
+    year_branch: Branch,
+    simple: dict[str, Any],
+    *,
+    scope: str = "올해",
+    passed: bool = False,
+    brief: bool = False,
+) -> str | None:
+    """그 해의 쏠림 달 문장(§45-2) — 쏠림 달이 없는 해·과거 계약(`year_surge` 없음)은 None.
+
+    문장은 세운 천간 십성군(인성·비겁)별 사전 원문이다. `brief` 면 패널 요약용 짧은 한 문장
+    (`year_surge_brief`). `passed` 면 과거형으로 바꾼다(`speech_style.to_past`).
+    """
+    pool = simple.get("year_surge_brief" if brief else "year_surge")
+    months = surge_months(day_master, year_stem, year_branch)
+    if not pool or not months:
+        return None
+    group = _GROUP_OF[ten_god_name(day_master, year_stem)]
+    line = str(pool[group]).format(this=scope, months=months_label([m for m, _b in months]))
+    return _past(line) if passed else line
 
 
 def peak_month_line(
@@ -738,9 +826,76 @@ def year_condition_lines(
         f"{str(cond['excess_lead']).format(elements=elements)} "
         f"{str(cond['excess']).format(this=scope)}"
     )
+    # 그 해 기운이 누르는/키우는 기운이 많은 명식(§45-3, dict.v1.26) — 과거 계약은 줄 없음.
+    lines += year_pressure_lines(day_master, year_stem, year_branch, cond, scope=scope)
     # 띠별 12신살 흐름(§37, dict.v1.24) — 문장이 있는 해(辰戌丑未)에만 네 줄.
     lines += year_zodiac_lines(year_branch, simple, scope=scope)
     return lines
+
+
+def _pressure_pairs(
+    year_stem: Stem, year_branch: Branch, relation: dict[Element, Element],
+) -> list[tuple[Element, Element]]:
+    """(그 해에 들어오는 오행, 그 오행이 `relation` 으로 닿는 오행) — 닿는 쪽이 그 해 오행이면 뺀다.
+
+    그 해에 함께 들어오는 오행(예: 丁未년의 土)은 '이미 많은 기운' 줄(`excess`)이 다루므로 여기서
+    다시 말하지 않는다.
+    """
+    sources = year_elements(year_stem, year_branch)
+    return [(e, relation[e]) for e in sources if relation[e] not in sources]
+
+
+def year_pressure_lines(
+    day_master: Stem,
+    year_stem: Stem,
+    year_branch: Branch,
+    cond: dict[str, Any],
+    *,
+    scope: str,
+    present: list[str] | tuple[str, ...] | None = None,
+    male: bool = False,
+) -> list[str]:
+    """그 해 기운이 **누르는(극)** / **키우는(생)** 기운이 많은 명식의 조건 줄(§45-3).
+
+    올해 단식 원문 "금다자는 아프기 매우 쉬운 운 … 화용신인데 왜 이래요" — 필요한 기운이어도 많은
+    기운을 과하게 누르면 몸이 먼저 상한다는 관찰을 옮긴다. 건강 부위는 원문이 말한 조합(火 → 金)에만
+    적고(`overcome_health`), 다른 조합은 부위 없이 일반 문장만 싣는다 — 원문에 없는 부위를 지어내지
+    않는다. 키우는 쪽(`feed`)은 같은 구조를 뒤집은 응용분이다.
+
+    Args:
+        cond: 사전의 `simple_layer.year_cond`. `overcome`·`feed` 키가 없으면(v1.25 이하) 빈 목록.
+        present: None 이면 패널용 조건문("○ 기운이 많은 명식이면 …"). 값을 주면 엔진이 과다로 확인한
+            오행(한자) 목록으로 보고 **해당하는 쌍만** "이 명식은 ○ 기운이 많아, …"로 싣는다.
+        male: 남성 명식이면 여성 질환 부위를 뺀 건강 문장을 쓴다(채팅·테마 전용 — 패널은 성별을
+            모르므로 전부 적는다).
+    """
+    out: list[str] = []
+    for key, relation in (("overcome", CONTROLS), ("feed", GENERATES)):
+        body = cond.get(key)
+        if not body:
+            continue
+        pairs = _pressure_pairs(year_stem, year_branch, relation)
+        if present is not None:
+            pairs = [(s, t) for s, t in pairs if t.value in present]
+        if not pairs:
+            continue
+        targets = _elements_label([t for _s, t in pairs])
+        sources = _elements_label([s for s, _t in pairs])
+        lead = (
+            str(cond[f"{key}_lead"]).format(targets=targets)
+            if present is None else f"이 명식은 {targets} 기운이 많아,"
+        )
+        parts = [lead, str(body).format(this=scope, sources=sources)]
+        for source, target in pairs if key == "overcome" else ():
+            health = (cond.get("overcome_health") or {}).get(f"{source.value}>{target.value}")
+            if not health:
+                continue
+            parts.append(str(health["male" if male else "all"]))
+            if STEM_ELEMENT[day_master].value in health.get("focus_elements", ()):
+                stem = f"{STEM_KO[day_master]}({day_master.value})"
+                parts.append(str(health["focus"]).format(stem=stem))
+        out.append(" ".join(parts))
+    return out
 
 
 def year_condition_hits(
@@ -753,6 +908,7 @@ def year_condition_hits(
     excessive_elements: list[str] | tuple[str, ...] = (),
     roles: dict[str, str] | None = None,
     scope: str = CHAT_YEAR_SCOPE,
+    male: bool = False,
 ) -> list[str]:
     """채팅·테마용 조건 줄 — 엔진이 이 명식에서 **확인한 항목만** 싣는다(§31-4).
 
@@ -762,6 +918,8 @@ def year_condition_hits(
       `SIMPLE_READING_DIRECTION_RULE` 이 맡는다).
     - 과다: 그 해에 들어오는 오행(천간·지지 본기)이 엔진의 과다 오행(`excessive_elements`)에
       있을 때.
+    - 눌리는/커지는 과다(§45-3, dict.v1.26): 그 해 오행이 극하거나 생하는 오행이 엔진의 과다 오행에
+      있을 때(`year_pressure_lines`). `male` 이면 건강 문장에서 여성 질환 부위를 뺀다.
     - 필요한 기운(용희신)·지지 충형은 싣지 않는다 — 운 줄의 역할 표기와 관계 계층 블록이 이미
       엔진 확정값으로 전달하며, 같은 사실을 두 표현으로 주면 감사와 어긋난다.
 
@@ -792,6 +950,10 @@ def year_condition_hits(
             f"이 명식은 {_elements_label(excess)} 기운이 이미 많아, "
             f"{str(cond['excess']).format(this=scope)}"
         )
+    out += year_pressure_lines(
+        day_master, year_stem, year_branch, cond,
+        scope=scope, present=tuple(excessive_elements), male=male,
+    )
     return out
 
 
@@ -911,6 +1073,16 @@ def simple_reference_line(
         parts.extend(
             year_phase_lines(dm, stem, simple, scope=CHAT_YEAR_SCOPE, peak_passed=passed)
         )
+        # 쏠림 달(§45-2, dict.v1.26) — 그 해에 있을 때만 한 줄. 올해 질문에서 이미 지났으면 과거형.
+        surge = year_surge_line(
+            dm, stem, branch, simple, scope=CHAT_YEAR_SCOPE,
+            passed=(
+                not past and today is not None and year is not None
+                and surge_passed_on(today, year, dm, stem, branch)
+            ),
+        )
+        if surge:
+            parts.append(surge)
         if year is not None and span:
             parts.append(
                 year_span_line(dm, year, simple, scope=CHAT_YEAR_SCOPE, year_branch=branch)
@@ -1025,9 +1197,12 @@ def link_scoped(sentence: str) -> str:
 
 def year_month_link(
     day_master: Stem, year_stem: Stem, month_stem: Stem, month_branch: Branch,
-    month_layer: dict[str, Any],
+    month_layer: dict[str, Any], *, year_branch: Branch | None = None,
 ) -> str | None:
     """세운×월운 연결 한 문장(§34-2 규칙 그대로) — 지시어는 '이 해·이 달'.
+
+    `year_branch` 를 주고 그 달이 쏠림 달(`is_surge_month`)이면 겹침·순서쌍 문장 대신 쏠림 달 문장
+    (`month_layer.year_surge`, §45-2)을 쓴다 — 사전에 키가 없으면(v1.25 이하) 종전 그대로다.
 
     세운 천간 군이 월운 천간·지지 군과 같으면 겹침 문장(`year_overlap`), 아니면 순서쌍 문장
     (`year_link["{세운 군}>{월운 천간 군}"]`). 그 달이 그 세운의 열두 달(월건법)에 들지 않으면
@@ -1044,6 +1219,11 @@ def year_month_link(
     year_group = _GROUP_OF[ten_god_name(day_master, year_stem)]
     stem_group = _GROUP_OF[ten_god_name(day_master, month_stem)]
     branch_group = _GROUP_OF[branch_god_name(day_master, month_branch)]
+    surge = month_layer.get("year_surge")
+    if surge and year_branch is not None and is_surge_month(
+        day_master, year_stem, year_branch, month_stem, month_branch,
+    ):
+        return link_scoped(str(surge[year_group]))
     if year_group in (stem_group, branch_group):
         return link_scoped(str(month_layer["year_overlap"]))
     return link_scoped(str(links[f"{year_group}>{stem_group}"]))
@@ -1057,7 +1237,9 @@ def _month_link_for(
     parsed = _parse_ganji(year_ganji)
     if parsed is None or month_layer is None:
         return None
-    return year_month_link(day_master, parsed[0], month_stem, month_branch, month_layer)
+    return year_month_link(
+        day_master, parsed[0], month_stem, month_branch, month_layer, year_branch=parsed[1],
+    )
 
 
 def _past(text: str) -> str:
@@ -1111,7 +1293,9 @@ def year_month_simple_lines(
             continue
         m_stem, m_branch = parsed
         y_stem = year_stem_of(year)
-        link = year_month_link(dm, y_stem, m_stem, m_branch, month_layer)
+        link = year_month_link(
+            dm, y_stem, m_stem, m_branch, month_layer, year_branch=year_branch_of(year),
+        )
         if link is None:
             continue
         gone = past_before is not None and label < past_before

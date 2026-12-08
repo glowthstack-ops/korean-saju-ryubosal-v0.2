@@ -100,7 +100,7 @@ def _hidden_only_leg_notes(pid: str, main_tgs: frozenset[str] | None) -> list[st
 _STORAGE_CLASH_PAIRS = (("辰", "戌"), ("丑", "未"))  # 묘고 충 지지쌍(충개고)
 _STORAGE_PUNISH_PAIRS = (("丑", "戌"), ("戌", "未"))  # 묘고 형 지지쌍(충이 아닌 쌍 — 약한 개고)
 _COMPILED_DEFAULT = Path(__file__).resolve().parents[3] / "compiled"
-STRUCTURE_PATTERNS_VERSION = "1.4.1"  # 1.4.1: 살중용인·살중용식 문구를 관살 전체로(2026-12-08)
+STRUCTURE_PATTERNS_VERSION = "1.4.2"  # 1.4.2: 식신견관(정관격 원국 파격) 항목(2026-12-08)
 #: 살중(殺重) 계열 — 관살 전체의 압력으로 서는 패턴(드러난 편관이 없을 수 있다).
 _SALJUNG_IDS: frozenset[str] = frozenset({"SALJUNG_YONGIN", "SALJUNG_YONGSIK"})
 #: 살중 계열이 편관 없이 섰을 때 근거 줄에 붙는 문구(화면 근거 — 판정·세기 불변).
@@ -132,6 +132,9 @@ _FAILURE_TO_PID: dict[str, str] = {
     "killing_uncontrolled": "GWANSAL_MUJE",
     "resource_overload": "INDA_SINYAK",
     "officer_combined_away": "HAPGEO",
+    # 정관격 전용(2026-12-08) — 운 쪽은 운파격 규칙표(格_운파격_식신견관)가 맡으므로 성립 조건표
+    # (pattern_conditions)·운 상태 판정에는 넣지 않는다(다른 격의 식신+정관은 파격이 아니다).
+    "shiksin_attacks_officer": "SIKSIN_GYEONGWAN",
 }
 
 # 파격이 '구제(rescued)'되면 파생되는 제어/통관 패턴 (rescue_evidence 부분일치, ""=무조건).

@@ -18,6 +18,7 @@ _DICT = Path(__file__).resolve().parents[2] / "dictionaries" / "daily_fortune"
 _SKIP_META = {
     "since", "decision_ref", "note", "group_axes", "god_axes",
     "season_tone", "strength_lead", "excess_lead", "lead", "zodiac",
+    "overcome_lead", "feed_lead", "focus_elements",  # 조건 줄 머리 구절·오행 키(§45-4)
 }
 _NO_ENDING_OK = ("늦게", "짧게", "꼼꼼히", "—")
 
