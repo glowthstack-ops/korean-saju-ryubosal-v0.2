@@ -21,6 +21,9 @@ luck_cycles 월 등급)가 적용한다. 점수·사건 종류·순위는 바꾸
   본기)에 없으면 '대립을 중재할 기운 부재'.
 - 구응 손상: 運破格(luck_geok_break)에서 구응이 있다고 본 원국 십성 글자를 운 지지가 충하거나 운
   천간이 합거로 묶으면, 그 구응은 작동하지 않는 것으로 본다(→ 소비처가 '경향'을 '파격'으로 격상).
+- 원국 구응 묶임(2026-12-08, 서술 표지): 원국 천간에 격의 병(파격 십성)과 약(구응 십성)이 이미
+  함께 드러나 있을 때, 운 천간이 천간의 약을 전부 합으로 묶는 경우. 운이 병을 들고 오지 않아도
+  원국의 병이 드러나기 쉬운 기간이다. 점수 규칙이 아니다 — 근거 코드와 문구만 남긴다.
 - 특수격 역행: 원국이 특수격(전왕/종격, override)일 때 그 흐름을 거스르는 오행이 운으로 들어오면
   '성립 조건 파괴 경향'. 전왕격은 전왕 오행을 극하는 운, 종격은 일간을 돕는 운(비겁·인성).
   화기격(化氣格)은 化神 정보가 별도 경로라 이번 범위에서 제외한다.
@@ -43,7 +46,7 @@ from saju_shared_types.enums import Branch, Element, Stem
 from saju_shared_types.pillars import FourPillarsResult
 
 from ..relations.hap_modes import resolve_stem_hap
-from .luck_geok_break import LuckGeokBreak, geok_break
+from .luck_geok_break import LuckGeokBreak, break_rules_for, geok_break
 
 _USEFUL = {"용신", "희신"}
 _UNFAVORABLE = {"기신", "구신"}
@@ -64,6 +67,10 @@ class LuckStructureFlags:
     chunggeun_unfavorable: bool = False  # 기·구신 천간의 뿌리가 충 → 흉 정리(길)
     tonggwan_absent: str = ""  # '運木↔일간土 통관 火 부재'
     rescue_damaged: tuple[str, ...] = ()  # 구응이 손상된 運破格 구조 이름('비겁쟁재' 등)
+    # 원국에 병·약이 함께 드러나 있는데 운 천간이 천간의 약(구응)을 합으로 묶는 구조 이름 —
+    # **서술 표지 전용**(2026-12-08 데굴님 결정). 점수·감점·위험 증폭에 쓰는 rescue_damaged 와
+    # 섞지 않는다(실사건 대조 표본이 대상 2명뿐이라 점수 규칙으로 올리지 않았다).
+    natal_rescue_bound: tuple[str, ...] = ()
     special_breach: str = ""  # '종재격 역행(비겁 土 유입)'
     notes: tuple[str, ...] = ()
 
@@ -73,6 +80,7 @@ class LuckStructureFlags:
         return bool(
             self.luck_gaedu or self.luck_jeolgak or self.chunggeun or self.tonggwan_absent
             or self.rescue_damaged or self.special_breach or self.natal_gaedu_jeolgak
+            or self.natal_rescue_bound
         )
 
 
@@ -237,6 +245,47 @@ def resolve_luck_structure_flags(
                     f"구응 손상 — {b.pattern}의 구응({b.rescue_evidence})이 운 충·합거로 작동 불가"
                 )
 
+    # ── 원국 구응 묶임(서술 표지) ─────────────────────────────────────────
+    # 위 '구응 손상'은 운이 파격 십성을 들고 올 때만 본다. 여기서는 원국 천간에 병(파격 십성)과
+    # 약(구응 십성)이 이미 함께 드러나 있고, 운 천간이 그 천간 구응을 **전부** 합으로 묶는 경우를
+    # 표지로만 남긴다 — 예: 정관격에서 식신을 누르던 편인이 운 천간과 합으로 묶이면 식신이 정관을
+    # 치기 쉬워진다. 천간 기준이며 지지 본기에 남은 구응은 근거 문구에 함께 적는다.
+    rescue_bound: list[str] = []
+    if geok_name:
+        stem_tg: list[tuple[str, str]] = []  # 원국 천간(일간 제외) (십성, 글자)
+        branch_tg: list[tuple[str, str]] = []  # 원국 지지 본기 (십성, 글자)
+        for pos, pil in pillar_items:
+            if pil is None:
+                continue
+            if pos != "day":
+                stem_tg.append((str(ten_god(dm, Stem(pil.stem))), pil.stem))
+            hidden = main_hidden_stem(Branch(pil.branch))
+            branch_tg.append((str(ten_god(dm, hidden)), pil.branch))
+        luck_bound: set[str] = set()
+        try:
+            for r in resolve_stem_hap(pillars, favorability, luck_stems=[luck_stem]):
+                if r.luck_origin and r.hap_mode == "bind" and r.direction == "away":
+                    luck_bound.update(a.stem for a in r.affected if a.stem != luck_stem)
+        except (KeyError, ValueError):
+            pass
+        for break_tgs, rescue_tgs, pattern in break_rules_for(geok_name) if luck_bound else ():
+            if pattern in damaged or pattern in rescue_bound:
+                continue
+            if not any(tg in break_tgs for tg, _ch in stem_tg):
+                continue
+            stem_rescuers = [(tg, ch) for tg, ch in stem_tg if tg in rescue_tgs]
+            if not stem_rescuers or any(ch not in luck_bound for _tg, ch in stem_rescuers):
+                continue
+            rescue_bound.append(pattern)
+            bound_txt = "·".join(dict.fromkeys(f"{ch}({tg})" for tg, ch in stem_rescuers))
+            left = "·".join(
+                dict.fromkeys(f"{ch}({tg})" for tg, ch in branch_tg if tg in rescue_tgs)
+            )
+            notes.append(
+                f"원국 구응 묶임 — {pattern}을 막던 천간 {bound_txt}이 운 {luck_stem}과 합으로 묶임"
+                + (f"(지지 본기 구응 {left} 남음)" if left else "(지지 본기 구응 없음)")
+            )
+
     # ── 특수격 역행 ───────────────────────────────────────────────────────
     breach = ""
     if special_pattern and special_pattern.get("override"):
@@ -262,6 +311,7 @@ def resolve_luck_structure_flags(
         chunggeun_unfavorable=ch_unfav,
         tonggwan_absent=tonggwan,
         rescue_damaged=tuple(dict.fromkeys(damaged)),
+        natal_rescue_bound=tuple(rescue_bound),
         special_breach=breach,
         notes=tuple(notes),
     )

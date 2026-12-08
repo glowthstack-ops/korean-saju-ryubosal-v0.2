@@ -1444,7 +1444,7 @@
         "ZHENGYIN"
       ],
       "evidence": [
-        "편관(칠살) 과중",
+        "관살(정관·편관) 과중",
         "인성으로 화살(통관)"
       ],
       "domain_hints": [
@@ -1465,7 +1465,7 @@
       ],
       "detector_source": "adapter:killing_overwhelms_weak(인성 구제)",
       "llm_usage": "explanation_tag_only",
-      "llm_tag": "살중용인: 압박(편관)이 클수록 문서·학습·후견(인성)으로 화살하는 구조 — 자격·공부·보호장치가 관건",
+      "llm_tag": "살중용인: 압박(관살)이 클수록 문서·학습·후견(인성)으로 화살하는 구조 — 자격·공부·보호장치가 관건",
       "classical_note": null,
       "aliases": []
     },
@@ -1482,7 +1482,7 @@
         "SHISHEN"
       ],
       "evidence": [
-        "편관(칠살) 과중",
+        "관살(정관·편관) 과중",
         "식신으로 제살"
       ],
       "domain_hints": [
@@ -1503,7 +1503,7 @@
       ],
       "detector_source": "adapter:killing_overwhelms_weak(식신 구제)",
       "llm_usage": "explanation_tag_only",
-      "llm_tag": "살중용식: 압박(편관)이 클수록 실력·기술(식신)로 제살하는 구조 — 전문성·실무 능력으로 돌파",
+      "llm_tag": "살중용식: 압박(관살)이 클수록 실력·기술(식신)로 제살하는 구조 — 전문성·실무 능력으로 돌파",
       "classical_note": null,
       "aliases": []
     },
@@ -5651,6 +5651,6 @@
       "aliases": []
     }
   ],
-  "compiled_at": "2026-10-27T08:00:38.386255+00:00",
-  "snapshot_version": "1.4.0"
+  "compiled_at": "2026-12-08T03:50:07.249916+00:00",
+  "snapshot_version": "1.4.1"
 }

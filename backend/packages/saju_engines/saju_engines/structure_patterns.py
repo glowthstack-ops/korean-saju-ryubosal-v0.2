@@ -100,7 +100,11 @@ def _hidden_only_leg_notes(pid: str, main_tgs: frozenset[str] | None) -> list[st
 _STORAGE_CLASH_PAIRS = (("辰", "戌"), ("丑", "未"))  # 묘고 충 지지쌍(충개고)
 _STORAGE_PUNISH_PAIRS = (("丑", "戌"), ("戌", "未"))  # 묘고 형 지지쌍(충이 아닌 쌍 — 약한 개고)
 _COMPILED_DEFAULT = Path(__file__).resolve().parents[3] / "compiled"
-STRUCTURE_PATTERNS_VERSION = "1.4.0"  # 1.4.0: 조토불생금·습토회화 + 상생 기능어(2026-10-27)
+STRUCTURE_PATTERNS_VERSION = "1.4.1"  # 1.4.1: 살중용인·살중용식 문구를 관살 전체로(2026-12-08)
+#: 살중(殺重) 계열 — 관살 전체의 압력으로 서는 패턴(드러난 편관이 없을 수 있다).
+_SALJUNG_IDS: frozenset[str] = frozenset({"SALJUNG_YONGIN", "SALJUNG_YONGSIK"})
+#: 살중 계열이 편관 없이 섰을 때 근거 줄에 붙는 문구(화면 근거 — 판정·세기 불변).
+NO_REVEALED_KILLING_NOTE = "드러난 편관(칠살) 없음 — 정관이 겹쳐 생긴 압박"
 
 
 @lru_cache(maxsize=8)
@@ -409,6 +413,11 @@ def detect_structure_patterns(
         # 다리 세력이 지장간(중기·여기)에서만 온 성립은 그 사실을 근거 줄에 밝힌다(2026-11-21 —
         # 판정은 그대로, 드러난 글자가 없는 십성을 있는 글자처럼 서술하지 않게).
         ev += _hidden_only_leg_notes(pid, main_tgs)
+        # 살중(殺重)은 관살 전체의 압력으로 선다(pattern_conditions). 드러난 편관이 없는 원국은
+        # 정관이 겹친 경우라 그 사실을 근거 줄에 밝힌다(2026-12-08 — 없는 편관을 있는 글자처럼
+        # 서술하지 않게. 판정은 그대로).
+        if pid in _SALJUNG_IDS and main_tgs is not None and "편관" not in main_tgs:
+            ev.append(NO_REVEALED_KILLING_NOTE)
         out.append(
             DetectedPattern(
                 pattern_id=entry.pattern_id,

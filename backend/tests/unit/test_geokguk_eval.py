@@ -12,7 +12,7 @@ _DAMAGE_TYPES = {
     "wealth_overwhelms_weak", "pyeonin_dosik", "bigyeob_jaengjae",
     "chung_month_branch", "void_month_branch",
     "killing_uncontrolled", "resource_overload", "shanggwan_unguided",
-    "officer_combined_away",
+    "officer_combined_away", "shiksin_attacks_officer",
 }
 
 
