@@ -6,8 +6,9 @@
 
 이 모듈은 판정만 한다(가중치는 소비처: event_engine_v2 favorability 감점). 점수·순위 불변.
 격별 파격·구응 표는 geokguk_eval._detect_failures의 원국 규칙(상관견관·관살혼잡·비겁쟁재·
-재극인·편인도식·재생살)을 운 유입 관점으로 옮긴 것이며, 여기 없는 격(건록·양인·특수격)은 판정하지
-않는다(보수적).
+재극인·편인도식·재생살·식신견관)을 운 유입 관점으로 옮긴 것이며(정관격의 식신견관은 원국 쪽
+`shiksin_attacks_officer` 와 같은 규칙이다, 2026-12-08), 여기 없는 격(건록·양인·특수격)은
+판정하지 않는다(보수적).
 """
 
 from __future__ import annotations
@@ -19,6 +20,9 @@ from dataclasses import dataclass
 _BREAK_RULES: dict[str, list[tuple[frozenset[str], frozenset[str], str]]] = {
     "정관": [
         (frozenset({"상관"}), frozenset({"정인", "편인", "정재", "편재"}), "상관견관"),
+        # 식신도 정관을 손상한다(음간은 극, 양간은 합으로 묶음) — 구응은 상관견관과 같다
+        # (2026-12-08 데굴님 결정). 편관격의 식신(식신제살)은 파격이 아니라 여기에만 둔다.
+        (frozenset({"식신"}), frozenset({"정인", "편인", "정재", "편재"}), "식신견관"),
         (frozenset({"편관"}), frozenset({"식신", "정인", "편인"}), "관살혼잡"),
     ],
     "편관": [
@@ -49,6 +53,19 @@ class LuckGeokBreak:
     rescue_evidence: str  # 구응 십성 목록 또는 '구응 없음'
 
 
+def break_rules_for(
+    geok_name: str | None,
+) -> list[tuple[frozenset[str], frozenset[str], str]]:
+    """격 이름('정관격') → 그 격의 (파격 십성, 구응 십성, 구조 이름) 규칙 목록.
+
+    None·'격'으로 끝나지 않는 이름·표에 없는 격(건록·양인·특수격)은 빈 목록이다. 원국에 이미 있는
+    병·약 쌍을 읽는 쪽(luck_structure_flags 의 원국 구응 묶임 표지)이 운 쪽과 같은 표를 쓰게 한다.
+    """
+    if not geok_name or not geok_name.endswith("격"):
+        return []
+    return list(_BREAK_RULES.get(geok_name[:-1], ()))
+
+
 def geok_break(
     geok_name: str | None,
     luck_ten_gods: Iterable[str],
@@ -61,10 +78,8 @@ def geok_break(
         luck_ten_gods: 그 시점 운 천간·지지(본기) 십성.
         natal_ten_gods: 원국 천간(일간 제외)·지지 본기 십성.
     """
-    if not geok_name or not geok_name.endswith("격"):
-        return []
-    rules = _BREAK_RULES.get(geok_name[:-1])
-    if not rules:
+    rules = break_rules_for(geok_name)
+    if not rules or geok_name is None:
         return []
     luck = list(dict.fromkeys(luck_ten_gods))
     natal = set(natal_ten_gods)

@@ -245,7 +245,11 @@ def _detect_failures(
         add("wealth_overwhelms_weak", True, f"재성{int(g['wealth'] / total * 100)}%+{band}",
             resc, "비겁/인성 보강" if resc else "부조 없음")
     # 편인도식
-    if sg.get("편인", 0) >= 1 and sg.get("식신", 0) >= 1:
+    # 정관격에서는 세지 않는다(2026-12-08 데굴님 결정) — 정관격의 식신은 격신 정관을 치는 글자라,
+    # 편인이 식신을 누르는 것은 병이 아니라 정관을 지키는 구응이다. 같은 글자 배치를 격에 따라
+    # 반대로 읽어야 하므로 격이 정해진 호출(pattern_name)에서만 가른다. 대신 아래 '식신견관'이
+    # 식신을 병으로, 인성·재성을 구응으로 잡는다.
+    if sg.get("편인", 0) >= 1 and sg.get("식신", 0) >= 1 and pattern_name != "정관격":
         resc = g["wealth"] >= 1
         add("pyeonin_dosik", True, "편인+식신",
             resc, "재성 제인" if resc else "재성 없음")
@@ -277,16 +281,32 @@ def _detect_failures(
         add("shanggwan_unguided", True, "상관격 패인·생재 부재",
             False, "인성 패인/재성 생재 필요")
     # 정관 합거: 정관격인데 정관(격신)이 천간합으로 묶임 → 격신 변질.
+    # 일간이 한쪽인 합(本身之合)은 합거가 아니다 — 음간은 정관이 늘 일간과 합하는 짝이라, 넣으면
+    # 정관이 투출한 음간 정관격이 모두 파격으로 잡힌다. hap_modes 의 combine_self 와 같은 기준이다
+    # (2026-12-08 데굴님 승인). 비견·식신처럼 일간이 아닌 글자와의 합만 합거로 본다.
     if pattern_name == "정관격" and structure is not None and day_master is not None:
         officer_combined = any(
             ten_god(day_master, Stem(m)) == TenGod.JEONGGWAN
-            for i in structure.interactions if i.relation_type == "stem_combination"
+            for i in structure.interactions
+            if i.relation_type == "stem_combination" and "day" not in i.positions
             for m in i.members
         )
         if officer_combined:
             resc = sg.get("정관", 0) >= 2  # 쟁합(정관 2개+)이면 합거 완화
             add("officer_combined_away", True, "정관 천간합 합거",
                 resc, "쟁합 완화" if resc else "합거 손상")
+    # 식신견관: 정관격인데 식신이 격신 정관을 손상(음간은 극, 양간은 합으로 묶음). 구응은
+    # 상관견관과 같이 인성(식신 제어)·재성(식신을 설해 관을 생함). 운 쪽 표
+    # (luck_geok_break._BREAK_RULES)와 같은 규칙이다. 정관이 이미 다른 글자와 합거로 잡혔으면
+    # 같은 손상을 두 번 세지 않는다(2026-12-08 데굴님 결정).
+    if (
+        pattern_name == "정관격"
+        and sg.get("식신", 0) >= 1 and sg.get("정관", 0) >= 1
+        and not any(f["type"] == "officer_combined_away" for f in out)
+    ):
+        resc = g["resource"] >= 1 or g["wealth"] >= 1
+        add("shiksin_attacks_officer", True, "식신+정관",
+            resc, "인성/재성 통관" if resc else "통관 없음")
 
     return out
 

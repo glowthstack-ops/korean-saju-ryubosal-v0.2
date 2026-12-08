@@ -202,6 +202,11 @@
           "strength": 0.4
         },
         {
+          "id": "CAR_REC_D3",
+          "reasonPrefix": "格_운파격_식신견관",
+          "strength": 0.4
+        },
+        {
           "id": "CAR_REC_D2",
           "voidState": "active",
           "strength": 0.3

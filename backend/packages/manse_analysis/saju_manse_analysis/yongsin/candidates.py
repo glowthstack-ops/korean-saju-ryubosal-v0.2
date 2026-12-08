@@ -1987,6 +1987,7 @@ _DAMAGE_KO: dict[str, str] = {
     "shangguan_attacks_officer": "상관견관", "mixed_officer_killing": "관살혼잡",
     "killing_overwhelms_weak": "살중신경", "wealth_overwhelms_weak": "재다신약",
     "pyeonin_dosik": "편인도식", "bigyeob_jaengjae": "군겁쟁재",
+    "shiksin_attacks_officer": "식신견관",
 }
 #: 용신 판단 축 코드 → 한글.
 _AXIS_KO: dict[str, str] = {
