@@ -10,9 +10,12 @@
 4. 정관격에서는 편인+식신을 편인도식으로 세지 않고, 식신+정관을 식신견관(구응 인성·재성)으로
    잡는다. 반례: 식신격·편관격의 편인도식은 그대로이고, 정관이 이미 합거로 잡힌 정관격에는
    식신견관을 겹쳐 세지 않는다.
+   식신견관은 구조 패턴 줄(SIKSIN_GYEONGWAN, 사전 1.4.2)로도 나간다 — 정관격 전용.
 5. 원국 구응 묶임 — 원국 천간에 병·약이 함께 있고 운 천간이 천간의 약을 전부 합으로 묶으면
    서술 표지(근거 코드)만 남긴다. 반례: 약을 묶지 않는 운, 약 일부만 묶이는 구조, 병이 지지에만
    있는 원국, 격 이름 없는 호출. 점수·기여 항목은 바뀌지 않는다.
+6. 근거 코드 한글 분류는 가장 긴 접두어로 고른다 — 구응 손상 코드가 "원국 구응 없음" 라벨로
+   나가던 결함. 반례: 구응 손상이 아닌 운 파격 코드는 종전 라벨 그대로.
 
 명식은 모두 무작위 날짜에서 고른 합성 사례다(실제 인물 아님).
 """
@@ -33,7 +36,7 @@ from saju_manse_analysis.structure.luck_structure_flags import (
 )
 
 from saju_api.services.manse_service import calculate, luck_months
-from saju_engines import EventEngineV2, event_engine_v2, period_v2_config
+from saju_engines import EventEngineV2, event_engine_v2, llm_event_serializer, period_v2_config
 from saju_engines.llm_event_serializer import reason_codes_ko
 from saju_engines.structure_patterns import (
     NO_REVEALED_KILLING_NOTE,
@@ -194,6 +197,28 @@ def test_food_break_not_double_counted_when_officer_is_combined_away() -> None:
     assert "shiksin_attacks_officer" not in fs
 
 
+def test_food_break_is_emitted_as_a_structure_pattern_line() -> None:
+    """정관격의 식신견관은 구조 패턴 줄로 나가고, 편인도식·재제효인 줄은 서지 않는다."""
+    r = _chart("1979-12-06", "04:30")
+    by_id = {d.pattern_id: d for d in detect_structure_patterns(r)}
+    hit = by_id.get("SIKSIN_GYEONGWAN")
+    assert hit is not None and hit.name_ko == "식신견관"
+    assert hit.strength == 0.5  # 인성이 받쳐 구제된 쪽
+    assert "식신+정관" in hit.evidence
+    assert "PYEONIN_DOSIK" not in by_id and "JAEJE_HYOIN" not in by_id
+    bare = {d.pattern_id: d for d in detect_structure_patterns(_chart("1989-02-01", "05:30"))}
+    assert bare["SIKSIN_GYEONGWAN"].strength == 0.75  # 인성·재성 없음
+
+
+def test_food_pattern_line_absent_outside_officer_pattern() -> None:
+    """반례 — 식신격·편관격·정관 합거 정관격에는 식신견관 줄이 없다."""
+    for birth_date, birth_time in (
+        ("1964-11-27", "13:30"), ("1955-04-11", "15:30"), ("1965-01-28", "19:30"),
+    ):
+        ids = {d.pattern_id for d in detect_structure_patterns(_chart(birth_date, birth_time))}
+        assert "SIKSIN_GYEONGWAN" not in ids, birth_date
+
+
 def _rescue_flags(
     r: ManseV2Result, luck: str, geok_name: str | None,
 ) -> LuckStructureFlags:
@@ -276,3 +301,16 @@ def test_natal_rescue_bound_reason_has_its_own_label() -> None:
     labels = reason_codes_ko(["格_원국구응묶임_식신견관"])
     assert len(labels) == 1 and labels[0].startswith("원국 구응 묶임")
     assert "길흉 가감 없는 표지" in labels[0]
+
+
+def test_reason_labels_match_the_longest_prefix() -> None:
+    """구응 손상 코드는 제 라벨로 나간다 — 짧은 접두어 `格_운파격` 에 가려지지 않는다."""
+    damaged = reason_codes_ko(["格_운파격_구응손상_비겁쟁재"])
+    assert damaged == ["운 파격(구응하던 글자가 운 충·합거로 작동 불가)"]
+    # 반례: 구응 손상이 아닌 운 파격·경향 코드는 종전 라벨 그대로다.
+    assert reason_codes_ko(["格_운파격_비겁쟁재"]) == ["운 파격(격의 상신 손상 — 원국 구응 없음)"]
+    assert reason_codes_ko(["格_운파격경향_비겁쟁재"])[0].startswith("운 파격 경향")
+    # 어떤 접두어도 더 긴 접두어를 가리지 않는다(표에 항목을 더해도 순서에 기대지 않게).
+    table = llm_event_serializer._REASON_PREFIX_KO
+    for long_prefix, label in table.items():
+        assert reason_codes_ko([long_prefix + "_x"]) == [label], long_prefix

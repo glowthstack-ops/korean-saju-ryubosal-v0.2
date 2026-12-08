@@ -101,6 +101,15 @@ def year_brief(
         turn = simple.get("year_phase_turn", {}).get(f"{phase.year_group}>{phase.turn_group}")
         if turn and phase.turn_month is not None:
             timeline.append(first_sentence(str(turn).format(month=phase.turn_month)))
+    # 쏠림 달(§45-2, dict.v1.26) — 그 해에 있을 때만 짧은 한 문장. 이미 지난 달이면 과거형.
+    surge = _simple.year_surge_line(
+        day_master, year_stem, year_branch, simple, brief=True,
+        passed=_simple.surge_passed(
+            Branch(ctx.month_branch), _simple.surge_months(day_master, year_stem, year_branch),
+        ),
+    )
+    if surge:
+        timeline.append(surge)
     pool = simple.get("year_ilju") or {}
     notes: list[DailyMonthIljuFlow] = []
     for ilju_stem, ilju_branch in map(ganzi_from_index, range(60)):

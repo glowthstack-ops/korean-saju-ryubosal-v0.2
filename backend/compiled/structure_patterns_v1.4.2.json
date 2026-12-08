@@ -468,6 +468,47 @@
       "aliases": []
     },
     {
+      "pattern_id": "SIKSIN_GYEONGWAN",
+      "name_ko": "식신견관",
+      "name_hanja": "食神見官",
+      "family": [
+        "conflict"
+      ],
+      "structure": "SHISHEN X ZHENGGUAN",
+      "ten_god_chain": [
+        "SHISHEN",
+        "ZHENGGUAN"
+      ],
+      "evidence": [
+        "정관격(격신 정관)",
+        "식신 존재",
+        "식신→정관 손상(음간은 극, 양간은 합으로 묶음)",
+        "인성·재성이 있으면 완화"
+      ],
+      "domain_hints": [
+        "career_change",
+        "legal_conflict",
+        "social_conflict",
+        "contract_document"
+      ],
+      "polarity_mode": "depends_on_yonggi_and_control",
+      "severity_inputs": [
+        "신강약",
+        "용기신",
+        "월령",
+        "투간",
+        "통근",
+        "합충",
+        "공망",
+        "operability"
+      ],
+      "detector_source": "adapter:geokguk_eval.shiksin_attacks_officer",
+      "llm_usage": "explanation_tag_only",
+      "llm_tag": "식신견관: 정관격에서 내 방식대로 하려는 힘(식신)이 규칙·조직·직책(정관)을 건드리는 구조 — 인성·재성이 받치면 완화, 조직과의 마찰 유의",
+      "classical_note": null,
+      "aliases": []
+    },
+    {
       "pattern_id": "JAE_GEUGIN",
       "name_ko": "재극인",
       "name_hanja": "財剋印",
@@ -5651,6 +5692,6 @@
       "aliases": []
     }
   ],
-  "compiled_at": "2026-12-08T03:50:07.249916+00:00",
-  "snapshot_version": "1.4.1"
+  "compiled_at": "2026-12-08T07:41:04.255558+00:00",
+  "snapshot_version": "1.4.2"
 }

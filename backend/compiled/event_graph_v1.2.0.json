@@ -1,6 +1,6 @@
 {
   "version": "1.2.0",
-  "updated_at": "2026-12-03T04:59:59.075862+00:00",
+  "updated_at": "2026-12-08T08:59:25.804595+00:00",
   "nodes": [
     {
       "id": "element_木",
@@ -3826,6 +3826,17 @@
       "id": "pattern_SANGGWAN_GYEONGWAN",
       "type": "structure_pattern",
       "label": "상관견관",
+      "attrs": {
+        "family": [
+          "conflict"
+        ],
+        "polarityMode": "depends_on_yonggi_and_control"
+      }
+    },
+    {
+      "id": "pattern_SIKSIN_GYEONGWAN",
+      "type": "structure_pattern",
+      "label": "식신견관",
       "attrs": {
         "family": [
           "conflict"
@@ -8839,6 +8850,34 @@
     },
     {
       "from": "pattern_SANGGWAN_GYEONGWAN",
+      "to": "event_contract_document",
+      "type": "manifests_as",
+      "weight": null,
+      "modes": []
+    },
+    {
+      "from": "pattern_SIKSIN_GYEONGWAN",
+      "to": "event_career_change",
+      "type": "manifests_as",
+      "weight": null,
+      "modes": []
+    },
+    {
+      "from": "pattern_SIKSIN_GYEONGWAN",
+      "to": "event_legal_conflict",
+      "type": "manifests_as",
+      "weight": null,
+      "modes": []
+    },
+    {
+      "from": "pattern_SIKSIN_GYEONGWAN",
+      "to": "event_social_conflict",
+      "type": "manifests_as",
+      "weight": null,
+      "modes": []
+    },
+    {
+      "from": "pattern_SIKSIN_GYEONGWAN",
       "to": "event_contract_document",
       "type": "manifests_as",
       "weight": null,

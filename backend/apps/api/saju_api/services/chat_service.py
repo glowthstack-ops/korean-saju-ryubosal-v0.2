@@ -1888,6 +1888,8 @@ def _simple_condition_lines(chart: ManseV2Result, year_ganji: str) -> list[str]:
         band=str(fa.strength.band) if band_known else "",
         excessive_elements=list(fa.five_elements.excessive_elements),
         roles=_fav_map(chart),
+        # 건강 부위 문장(§45-3)에서 여성 질환 부위를 뺄지 — 성별을 모르면 전부 싣는다.
+        male=str((chart.input_summary or {}).get("gender", "")).lower() in ("m", "male"),
     )
 
 
