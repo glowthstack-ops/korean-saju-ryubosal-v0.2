@@ -98,7 +98,14 @@ ENGINE_VERSION = "engine.v1"
 #   올해 패널 흐름 줄·이번 달 공통 줄·채팅·테마 참고 줄이 같은 판정을 쓴다. ③ 조건 줄에 그 해 기운이
 #   누르는/키우는 기운이 많은 명식(`year_cond.overcome`·`feed`). 판정·사건·점수 불변(문체 전용),
 #   LLM 교정 대상 아님. 경계 SURGE_MONTH_EFFECTIVE_FROM(12/9 — 12/8 보드는 v1.25 유지).
-DICT_VERSION = "dict.v1.26"
+# v1.27(2026-12-09): 단식 문장 원문 재대조(docs/17 §46, 데굴님 "토일간의 경우 10월에만 단절 멘트가
+#   있었는데 해 전체에 적용해 버렸더라고" · "모든 내용에 대해 검수해"). 원문이 10월에만 말한 정지·
+#   단절·아픔을 해·달·날 문장에서 빼고(쏠림 달 문장에만 남긴다), 다섯 묶음의 같은 군 강조·연결·
+#   전환·여러 해 흐름 문장을 원문 장면으로 맞췄다. 오늘 카드 조언 줄의 같은 군 일 장면
+#   (`month_layer.day_scene`) 11문장을 강조 문장과 이어지게 고쳤다. 쏠림 달이 있는 해는
+#   '가장 강한 때' 대신 '강한 때'(`year_phase_peak_soft`). 판정·사건·점수 불변(문체 전용), LLM 교정
+#   대상 아님. 경계 SOURCE_RECHECK_EFFECTIVE_FROM(12/10 — 12/9 보드는 v1.26 유지).
+DICT_VERSION = "dict.v1.27"
 PROMPT_VERSION = "polish.v1"
 #: 서사 family 회전 계약(OA-8b). 값이 바뀌면 새 epoch 이 시작되며 **캐시만** 무효화된다
 #: — 선택 seed 에는 들어가지 않으므로 사건 배정은 흔들리지 않는다(OA-6d1).
@@ -181,6 +188,10 @@ DICT_VERSION_BEFORE_TONE_REVISION = "dict.v1.24"
 #: v1.25 를 유지하고, 12/9 보드(12/8 20시 선생성)부터 쓴다(데굴님 "12월 9일 보드부터 적용").
 SURGE_MONTH_EFFECTIVE_FROM = date(2026, 12, 9)
 DICT_VERSION_BEFORE_SURGE_MONTH = "dict.v1.25"
+#: 단식 문장 원문 재대조(v1.27, docs/17 §46) 적용 시작일. 12/9 보드는 이미 생성·교정돼 v1.26 을
+#: 유지하고, 12/10 보드(12/9 20시 선생성)부터 쓴다(데굴님 승인 — 카드 조언 줄은 12/10 보드부터).
+SOURCE_RECHECK_EFFECTIVE_FROM = date(2026, 12, 10)
+DICT_VERSION_BEFORE_SOURCE_RECHECK = "dict.v1.26"
 
 
 #: 상해 채널의 백호를 일주 기준으로 좁히는 기준일(model.v2.4, docs/17 §32) — 11/13 보드는 11/12
@@ -271,7 +282,8 @@ def active_dict_version(target_date: date) -> str:
         7/30 이전 v1.10 → 9/3 이전 v1.11 → 9/12 이전 v1.12 → 9/20 이전 v1.13 → 11/2 이전
         v1.14 → 11/3 이전 v1.16 → 11/5 이전 v1.17 → 11/8 이전 v1.18 → 11/12 이전 v1.20
         (v1.19 는 11/8 경계에서 당일 대체) → 11/19 이전 v1.21 → 11/20 이전 v1.22 → 11/23 이전
-        v1.23 → 11/29 이전 v1.24 → 12/9 이전 v1.25 → 이후 현재 `DICT_VERSION`(v1.26).
+        v1.23 → 11/29 이전 v1.24 → 12/9 이전 v1.25 → 12/10 이전 v1.26 → 이후 현재
+        `DICT_VERSION`(v1.27).
     """
     if target_date < SMALL_FIND_HEADLINE_REVERT_EFFECTIVE_FROM:
         return PREVIOUS_DICT_VERSION
@@ -301,6 +313,8 @@ def active_dict_version(target_date: date) -> str:
         return DICT_VERSION_BEFORE_TONE_REVISION
     if target_date < SURGE_MONTH_EFFECTIVE_FROM:
         return DICT_VERSION_BEFORE_SURGE_MONTH
+    if target_date < SOURCE_RECHECK_EFFECTIVE_FROM:
+        return DICT_VERSION_BEFORE_SOURCE_RECHECK
     return DICT_VERSION
 
 

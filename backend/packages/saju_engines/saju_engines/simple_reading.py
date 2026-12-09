@@ -549,17 +549,26 @@ def year_phase_lines(
     *,
     scope: str = PANEL_YEAR_SCOPE,
     peak_passed: bool = False,
+    has_surge: bool = False,
 ) -> list[str]:
     """연내 구간 문장 — [가장 강한 때 1문장, 전환 뒤 흐름·조언]. 土 세운·과거 계약은 빈 목록.
 
     가장 강한 때 문장은 사실 서술(`year_phase_peak`)이라 구간이 지났으면 과거형('~이었어요')으로
     바꾼다. 전환 문장은 '○월부터는 … 흐름이에요'로 시제에 매이지 않는다.
+
+    `has_surge`(dict.v1.27, docs/17 §46-3): 그 해에 쏠림 달이 있으면 '가장 강한 때' 대신 '강한 때'
+    (`year_phase_peak_soft`)로 쓴다 — 쏠림 달 줄이 "한 해 가운데 가장 …"이라고 말하므로 두 줄이
+    서로 다른 달을 '가장'이라 부르지 않게 한다. 사전에 그 키가 없는 과거 계약은 종전 문장 그대로다.
     """
     turn_pool = simple.get("year_phase_turn")
     phase = year_phase(day_master, year_stem)
     if not turn_pool or phase is None:
         return []
-    peak = str(simple["year_phase_peak"]).format(
+    peak_key = (
+        "year_phase_peak_soft"
+        if has_surge and simple.get("year_phase_peak_soft") else "year_phase_peak"
+    )
+    peak = str(simple[peak_key]).format(
         this=scope, months=phase_months_label(phase.peak_months),
     )
     if peak_passed:
@@ -1071,7 +1080,10 @@ def simple_reference_line(
             and year_phase_passed_on(today, year, stem, branch)
         )
         parts.extend(
-            year_phase_lines(dm, stem, simple, scope=CHAT_YEAR_SCOPE, peak_passed=passed)
+            year_phase_lines(
+                dm, stem, simple, scope=CHAT_YEAR_SCOPE, peak_passed=passed,
+                has_surge=bool(surge_months(dm, stem, branch)),
+            )
         )
         # 쏠림 달(§45-2, dict.v1.26) — 그 해에 있을 때만 한 줄. 올해 질문에서 이미 지났으면 과거형.
         surge = year_surge_line(
