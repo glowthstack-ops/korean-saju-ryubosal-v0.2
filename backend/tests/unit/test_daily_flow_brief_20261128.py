@@ -127,8 +127,10 @@ def test_year_brief_uses_existing_sentences(panels, templates) -> None:
     assert b is not None
     assert row.tone.startswith(b.headline) and b.headline.endswith(".")
     assert b.headline == fb.first_sentence(simple["year_tone"]["인성+인성"])
-    # 丙午년 己亥월 — 가장 센 구간(5~7월)은 지났고 8월 전환.
-    assert b.timeline[0] == "가장 센 때는 5~7월이었어요."
+    # 丙午년 己亥월 — 센 구간(5~7월)은 지났고 8월 전환. 기 일간은 그 해에 쏠림 달(10월)이 있어
+    # '가장' 을 뺀다(docs/17 §46-3, dict.v1.27) — 쏠림 달이 없는 갑 일간은 '가장 센 때' 그대로다.
+    assert b.timeline[0] == "센 때는 5~7월이었어요."
+    assert _row(panels, "year_flow", "갑").brief.timeline[0] == "가장 센 때는 5~7월이었어요."
     turn = simple["year_phase_turn"]["인성>식상"].format(month=8)
     assert b.timeline[1] == fb.first_sentence(turn) and turn.startswith(b.timeline[1])
     assert b.action is None
@@ -142,7 +144,8 @@ def test_year_brief_uses_existing_sentences(panels, templates) -> None:
 def test_year_timeline_tense_follows_season(templates, brief) -> None:
     """반례 — 가장 센 구간이 아직 지나지 않은 달에는 현재형이다."""
     early = fb.build_current_panels(v1.build_day_context(date(2026, 3, 20)), templates, brief)
-    assert _row(early, "year_flow", "기").brief.timeline[0] == "가장 센 때는 5~7월이에요."
+    assert _row(early, "year_flow", "기").brief.timeline[0] == "센 때는 5~7월이에요."
+    assert _row(early, "year_flow", "갑").brief.timeline[0] == "가장 센 때는 5~7월이에요."
 
 
 def test_month_brief_uses_existing_sentences(panels, templates) -> None:

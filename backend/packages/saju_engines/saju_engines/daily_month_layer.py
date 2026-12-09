@@ -364,7 +364,10 @@ def year_flow(
     for stem in Stem:
         sr = _simple.simple_reading(stem, year_stem, year_branch, "year", simple, layer)
         phase = (
-            _simple.year_phase_lines(stem, year_stem, simple, peak_passed=peak_passed)
+            _simple.year_phase_lines(
+                stem, year_stem, simple, peak_passed=peak_passed,
+                has_surge=bool(_simple.surge_months(stem, year_stem, year_branch)),
+            )
             if extended else []
         )
         # v1.26(§45-2): 쏠림 달 한 줄 — 그 해에 있을 때만. 이미 지난 달이면 과거형.
@@ -428,22 +431,31 @@ def day_advice(
 
     같은 일간 6일주가 같은 쌍을 공유하므로 변주를 일지로도 돌려 탭 안 반복을 줄인다.
     simple(docs/17 §26)이 있고 오늘 천간·지지 십성군이 같으면 `day_same_group` 1문장을 앞에 둔다.
+
+    강조 문장이 붙는 날의 내 일주·천간합 문장은 그 뒤에 이어 읽히는 이음 문장
+    (`own_pillar_same`·`stem_hap_same[군]`, docs/17 §46-5, dict.v1.27)을 쓴다 — 종전 문장은
+    "오늘은 … 날이에요."로 다시 시작해 강조 문장과 따로 놀았다.
+    사전에 그 키가 없는 과거 계약은 종전 그대로다.
     """
     day_stem, day_branch = Stem(ctx.day_stem), Branch(ctx.day_branch)
     lead: list[str] = []
+    lead_group: str | None = None
     if simple:
         sr = _simple.simple_reading(ilju_stem, day_stem, day_branch, "day", simple, layer)
         if sr.emphasis:
             lead.append(sr.emphasis)
+            lead_group = sr.stem_group
     variant = (
         ctx.the_date.toordinal()
         + list(Branch).index(ilju_branch) // 2
         + list(Stem).index(ilju_stem) % 2
     ) % _VARIANTS
     if day_stem == ilju_stem and day_branch == ilju_branch:
-        parts = [layer["own_pillar"][variant]]
+        pool = layer.get("own_pillar_same") if lead_group else None
+        parts = [(pool or layer["own_pillar"])[variant]]
     elif frozenset({ilju_stem, day_stem}) in STEM_COMBINATIONS:
-        parts = [layer["stem_hap"][variant]]
+        pool = (layer.get("stem_hap_same") or {}).get(lead_group) if lead_group else None
+        parts = [(pool or layer["stem_hap"])[variant]]
     else:
         stem_group = _GROUP[_sipseong(ilju_stem, day_stem)]
         branch_group = _GROUP[_branch_sipseong(ilju_stem, day_branch)]

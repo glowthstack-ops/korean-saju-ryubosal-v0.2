@@ -97,7 +97,12 @@ def year_brief(
     if phase is not None:
         passed = _simple.phase_peak_passed(year_stem, Branch(ctx.month_branch))
         months = _simple.phase_months_label(phase.peak_months)
-        timeline.append(f"가장 센 때는 {months}{'이었어요' if passed else '이에요'}.")
+        # 쏠림 달이 있는 해(§46-3, dict.v1.27)는 '가장' 을 뺀다 — 쏠림 달 줄이 그 해의 최고조다.
+        soft = bool(simple.get("year_phase_peak_soft")) and bool(
+            _simple.surge_months(day_master, year_stem, year_branch)
+        )
+        head = "센 때는" if soft else "가장 센 때는"
+        timeline.append(f"{head} {months}{'이었어요' if passed else '이에요'}.")
         turn = simple.get("year_phase_turn", {}).get(f"{phase.year_group}>{phase.turn_group}")
         if turn and phase.turn_month is not None:
             timeline.append(first_sentence(str(turn).format(month=phase.turn_month)))

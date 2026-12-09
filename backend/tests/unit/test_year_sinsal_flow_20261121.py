@@ -270,7 +270,7 @@ def _simple(d: dt.date) -> dict:
 
 
 def test_daily_version_boundary() -> None:
-    assert DICT_VERSION == "dict.v1.26" and DICT_VERSION_BEFORE_LUCK_SINSAL == "dict.v1.23"
+    assert DICT_VERSION == "dict.v1.27" and DICT_VERSION_BEFORE_LUCK_SINSAL == "dict.v1.23"
     assert LUCK_SINSAL_EFFECTIVE_FROM == dt.date(2026, 11, 23)
     assert active_dict_version(LUCK_SINSAL_EFFECTIVE_FROM) == "dict.v1.24"
     before = LUCK_SINSAL_EFFECTIVE_FROM - dt.timedelta(days=1)
