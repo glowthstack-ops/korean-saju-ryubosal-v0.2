@@ -126,6 +126,10 @@ def wealth_vessel_lines(result: ManseV2Result) -> list[str]:
     if not output_on:
         lines.append(t["bond_support"])
     lines += output_blocked_lines(result)
+    # 재물 창고 갖춤(2026-12-10) — 천간 재성·창고 글자·재성의 뿌리를 얼마나 갖췄는가(0~1줄).
+    from .wealth_storage import wealth_storage_natal_lines
+
+    lines += wealth_storage_natal_lines(result)
     # 재물을 키우는 행동(2026-12-01 데굴님 제공 규칙) — 정재를 길러 내는 글자의 십성·원국 자리.
     from .wealth_growth import wealth_growth_lines
 

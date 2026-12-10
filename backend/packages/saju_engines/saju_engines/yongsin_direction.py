@@ -10,6 +10,9 @@
 - 기신·구신 방위는 '피함'이 아니라 '보완 효과 없음 — 오래 머무는 자리로는 삼가'로 완화한다.
   12신살의 '주의(목적 충돌)'와 회피 목록이 둘이 되지 않게 하기 위해서다.
 - 서술 전용(inert): 점수·판정·날짜·간지 불변. 순수 함수 `(favorability, asked, dict) -> note`.
+- 시점 보정(2026-12-10 데굴님 승인): 용·희신 오행이 기준일 운의 천간·지지에 겹쳐 들어와 있으면
+  (용신 태과 판정 그대로) 그 방위에 '지금은 이미 채워짐' 표지를 붙이고 [시점 보정] 줄로 지금 먼저
+  볼 방위를 정해 준다 — 오래 두는 자리는 대운·세운, 그때그때 움직임은 세운·월운(`direction_luck`).
 """
 
 from __future__ import annotations
@@ -18,7 +21,10 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from saju_shared_types.direction_luck import DirectionLuckAdjust
 from saju_shared_types.sinsal_direction import YongsinDirectionEntry, YongsinDirectionNote
+
+from .direction_luck import filled_tag, horizon_note_lines, merged_hits
 
 _DICTS_DEFAULT = Path(__file__).resolve().parents[3] / "dictionaries"
 
@@ -59,6 +65,8 @@ def build_yongsin_direction_note(
     *,
     confirmed: bool = False,
     dictionaries_dir: Path = _DICTS_DEFAULT,
+    placement: DirectionLuckAdjust | None = None,
+    moment: DirectionLuckAdjust | None = None,
 ) -> YongsinDirectionNote | None:
     """용희기구한 {오행: 역할} → 오행 보완 방향 첨언. 역할이 비어 있으면(용신 미도출) None.
 
@@ -67,15 +75,28 @@ def build_yongsin_direction_note(
         asked_code: 질문한 방향 16방위 코드(`IntentJson.direction_asked`) — 있으면 그 방향의
             오행·역할 줄을 함께 만든다.
         confirmed: True 면 출처를 '사용자 확정 용신'으로 표시한다.
+        placement: 오래 두는 자리 범위(대운·세운)의 시점 보정 결과. moment: 그때그때 움직임
+            범위(세운·월운)의 결과. 둘 다 None 이면 보정 없이 종전 출력 그대로다.
     """
     if not favorability:
         return None
     rules = load_direction_rules(dictionaries_dir)
     by_role = {role: el for el, role in favorability.items()}
+    place = placement or DirectionLuckAdjust()
+    mom = moment or DirectionLuckAdjust()
+    # 어느 범위에서든 겹쳐 든 층을 한데 모은 표지용 묶음 — 표지가 층 이름을 밝히므로 섞어도 된다.
+    union = DirectionLuckAdjust(hits=merged_hits(place, mom))
+
+    def _tone(role: str, element: str) -> str:
+        """역할 톤 + 그 오행이 운에 겹쳐 들어와 있으면 '지금은 이미 채워짐(…)' 표지."""
+        tag = filled_tag(union, element)
+        base = ROLE_TONE.get(role, "무난")
+        return f"{base} · 지금은 {tag}" if tag else base
+
     entries = [
         YongsinDirectionEntry(
             role=role, element=by_role[role], directions=rules.get(by_role[role], []),
-            tone=ROLE_TONE[role],
+            tone=_tone(role, by_role[role]),
         )
         for role in ROLE_ORDER
         if role in by_role
@@ -93,11 +114,16 @@ def build_yongsin_direction_note(
                 continue
             role = favorability.get(el, "한신")
             asked_entries.append(YongsinDirectionEntry(
-                role=role, element=el, directions=[d], tone=ROLE_TONE.get(role, "무난"),
+                role=role, element=el, directions=[d], tone=_tone(role, el),
             ))
+    luck_lines = (
+        horizon_note_lines(place, mom, favorability, rules)
+        if placement is not None or moment is not None
+        else []
+    )
     return YongsinDirectionNote(
         entries=entries, source="confirmed" if confirmed else "engine",
-        asked_direction_ko=asked_ko, asked_entries=asked_entries,
+        asked_direction_ko=asked_ko, asked_entries=asked_entries, luck_lines=luck_lines,
     )
 
 
@@ -119,6 +145,7 @@ def format_yongsin_direction_lines(note: YongsinDirectionNote | None) -> list[st
         )
         prefix = "" if len(note.asked_entries) == 1 else "인접 8방위 기준 "
         lines.append(f"- 질문한 방향 '{note.asked_direction_ko}' = {prefix}{parts}")
+    lines += [f"- [시점 보정] {line}" for line in note.luck_lines]
     return lines
 
 
@@ -135,5 +162,12 @@ YONGSIN_DIRECTION_INSTRUCTION = (
     "④질문한 방향 줄이 있으면 그 방향의 오행·역할을 한 문장으로 짚을 것. "
     "⑤'이 방향이면 운이 풀린다' 류 단정 금지 — '보완해 볼 수 있다' 톤. "
     "⑥용신 방위 일변도 금지(2026-10-01) — 용신(우선)과 희신(보조) 방위를 함께 짚고, 용신 방위가 "
-    "구조상 불가하면 희신 방위가 1차 대안이다."
+    "구조상 불가하면 희신 방위가 1차 대안이다. "
+    "⑦[시점 보정] 줄이 있으면(2026-12-10) 방위 순서는 그 줄을 따른다 — '이미 채워짐'이 붙은 "
+    "용·희신 방위는 앞세우지 말고, 어느 운의 어떤 글자 때문에 그 오행이 지금 넘치게 들어와 있는지 "
+    "한 문장으로 말한 뒤 '먼저 볼 방위'를 권한다. 채워진 방위를 '피할 방향'·'나쁜 방향'이라고 하지 "
+    "않는다(지금은 더 보탤 필요가 적을 뿐이다). 오래 두는 자리와 그때그때 움직임의 줄이 따로 "
+    "있으면 질문이 어느 쪽인지에 맞는 줄만 쓴다. '겹쳐 든 층이 없다' 줄이면 지금 운으로 봐도 "
+    "순서가 그대로라고 한 문장으로만 짚는다. 운 글자·층 이름은 줄에 적힌 그대로 쓰고 새로 "
+    "계산하지 않는다."
 )

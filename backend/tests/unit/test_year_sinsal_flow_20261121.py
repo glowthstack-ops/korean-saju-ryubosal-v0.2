@@ -362,7 +362,11 @@ def test_daily_board_lines_appear_only_when_branch_is_storage() -> None:
     # 未년 寅월: 올해 줄 60일주 전부 + 조건 줄 4개 추가, 이번 달 줄에는 없다. 기본 조건 줄은 6개다
     # (dict.v1.26 §45-4 — 누르는/키우는 기운 줄 두 개가 더해졌다. 11/23 계약은 4개 그대로).
     assert len(year_notes(mar)) == 60 and all(lead_y in n for n in year_notes(mar))
-    assert all(len(f.conditions) == 10 for f in mar.year_flow)
+    # 2026-12-10: 未년은 재물 창고 조건 줄이 일간마다 1~2개 더 붙는다(丙丁·甲乙은 2개).
+    assert {f.day_stem_ko: len(f.conditions) for f in mar.year_flow} == {
+        "갑": 12, "을": 12, "병": 12, "정": 12, "무": 11, "기": 11, "경": 11, "신": 11,
+        "임": 11, "계": 11,
+    }
     assert not any(lead_m in n for n in month_notes(mar))
 
 

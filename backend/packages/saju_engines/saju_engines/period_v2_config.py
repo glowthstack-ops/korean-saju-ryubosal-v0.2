@@ -239,6 +239,15 @@ WEALTH_GROWTH_ENABLED: bool = (
     os.environ.get("SAJU_WEALTH_GROWTH_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 재물 창고 층(2026-12-10 외부 강의 대조, doc/v2_2/EXTERNAL_TEXT_GAP_WEALTH_STORAGE_YEAR.md) —
+# 원국의 재물 창고 갖춤(천간 재성·창고 글자·재성의 뿌리), 그 해의 운이 창고를 건드리는 작용,
+# 재성 기운이 드는 세운의 이어짐, 치르는 것·쓰는 법을 서술한다. 서술 전용(점수·택일·후보 선별
+# 불변). 끄면 원국 줄·기간 블록·대운 페이지 줄·오늘의 운세 조건 줄이 모두 붙지 않아 종전 출력과
+# 같다.
+WEALTH_STORAGE_ENABLED: bool = (
+    os.environ.get("SAJU_WEALTH_STORAGE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 말맛 사전(2026-12-01 생활 장면 어휘 층 3차, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §12) — 대상별
 # 직설 장면·놀림을 질문 영역에 맞춰 고른 '곁들임 한마디' 블록(채팅 말미·리포트 도메인 섹션)과 오늘의
 # 운세 일주 카드·일간 탭의 한마디. 서술 전용 — 점수·판정 불관여. 끄면 블록과 한마디가 빠져 종전과
@@ -435,6 +444,7 @@ def active_versions() -> dict[str, str | bool]:
         "season_fortune_line_enabled": SEASON_FORTUNE_LINE_ENABLED,
         "scene_vocab_enabled": SCENE_VOCAB_ENABLED,
         "wealth_growth_enabled": WEALTH_GROWTH_ENABLED,
+        "wealth_storage_enabled": WEALTH_STORAGE_ENABLED,
         "scene_bank_enabled": SCENE_BANK_ENABLED,
         "counsel_frame_enabled": COUNSEL_FRAME_ENABLED,
         "luck_phase_enabled": LUCK_PHASE_ENABLED,

@@ -29,11 +29,22 @@ from saju_shared_types.date_selection import (
     DirectionFit,
     HourFit,
 )
+from saju_shared_types.direction_luck import DirectionLuckAdjust, DirectionLuckLevel
 from saju_shared_types.enums import Branch, Element
 from saju_shared_types.events import EventKey
 from saju_shared_types.precompute import CompositeLevel, InteractionHit, LuckComposite
 
 from . import period_v2_config
+from .direction_luck import (
+    DAY_ACTION_LEVELS,
+    MOMENT_LEVELS,
+    PLACEMENT_LEVELS,
+    adjust_note_lines,
+    composite_layers,
+    direction_luck_adjust,
+    filled_tag,
+    hit_reason,
+)
 from .folk_direction import folk_note_for_day
 from .relocation import (
     _signed_weight,
@@ -434,11 +445,39 @@ class DateSelectionEngine:
         )
         # 방위: 재물 목적이면 재성 기반(direction_fits), 이사·이동이면 용희기구한 역할 기반
         # 8방위 적합도. 사용자가 방위를 지정했으면(예: 남동) 그 방위의 길흉을 한 줄로 안내한다.
+        # 방위 시점 보정(2026-12-10) — 용·희신 오행이 그 시점 운의 천간·지지에 겹쳐 들어와 있으면
+        # 그 방위를 뒤로 둔다. 살펴보는 층은 질문 길이에 맞춘다: 횡재(하루 행동)는 기간 공통 줄이
+        # 세운·월운, 날짜별 줄이 거기에 일운을 더하고, 이사(오래 두는 자리)는 대운·세운이다.
+        window_days = sorted(
+            (
+                c for c in composites
+                if c.level is CompositeLevel.DAY and start <= c.period_key <= end
+            ),
+            key=lambda c: c.period_key,
+        )
+        natal = next((c for c in composites if c.level is CompositeLevel.NATAL), None)
+        day_master = natal.ganji.stem if natal is not None else None
+        anchor = window_days[0] if window_days else None
+        direction_notes: list[str] = []
         if wealth_element:
-            directions = direction_fits(wealth_element, favorability)
+            fav = favorability or {}
+            adjust = _composite_adjust(anchor, MOMENT_LEVELS, fav, day_master)
+            directions = direction_fits(wealth_element, favorability, adjust)
+            direction_notes = adjust_note_lines(adjust, fav, _WEALTH_DIRECTIONS_OF)
+            day_by_key = {c.period_key: c for c in window_days}
+            picked = [
+                c.model_copy(update={"direction_note": _day_direction_note(
+                    day_by_key.get(c.date), adjust, wealth_element, fav, day_master,
+                )})
+                for c in picked
+            ]
         elif favorability and domain == "relocation":
-            directions = self._relocation_directions(favorability)
-            verdict = self._stated_direction_caution(stated_direction, favorability)
+            adjust = _composite_adjust(anchor, PLACEMENT_LEVELS, favorability, day_master)
+            directions = self._relocation_directions(favorability, adjust)
+            direction_notes = adjust_note_lines(
+                adjust, favorability, self._directions_of_element(),
+            )
+            verdict = self._stated_direction_caution(stated_direction, favorability, adjust)
             if verdict:
                 result_cautions.append(verdict)
         else:
@@ -449,6 +488,7 @@ class DateSelectionEngine:
             avoid_dates=avoid_dates,
             cautions=result_cautions,
             directions=directions,
+            direction_notes=direction_notes,
         )
 
     # ── E10-b Risk Avoidance(T7.2) ───────────────────────────────
@@ -472,26 +512,45 @@ class DateSelectionEngine:
                 return rule["ko"]
         return None
 
-    def _relocation_directions(self, favorability: dict[str, str]) -> list[DirectionFit]:
+    def _directions_of_element(self) -> dict[str, list[str]]:
+        """오행(한자) → 8방위 이름 목록(방위 사전 순서)."""
+        out: dict[str, list[str]] = {}
+        for direction, element in self._dir_to_element.items():
+            out.setdefault(element, []).append(direction)
+        return out
+
+    def _relocation_directions(
+        self, favorability: dict[str, str], adjust: DirectionLuckAdjust | None = None,
+    ) -> list[DirectionFit]:
         """이사·이동 8방위 적합도 — 방위 오행의 용희기구한 역할(용신 1.0…구신 0.15)이 기준.
 
         direction_rules.json(통설 정오행 방위, 검수 대상)을 재사용한다. 재물 가점은 없다 —
         이사는 거처 안정이 목적이라 용·희 방위가 유리, 기·구 방위는 피한다(2026-06-16).
+        adjust(2026-12-10): 용·희신 오행이 대운·세운의 천간·지지에 겹쳐 들어와 있으면 그 방위를
+        한신 수준으로 낮추고 '이미 채워짐' 표지를 붙인다(기신·구신 방위는 종전 그대로).
         """
         out: list[DirectionFit] = []
         for direction, element in self._dir_to_element.items():
             role = favorability.get(element, "한신")
+            fit, note = _ROLE_FIT.get(role, 0.55), role
+            tag = _favorable_filled_tag(adjust, element, role)
+            if tag:
+                fit, note = _FILLED_FIT, f"{role} · {tag}"
             out.append(DirectionFit(
-                direction=direction, element=element,
-                fit=round(_ROLE_FIT.get(role, 0.55), 2), note=role,
+                direction=direction, element=element, fit=round(fit, 2), note=note,
             ))
-        out.sort(key=lambda d: -d.fit)
+        out.sort(key=_direction_sort_key)
         return out
 
     def _stated_direction_caution(
-        self, stated: str | None, favorability: dict[str, str]
+        self, stated: str | None, favorability: dict[str, str],
+        adjust: DirectionLuckAdjust | None = None,
     ) -> str | None:
-        """사용자가 지정한 이사 방위(예: 남동)의 길흉을 한 줄로 안내(단정 금지·참고)."""
+        """사용자가 지정한 이사 방위(예: 남동)의 길흉을 한 줄로 안내(단정 금지·참고).
+
+        adjust 가 있으면 지정 방위의 오행이 운에 이미 겹쳐 든 경우를 따로 말하고, '유리한 방위'
+        꼬리에는 그렇게 채워지지 않은 용·희신 방위만 싣는다.
+        """
         if not stated:
             return None
         element = self._dir_to_element.get(stated)
@@ -503,8 +562,12 @@ class DateSelectionEngine:
             "한신": "무난(특별한 유불리 약함)", "기신": "기신 방위라 권하기 어려움",
             "구신": "구신 방위라 권하기 어려움",
         }.get(role, "무난")
+        tag = _favorable_filled_tag(adjust, element, role)
+        if tag:
+            tone = f"{role} 방위지만 {tag} — 지금은 더 보탤 필요가 적어 무난한 정도로 본다"
+        filled = adjust.filled_elements if adjust is not None else frozenset()
         favs = [d for d, e in self._dir_to_element.items()
-                if is_favorable_role(favorability.get(e))]
+                if is_favorable_role(favorability.get(e)) and e not in filled]
         tail = f" 유리한 방위: {', '.join(favs)}." if favs else ""
         return f"지정 방위 {stated}({element}·{role}) — {tone}.{tail}"
 
@@ -552,10 +615,71 @@ _ELEMENT_DIRECTION: dict[Element, str] = {
 _ROLE_FIT: dict[str, float] = {
     "용신": 1.0, "희신": 0.85, "한신": 0.55, "기신": 0.3, "구신": 0.15,
 }
+#: 운에 이미 겹쳐 든 용·희신 오행 방위의 적합도(2026-12-10 방위 시점 보정) — 새 수치를 만들지
+#: 않고 한신(무난) 수준을 쓴다. '나쁜 방위'가 아니라 '지금은 더 보탤 필요가 적은 방위'다.
+_FILLED_FIT: float = _ROLE_FIT["한신"]
+#: 방위 줄에 올리는 문턱 — LLM 입력 직렬화(`context_reducer`)·그룹 택일 줄과 같은 값.
+DIRECTION_TOP_FIT = 0.7
+#: 횡재 방위(5방위)의 오행 → 방위 이름(보정 근거 줄용).
+_WEALTH_DIRECTIONS_OF: dict[str, list[str]] = {
+    el.value: [direction] for el, direction in _ELEMENT_DIRECTION.items()
+}
+
+
+def _favorable_filled_tag(
+    adjust: DirectionLuckAdjust | None, element: str, role: str,
+) -> str:
+    """용·희신 오행이 운에 겹쳐 들어와 있으면 '이미 채워짐(세운 丙午)' 표지, 아니면 빈 문자열."""
+    if adjust is None or not is_favorable_role(role):
+        return ""
+    return filled_tag(adjust, element)
+
+
+def _direction_sort_key(d: DirectionFit) -> tuple[float, int]:
+    """적합도 내림차순 — 같은 값이면 '이미 채워짐' 표지가 붙은 용·희신 방위가 한신보다 앞."""
+    return (-d.fit, 0 if "이미 채워짐" in d.note else 1)
+
+
+def _composite_adjust(
+    anchor: LuckComposite | None, levels: tuple[DirectionLuckLevel, ...],
+    favorability: dict[str, str], day_master: str | None,
+) -> DirectionLuckAdjust:
+    """일운 합성 레코드 하나의 운 층으로 방위 시점 보정을 구한다(레코드가 없으면 빈 결과)."""
+    if anchor is None or not favorability:
+        return DirectionLuckAdjust()
+    return direction_luck_adjust(favorability, composite_layers(anchor, levels), day_master)
+
+
+def _day_direction_note(
+    day: LuckComposite | None, block_adjust: DirectionLuckAdjust, wealth_element: str,
+    favorability: dict[str, str], day_master: str | None,
+) -> str | None:
+    """횡재 택일의 그날 방위 줄 — 그날 운(세운·월운·일운)의 보정이 기간 공통과 다를 때만.
+
+    기간 공통 방위는 창 첫날의 세운·월운 기준이다. 그날 일운이 용·희신 오행을 천간·지지에 겹쳐
+    가져오거나, 창 안에서 절기월이 바뀌어 상위 운이 달라진 날은 방위 순서가 달라지므로 그날 줄을
+    따로 싣는다. 같으면 None(기간 공통 줄 하나로 충분).
+    """
+    if day is None or not favorability:
+        return None
+    day_adjust = _composite_adjust(day, DAY_ACTION_LEVELS, favorability, day_master)
+    if day_adjust.filled_elements == block_adjust.filled_elements:
+        return None
+    fits = direction_fits(wealth_element, favorability, day_adjust)
+    # 기간 공통 방위 줄과 같은 고르는 법(문턱 이상, 없으면 앞의 둘) — 채워진 방위에는 표지가
+    # 붙어 있다. 근거는 기간 공통 줄에 이미 실린 층을 빼고 그날 새로 든 층만 적는다.
+    top = [d for d in fits if d.fit >= DIRECTION_TOP_FIT] or fits[:2]
+    label = ", ".join(f"{d.direction}({d.note})" for d in top)
+    known = {(h.level, h.ganji) for h in block_adjust.hits}
+    reasons = " / ".join(
+        hit_reason(h) for h in day_adjust.hits if (h.level, h.ganji) not in known
+    )
+    return f"이날 방위: {label}" + (f" — {reasons}" if reasons else "")
 
 
 def direction_fits(
-    wealth_element: str, favorability_by_element: dict[str, str] | None = None
+    wealth_element: str, favorability_by_element: dict[str, str] | None = None,
+    adjust: DirectionLuckAdjust | None = None,
 ) -> list[DirectionFit]:
     """재물(횡재) 방위 적합도 — **용희기구한 역할**이 기본, 재성/식상(생재)은 유리할 때만 가점.
 
@@ -563,6 +687,9 @@ def direction_fits(
     관련이어도 추천하기 어렵다(2026-06-16 사용자 지적). 따라서 역할(용신 1.0…구신 0.15)을 기준으로
     하고, 재성(+0.1)·식상생재(+0.05) 가점은 역할이 용신/희신/한신일 때만 적용한다. 구신을 생하는
     방위는 0.6배로 감점한다. 당첨 보장이 아니며 번호 생성은 거부한다.
+
+    adjust(2026-12-10 방위 시점 보정): 용·희신 오행이 살펴본 운 층의 천간·지지에 겹쳐 들어와
+    있으면 그 방위의 기본 적합도를 한신 수준으로 낮추고 note 에 '이미 채워짐' 표지를 붙인다.
     """
     fav = favorability_by_element or {}
     wealth = Element(wealth_element)
@@ -572,6 +699,9 @@ def direction_fits(
     for el, direction in _ELEMENT_DIRECTION.items():
         role = fav.get(el.value, "한신")  # 용신 분석 부재 시 중립 처리
         fit = _ROLE_FIT.get(role, 0.55)
+        tag = _favorable_filled_tag(adjust, el.value, role)
+        if tag:
+            fit = _FILLED_FIT
         parts: list[str] = []
         if el is wealth:
             parts.append("재성 방위")
@@ -582,13 +712,15 @@ def direction_fits(
             if role in ("용신", "희신", "한신"):
                 fit = min(1.0, fit + 0.05)
         parts.append(role)
+        if tag:
+            parts.append(tag)
         if gusin is not None and GENERATES[el] is gusin:  # 구신을 생하는 방위 — 흉신 강화
             fit *= 0.6
             parts.append("구신 생(주의)")
         out.append(DirectionFit(
             direction=direction, element=el.value, fit=round(fit, 2), note=" · ".join(parts),
         ))
-    out.sort(key=lambda d: -d.fit)
+    out.sort(key=_direction_sort_key)
     return out
 
 

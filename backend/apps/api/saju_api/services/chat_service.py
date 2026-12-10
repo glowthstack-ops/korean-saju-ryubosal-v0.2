@@ -308,6 +308,9 @@ from saju_engines.wealth_lecture import (
     wealth_period_block,
     wealth_vessel_lines,
 )
+from saju_engines.wealth_storage import MAX_ACTION_YEARS as WEALTH_STORAGE_MAX_YEARS
+from saju_engines.wealth_storage import NATAL_MARK as WEALTH_STORAGE_NATAL_MARK
+from saju_engines.wealth_storage import wealth_storage_block, wealth_storage_years
 from saju_engines.week_label_audit import audit_week_labels, week_label_closing_directive
 from saju_engines.windfall_lens import body_side
 from saju_engines.yearly_environment import (
@@ -2429,6 +2432,8 @@ def _date_selection_block(
                 + (["손없는 날"] if c.son_eomneun_nal and "손없는 날" not in c.reasons else [])
                 + (["주말"] if c.is_weekend else [])
                 + ([c.folk_direction_note] if c.folk_direction_note else [])
+                # 그날 방위 줄(2026-12-10 방위 시점 보정) — 그날 운이 기간 공통 방위와 다를 때만.
+                + ([c.direction_note] if c.direction_note else [])
             ),
             stem_ten_god=c.stem_ten_god,
             branch_ten_god=c.branch_ten_god,
@@ -2503,6 +2508,7 @@ def _date_selection_block(
         avoid=[*result.avoid_dates, *risk_avoid],
         cautions=cautions,
         directions=[d.model_dump() for d in result.directions],
+        direction_notes=list(result.direction_notes),
         hour_fits=hour_fits,
         relocation_reasons=relocation_reasons,
     )
@@ -3924,6 +3930,8 @@ def _relocation_group_block(
             group_lines.append(
                 f"방위({m.label}): " + ", ".join(f"{d.direction}({d.note})" for d in good)
             )
+        # 방위 시점 보정 근거(2026-12-10) — 그 구성원의 대운·세운에 겹쳐 든 용·희신 오행.
+        group_lines += [f"방위 보정({m.label}): {note}" for note in m.result.direction_notes]
     common = [d for d in fav_dirs[labels[0]] if all(d in fav_dirs[lb] for lb in labels)]
     group_lines.append(
         "방위(구성원 공통): " + (", ".join(common) if common else "모두에게 유리한 방위는 없다")
@@ -8642,6 +8650,39 @@ def chat(
         trailing.extend(wealth_growth_period_lines(
             result, _wg_by_label, _wg_periods,
             include_daewoon=not any(WEALTH_GROWTH_DAEWOON_HEADER in ln for ln in structural or []),
+        ))
+    # 재물 창고(2026-12-10 외부 강의 대조) — 원국 갖춤·그 해의 운이 창고를 건드리는 작용·재성 기운이
+    # 드는 세운의 이어짐·치르는 것. 재물·총운 질문과 사업 사건 질문에 싣는다. 해는 질문 시점 범위 →
+    # 연 단위 흐름의 해 → 사건 후보 기간 → 올해(입춘 기준) 순으로 처음 있는 것을 쓴다. 상한을
+    # 넘는 긴 범위(앞으로 10년·평생 질문)는 올해부터 앞 여섯 해만 본다 — 지난 해부터 세면 기간
+    # 줄의 기준 해가 과거로 밀린다(올해 이후가 없으면 범위의 앞 여섯 해).
+    if result is not None and (
+        intent.domain in (Domain.WEALTH, Domain.GENERAL)
+        or {intent.event_key, *intent.event_keys} & BUSINESS_EVENT_KEYS
+    ):
+        from saju_engines.ipchun_boundary import sewoon_year_of_day
+        from saju_engines.pattern_transit import daewoon_ganji_by_year
+
+        _ws_tr = intent.time_range
+        _ws_bounds = wealth_storage_years(
+            [getattr(_ws_tr, "start", None) or "", getattr(_ws_tr, "end", None) or ""]
+        )
+        if _ws_bounds:
+            _ws_years = list(range(_ws_bounds[0], _ws_bounds[-1] + 1))
+        elif year_digest_years:
+            _ws_years = list(year_digest_years)
+        else:
+            _ws_years = wealth_storage_years(
+                c.period for c in payload.event_candidates
+            ) or [sewoon_year_of_day(today)]
+        if len(_ws_years) > WEALTH_STORAGE_MAX_YEARS:
+            _ws_now = sewoon_year_of_day(today)
+            _ws_years = (
+                [y for y in _ws_years if y >= _ws_now] or _ws_years
+            )[:WEALTH_STORAGE_MAX_YEARS]
+        trailing.extend(wealth_storage_block(
+            result, _ws_years, daewoon_ganji_by_year(result),
+            natal=not any(WEALTH_STORAGE_NATAL_MARK in ln for ln in structural or []),
         ))
     # 연애·관계 운 결 — 이별운 강의 번역층(2026-10-29 데굴님 결정 ③: 관계 질문일 때만).
     if intent.domain is Domain.RELATIONSHIP and result is not None:

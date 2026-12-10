@@ -441,6 +441,14 @@ compiled/
 - `saju_engines.wealth_growth`: `wealth_growth`(계산) · `wealth_growth_lines`(원국 두 줄 — `wealth_vessel_lines` 가 관점 줄 앞에 실음) · `arrival_text`·`wealth_growth_period_lines`(대운→세운→월운→일운 기간 블록) · `wealth_growth_daewoon_lines` · `daily_wealth_tip`. 플래그 `SAJU_WEALTH_GROWTH_ENABLED`(기본 ON, 서술 전용).
 - 검증 픽스처(2026-12-01 탐색, 10시·서울·남): 1980-01-01(癸·寅 상관·자리 없음) · 1980-01-03(乙·寅 겁재·구신) · 1980-01-04(丙·子 정관·월지·일지·관성 50%) · 1980-02-06(己·申 상관·연지) · 1980-02-10(癸·寅·월지) · 1980-02-14(丁巳 일주) · 1977-03-06(壬·酉 정인·丁酉 대운 2027–2037).
 
+### interpretations/wealth_storage_text.json — 재물 창고 층 (2026-12-10 외부 강의 대조)
+
+- 규격 `doc/v2_2/EXTERNAL_TEXT_GAP_WEALTH_STORAGE_YEAR.md` §7. 재성의 고(삼합의 끝 글자)와 여기에 재성을 품은 土 글자를 함께 '창고'라 부른다. 원국 갖춤 → 그 해의 작용 → 재성 기운이 드는 세운의 이어짐 → 치르는 것·쓰는 법. 서술 전용(점수·택일·후보 선별 불변), 플래그 `SAJU_WEALTH_STORAGE_ENABLED`(기본 ON).
+- 구조 `WealthStorageTextFile`: `items` 35건(`id`·`condition`·`text`·`basis`·`reviewed` — 창고 사전과 같은 항목 형식). id = `header`·`rule` / `grade_*` 6(재성 土 2 포함) · `role_*` 2(재성의 역할에 따른 득실) / `act_*` 9 / `cost_*` 6 / `span_*` 2 / `caution_wealth_feeds_killing` / `shift_resource` / `daily_*` 6(오늘의 운세 올해 패널 조건 줄 — 해요체, 자리표 `{this}`·`{stems}`·`{branch}`).
+- lint `_lint_wealth_storage_text`: id 정확 커버리지 / 단정·수익 확정 어휘 금지(`rule` 제외) / `daily_*` 는 해요체로 끝나고 자리표를 모두 가짐.
+- `saju_engines.wealth_storage`: `wealth_storage_natal`(갖춤 판정) · `wealth_storage_natal_lines`(원국 한 줄 — `wealth_vessel_lines` 가 실음) · `wealth_storage_actions`(운 기둥 하나의 작용) · `wealth_flow_span`(기간) · `wealth_storage_block`(채팅 말미·리포트 재물 섹션) · `wealth_storage_daewoon_lines`(총운 대운별 페이지) · `wealth_storage_condition_lines`(오늘의 운세).
+- 검증 픽스처(2026-12-10 탐색, 서울·남, 시각은 시진 중간): 1965-03-18 09시(辛·木 full) · 1966-03-25 21시(癸·火 full·재생살) · 1965-01-14 01시(戊·水 full) · 1965-09-20 21시(丁·金 full) · 1965-02-19 21시(甲·土 full) · 1965-02-04 17시(己 base) · 1966-05-12 01시(辛 store_only) · 1965-01-09 01시(癸 stem_only) · 1965-02-13 05시(戊 판정 없음).
+
 ### interpretations/hidden_latent_text.json — 지장간 잠복 십성의 기간별 발현 판정 서술층 (2026-11-10 데굴님 결정)
 
 - 대조 문서 `doc/v2_2/EXTERNAL_TEXT_GAP_JIJANGGAN_LECTURE.md`. 결정: 다섯 십성군 모두 / 투출 = 대운·세운·월운 천간 같은 글자 / 자극 = 대운·세운 지지의 충·육합·삼합(월운 제외) / 서술 전용(점수·판정 불변).

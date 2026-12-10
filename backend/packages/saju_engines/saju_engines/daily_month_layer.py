@@ -43,6 +43,7 @@ from saju_shared_types.enums import Branch, Stem
 from . import simple_reading as _simple
 from .season_fortune import board_season_key
 from .wealth_lecture import INVEST_RISE_STEMS
+from .wealth_storage import wealth_storage_condition_lines
 
 #: 십성 → 십성군(`daily_ilju_fortune._SIPSEONG_GROUP` 와 같은 분류).
 _GROUP = v1._SIPSEONG_GROUP
@@ -404,7 +405,17 @@ def year_flow(
                 if extended else None
             ),
             ilju_notes=notes,
-            conditions=_simple.year_condition_lines(stem, year_stem, year_branch, simple),
+            conditions=[
+                *_simple.year_condition_lines(stem, year_stem, year_branch, simple),
+                # 재물 창고(2026-12-10) — 그 해 지지가 이 일간의 재물 창고를 건드리는 해
+                # (辰戌丑未)에만. 조건 줄 계약(dict.v1.21+)이 있는 보드에만 붙인다.
+                *(
+                    wealth_storage_condition_lines(
+                        stem, year_branch, scope=_simple.PANEL_YEAR_SCOPE,
+                    )
+                    if simple.get("year_cond") else []
+                ),
+            ],
         ))
     return flows
 
