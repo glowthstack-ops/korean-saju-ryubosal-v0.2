@@ -44,6 +44,7 @@ from .counsel_frame import has_field_cue, is_capability_question, is_choice_ques
 from .job_change_report import asks_new_job_change, is_job_change_report, strip_job_change_report
 from .job_separation import is_job_separation
 from .overseas_work import JOB_KEYS_BY_KIND, PRIMARY_EVENT, detect_overseas_work
+from .ten_god_slang import has_slang
 from .time_parser import (
     PAST_GUESS_MARK_RE,
     WEEK_FRAME_SUN_SAT,
@@ -1024,6 +1025,10 @@ def is_self_trait_question(text: str) -> bool:
         return False
     own = bool(_FIRST_PERSON_RE.search(text))
     if _SELF_TRAIT_ASK_RE.search(text) or (own and _SELF_KIND_ASK_RE.search(text)):
+        return True
+    # 십성 속칭('무관녀'·'관다남'·'식다녀' …, 2026-12-10) — 십성군의 많음·없음을 성별과 묶어 부르는
+    # 말이라 그 자체로 보유 구조를 묻는 질문이다('관다녀 특징 알려줘'·'내가 인다남이야?').
+    if has_slang(text):
         return True
     if _STRUCTURE_ASK_RE.search(text) and (
         _STRUCTURE_TERM_RE.search(text)

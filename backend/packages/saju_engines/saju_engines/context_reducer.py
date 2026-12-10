@@ -68,7 +68,13 @@ from saju_shared_types.llm_input import (
 from saju_shared_types.luck import LuckPillar
 from saju_shared_types.manse_result import ManseV2Result
 from saju_shared_types.marriage_timing import derive_marriage_stage
-from saju_shared_types.palace_scope import PALACE_SCOPE_RULE
+from saju_shared_types.palace_scope import (
+    PALACE_KEYS,
+    PALACE_LIFE_RULE,
+    PALACE_SCOPE_RULE,
+    PALACE_TABLE,
+    palace_life_legend,
+)
 from saju_shared_types.sinsal import LlmSinsalModifier
 from saju_shared_types.sinsal_direction import DirectionPurpose
 from saju_shared_types.structure_patterns import DetectedPattern
@@ -3267,6 +3273,14 @@ def serialize_chart_prefix(summary: BirthChartSummary, ci: ChartInterpretation |
             lines.append(line)
         if any(pd.palace_scope for pd in ci.pillar_details):
             lines.append(PALACE_SCOPE_RULE)
+        # 삶의 자리(2026-12-10) — 네 자리를 '내가 고른 정도'로 읽는 범례. 명식에 있는 기둥만 싣는다
+        # (출생시간 미상이면 시주 없음).
+        if period_v2_config.PALACE_LIFE_SCOPE_ENABLED:
+            _have = {pd.palace_ko for pd in ci.pillar_details}
+            _keys = tuple(k for k in PALACE_KEYS if PALACE_TABLE[k].pillar_ko in _have)
+            if _keys:
+                lines.append(f"궁위별 삶의 자리(보조): {palace_life_legend(_keys)}")
+                lines.append(PALACE_LIFE_RULE)
         if ci.natal_relations:
             lines.append("원국 관계: " + " / ".join(ci.natal_relations))
         if ci.hap_modes:

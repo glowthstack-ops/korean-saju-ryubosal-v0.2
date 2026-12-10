@@ -14,6 +14,13 @@
 - 띠 관계는 나이 차이가 아니라 두 연지(입춘 기준 연주)의 실제 관계로 본다 — 나이 차이는 입춘
   경계에서 띠와 어긋날 수 있다.
 - 어느 관계(연인·가족·친구·동료)에도 쓸 수 있게 쓰고, 한쪽을 탓하는 말로 쓰지 않는다.
+
+10차(2026-12-10, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §15 — 십성 속칭 '○○남·○○녀'
+대조):
+조건 `duo:<한쪽 조건>/<다른 쪽 조건>` 을 더했다. 양쪽 조건은 말맛 사전의 `when` 문법 그대로다
+('+' 로 이으면 모두 성립). `mix:` 가 십성군의 많음·없음만 짝짓는다면 `duo:` 는 낱개 십성
+(`god:편관`)과 성별(`sex:여`)까지 짝지을 수 있다 — "식상 많은 여성 × 인성 많은 남성"처럼 십성이
+가리키는 사람이 성별로 달라지는 짝에 쓴다. 성별 미상이면 `sex:` 가 든 줄은 성립하지 않는다.
 """
 
 from __future__ import annotations
@@ -45,6 +52,9 @@ BRANCH_RELATIONS: tuple[str, ...] = ("육합", "삼합", "삼합중심", "충", 
 MAX_PAIR_LINES = 3
 
 _GROUP_STATE = rf"({'|'.join(_GROUPS)}):(excess|absent)"
+#: `duo:` 의 한쪽 조건 — 말맛 사전 조건 낱개를 '+' 로 이은 것.
+_ATOM = rf"(?:{'|'.join(_sb._ATOM_PATTERNS)})"
+_SIDE = rf"{_ATOM}(?:\+{_ATOM})*"
 _PAIR_PATTERNS: tuple[str, ...] = (
     rf"stems:[{_STEMS}]{{2}}",
     r"polar:(양양|음음|음양)",
@@ -57,12 +67,15 @@ _PAIR_PATTERNS: tuple[str, ...] = (
     r"mirror:(month|year)",
     r"fit:(채움|맞섬|같은쏠림)",
     rf"lackboth:[{_ELEMENTS}]",
+    # 10차(2026-12-10) — 양쪽 조건을 말맛 사전 문법으로 적는 짝.
+    rf"duo:{_SIDE}/{_SIDE}",
 )
 #: 두 사람 조건 문법 — 낱개 하나(조합 '+' 없음).
 PAIR_WHEN_RE = re.compile(rf"^({'|'.join(_PAIR_PATTERNS)})$")
 #: 블록에서 고르는 순서 — 구체적인 조건부터.
 _KIND_ORDER: tuple[str, ...] = (
-    "stems", "mirror", "samepillar", "day", "year", "fit", "lackboth", "mix", "elems", "polar",
+    "stems", "mirror", "samepillar", "day", "year", "duo", "fit", "lackboth", "mix", "elems",
+    "polar",
 )
 #: 오행의 극(剋) — 앞 글자가 뒤 글자를 누른다(`fit:맞섬`).
 _CONTROLS: frozenset[tuple[str, str]] = frozenset(
@@ -198,6 +211,12 @@ def pair_when_holds(when: str, f: PairFacts) -> bool:
         return (_sb.when_holds(left, fa) and _sb.when_holds(right, fb)) or (
             _sb.when_holds(left, fb) and _sb.when_holds(right, fa)
         )
+    if kind == "duo":
+        left, right = rest.split("/")
+        fa, fb = f.sides
+        return (_sb.when_holds(left, fa) and _sb.when_holds(right, fb)) or (
+            _sb.when_holds(left, fb) and _sb.when_holds(right, fa)
+        )
     pa, pb = f.pillars
     if kind == "samepillar":
         return bool(set(pa.values()) & set(pb.values()))
@@ -242,6 +261,9 @@ def pair_when_label(when: str, f: PairFacts) -> str:
         }[rest]
     if kind == "lackboth":
         return f"두 사람 모두 {rest} 없음"
+    if kind == "duo":
+        left, right = rest.split("/")
+        return f"한쪽은 {_sb.when_label(left)} · 다른 쪽은 {_sb.when_label(right)}"
     left, right = rest.split("/")
     parts = []
     for part in (left, right):

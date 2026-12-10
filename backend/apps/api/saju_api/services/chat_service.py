@@ -288,6 +288,12 @@ from saju_engines.task_procedures import (
     procedure_reference_block,
 )
 from saju_engines.ten_god_label_audit import audit_ten_god_labels, facts_from_pillar_details
+from saju_engines.ten_god_slang import (
+    SLANG_ASIDE_TOPICS,
+    find_slang,
+    focus_atoms,
+    slang_check_lines,
+)
 from saju_engines.time_parser import DAY_WORD_OFFSETS as _TP_DAY_WORDS
 from saju_engines.time_parser import (
     LIFE_STAGE_AGE_RANGES,
@@ -8870,17 +8876,27 @@ def chat(
     if period_v2_config.SCENE_VOCAB_ENABLED and is_self_portrait_question(question):
         trailing.append(SELF_PORTRAIT_DIRECTIVE)
     if result is not None:
+        # 십성 속칭(2026-12-10, EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §15) — 질문이 '무관녀·
+        # 관다남·식다녀' 같은 말을 쓰면 이 명식의 엔진 값(십성군 가시 글자 수·자리·성별)과 맞춰 본
+        # 판정 줄을 싣고, 곁들임 한마디가 그 조건의 줄을 먼저 고르게 한다. 속칭의 성별이 명식의
+        # 성별과 다르면 그 말이 가리키는 사람이 달라진다는 것을 판정 줄이 밝힌다(서술 전용).
+        _slang = find_slang(question) if period_v2_config.TEN_GOD_SLANG_ENABLED else ()
+        trailing.extend(slang_check_lines(result, _slang))
+        _aside_topics = topics_for_domain(
+            intent.domain.value, with_luck=intent.time_range is not None,
+            food=bool(intent.food_question),
+            # 몸이 불편하다는 말이 든 질문에는 먹는 버릇 줄을 싣지 않는다 — 도메인 분류가
+            # 환경(로컬 분류 모델 유무)에 따라 달라져도 같게 동작하도록 문자열로 막는다.
+            body_complaint=is_body_complaint(question),
+        )
+        if _slang and _aside_topics and not intent.food_question:
+            # 속칭은 연애·일·사람됨을 두루 묻는 말이라, 그 조건의 줄이 영역 때문에 빠지지 않게 한다.
+            _aside_topics = _aside_topics | SLANG_ASIDE_TOPICS
         trailing.extend(scene_aside_block(
             result,
-            topics_for_domain(
-                intent.domain.value, with_luck=intent.time_range is not None,
-                food=bool(intent.food_question),
-                # 몸이 불편하다는 말이 든 질문에는 먹는 버릇 줄을 싣지 않는다 — 도메인 분류가
-                # 환경(로컬 분류 모델 유무)에 따라 달라져도 같게 동작하도록 문자열로 막는다.
-                body_complaint=is_body_complaint(question),
-            ),
+            _aside_topics,
             minor=_minor_dir is not None, seed=today.toordinal(), today=today,
-            focus=focus_words_for(question),
+            focus=focus_words_for(question), focus_when=focus_atoms(_slang),
             # 사용자가 확정한 용신이 있으면 '지금 운의 역할' 줄도 그 역할표로(2026-12-03 검수).
             role_override=_fav_override,
         ))

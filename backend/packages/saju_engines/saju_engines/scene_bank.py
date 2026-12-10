@@ -71,6 +71,17 @@
 (따로 판정하면 재성 운이 왔고 다른 글자가 기신일 때도 '재성이 좋지 않게 들어와'가 나갔다).
 `yongkind:`·`luckrole:` 은 출생시간 미상으로 용희신이 미확정이면 성립하지 않고, 사용자가 확정한
 용신이 있으면 그 역할표를 쓴다.
+
+10차(2026-12-10, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §15 — 십성 속칭 '○○남·○○녀'
+대조):
+- `sex:<남|여>` — 명식 주인의 성별(입력 요약 값). 십성이 가리키는 사람이 성별로 달라지는 줄
+  (여성의 관성 = 남편, 남성의 재성 = 아내, 여성의 식상 = 자녀)에만 쓴다. 체면·눈치·기다림 같은 성향
+  줄에는 붙이지 않는다(성별 성향 일반화 금지 — 명식 근거로만). 성별 미상이면 성립하지 않는다.
+- `hiddenroot` — 일지 지장간에 일간과 같은 글자가 있고 일간을 생하는 글자도 함께 있으며, 일지의
+  오행은 일간과 다른 일주(癸丑·辛丑·丁未·丙寅·壬申·戊寅 — 원문 "사실상의 간여지동"). 지장간 표
+  (`constants.hidden_stems_for`)만 읽는다. 간여지동 기둥(`ganyeo:`)과 겹치지 않는다.
+곁들임 블록에는 `focus_when`(질문이 콕 집어 부른 십성군 상태 — '무관녀'의 `group:관성:absent`)을
+더해, 그 조건이 든 줄을 가장 먼저 고르게 했다.
 """
 
 from __future__ import annotations
@@ -83,7 +94,15 @@ from functools import cache
 from pathlib import Path
 
 from saju_manse_core.calendar.sexagenary_cycle import year_ganzi
-from saju_shared_types.constants import BRANCH_CLASHES, STEM_ELEMENT, main_hidden_stem, ten_god
+from saju_shared_types.constants import (
+    BRANCH_CLASHES,
+    BRANCH_ELEMENT,
+    GENERATES,
+    STEM_ELEMENT,
+    hidden_stems_for,
+    main_hidden_stem,
+    ten_god,
+)
 from saju_shared_types.enums import Branch, Stem
 from saju_shared_types.manse_result import ManseV2Result
 from saju_shared_types.structure import StructuralInteraction
@@ -240,6 +259,8 @@ _ATOM_PATTERNS: tuple[str, ...] = (
     r"many:(생지|왕지|고지)",
     r"season:(봄|여름|가을|겨울)",
     r"lean:(편|정)",
+    r"sex:(남|여)",
+    r"hiddenroot",
 )
 #: `when` 문법 — 조건 낱개를 '+' 로 이으면 모두 성립해야 한다. 말맛 사전과 나란히 보기가 같이 쓴다.
 WHEN_RE = re.compile(rf"^({'|'.join(_ATOM_PATTERNS)})(\+({'|'.join(_ATOM_PATTERNS)}))*$")
@@ -308,6 +329,11 @@ class ChartFacts:
     even_perfect: bool = False
     #: 기준일의 대운·세운 천간·지지(`lucktwin`) — 기준일이 없으면 빈 집합.
     luck_glyphs: frozenset[str] = frozenset()
+    #: 명식 주인의 성별('남'·'여', 미상이면 None) — `sex:` 조건의 사실.
+    sex: str | None = None
+    #: 일지 지장간에 일간과 같은 글자와 일간을 생하는 글자가 함께 있고 일지 오행은 일간과 다름
+    #: (`hiddenroot`).
+    hidden_root: bool = False
 
     @property
     def twin_glyphs(self) -> frozenset[str]:
@@ -599,7 +625,37 @@ def chart_facts(
             and not any(i.relation_type == "clash" for i in interactions)
         ),
         luck_glyphs=luck_glyphs,
+        sex=chart_sex(result),
+        hidden_root=_hidden_root(pillars.day.stem, pillars.day.branch),
     )
+
+
+#: 입력 요약의 성별 값 → 조건 표기. 그 밖의 값(미상·빈 값)은 None.
+_SEX_OF_GENDER: dict[str, str] = {"m": "남", "male": "남", "f": "여", "female": "여"}
+
+
+def chart_sex(result: ManseV2Result | None) -> str | None:
+    """명식 주인의 성별('남'·'여') — 입력 요약에 없거나 미상이면 None."""
+    summary = getattr(result, "input_summary", None) or {}
+    return _SEX_OF_GENDER.get(str(summary.get("gender") or "").strip().lower())
+
+
+def _hidden_root(day_stem: str, day_branch: str) -> bool:
+    """일지 지장간이 일간을 속에서 받치는 일주인가(`hiddenroot`).
+
+    일지 지장간에 일간과 같은 글자가 있고, 일간을 생하는 오행의 글자도 함께 있으며, 일지의 오행이
+    일간과 다를 때 참이다(오행이 같으면 간여지동이라 `ganyeo:` 가 맡는다). 60갑자에서 癸丑·辛丑·
+    丁未·丙寅·壬申·戊寅 여섯이다.
+    """
+    try:
+        stem, branch = Stem(day_stem), Branch(day_branch)
+    except ValueError:
+        return False
+    element = STEM_ELEMENT[stem]
+    if BRANCH_ELEMENT[branch] == element:
+        return False
+    hidden = [h for h, _kind, _weight in hidden_stems_for(branch)]
+    return stem in hidden and any(GENERATES[STEM_ELEMENT[h]] == element for h in hidden)
 
 
 def _strength_band(result: ManseV2Result) -> str | None:
@@ -781,6 +837,10 @@ def _atom_holds(atom: str, f: ChartFacts) -> bool:  # noqa: PLR0911, PLR0912 —
         return bool(f.month_branch) and f.month_branch in _SEASON_BRANCHES[rest]
     if kind == "lean":
         return f.lean == rest
+    if kind == "sex":
+        return f.sex == rest
+    if kind == "hiddenroot":
+        return f.hidden_root
     return False
 
 
@@ -832,6 +892,8 @@ _ATOM_LABELS: dict[str, str] = {
     "hwagae:sealed": "辰戌丑未가 삼합 짝을 못 만남(덮인 화개)",
     "lucktwin": "지금 대운·세운에 일간·일지와 같은 글자",
     "lucktwin:deep": "원국 병존 글자가 지금 대운·세운에 또 들어옴",
+    "sex:남": "남성 명식", "sex:여": "여성 명식",
+    "hiddenroot": "일지 지장간에 일간과 같은 글자와 일간을 생하는 글자가 함께 있음",
 }
 _STAGE_KO = {
     "성장기": "자라는 때", "왕성기": "한창때", "쇠퇴기": "노련한 때", "재생기": "씨앗인 때",
@@ -1076,6 +1138,7 @@ def scene_aside_block(
     result: ManseV2Result | None, topics: set[str] | frozenset[str], *,
     minor: bool = False, seed: int = 0, lead: str | None = None, today: date | None = None,
     focus: tuple[str, ...] = (), role_override: dict[str, str] | None = None,
+    focus_when: tuple[str, ...] = (),
 ) -> list[str]:
     """질문 영역에 맞춘 '곁들임 한마디' 블록 — 머리말·쓰는 법·줄 목록. 재료가 없으면 빈 목록.
 
@@ -1090,6 +1153,8 @@ def scene_aside_block(
         focus: 질문이 콕 집어 물은 성향의 낱말(예: 바람기 질문의 '바람기'·'한눈을 팔') —
             본문에 이 낱말이 든 줄을 가장 먼저 고른다(`focus_words_for`, 2026-12-03 8차).
         role_override: 사용자가 확정한 용신의 {오행: 역할} — `luckrole:`·`yongkind:` 판정에 쓴다.
+        focus_when: 질문이 콕 집어 부른 조건 낱개(예: '무관녀' 질문의 `group:관성:absent`) —
+            조건에 이 낱개가 든 줄을 가장 먼저 고른다(`ten_god_slang.focus_atoms`, 2026-12-10 10차).
     """
     if result is None or not topics:
         return []
@@ -1103,7 +1168,11 @@ def scene_aside_block(
         # 첫 영역 태그가 질문의 중심 영역인 줄(그 영역을 겨냥해 쓴 줄)을 가장 먼저, 이어서 질문
         # 영역 집합에 드는 줄, 모자라면 걸친 줄로 채운다.
         # 질문이 콕 집어 물은 성향(focus)이 본문에 든 줄은 그보다도 먼저 고른다.
-        hit = [it for it in pool if focus and any(w in it["text"] for w in focus)]
+        hit = [
+            it for it in pool
+            if (focus and any(w in it["text"] for w in focus))
+            or (focus_when and set(it["when"].split("+")) & set(focus_when))
+        ]
         rest = [it for it in pool if it not in hit]
         tiers = (
             hit,
@@ -1229,6 +1298,7 @@ __all__ = [
     "WHEN_RE",
     "ChartFacts",
     "chart_facts",
+    "chart_sex",
     "contrast_lines",
     "current_luck_branches",
     "current_luck_elements",
