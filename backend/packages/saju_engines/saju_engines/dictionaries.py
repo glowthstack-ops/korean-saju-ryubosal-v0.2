@@ -834,6 +834,40 @@ class StorageGateTextFile(_AliasModel):
     items: list[StorageGateTextItem] = Field(min_length=22, max_length=22)
 
 
+#: wealth_storage_text.json id 정확 커버리지(2026-12-10 재물 창고 서술층).
+WEALTH_STORAGE_TEXT_IDS: tuple[str, ...] = (
+    "header", "rule",
+    "grade_full", "grade_base", "grade_store_only", "grade_stem_only",
+    "grade_earth_full", "grade_earth_base", "role_good", "role_bad",
+    "act_open_clash", "act_open_punish", "act_bound", "act_reveal_clash", "act_reveal_punish",
+    "act_enter", "act_arrive_open", "act_tougan", "act_peak_daewoon",
+    "cost_clash", "cost_punish", "cost_break", "cost_enter", "cost_earth", "cost_misuse",
+    "span_harvest", "span_note", "caution_wealth_feeds_killing", "shift_resource",
+    "daily_open_clash", "daily_reveal_clash", "daily_enter", "daily_open_punish",
+    "daily_reveal_punish", "daily_earth",
+)
+#: 오늘의 운세 조건 줄(daily_*)에 들어 있어야 하는 자리표.
+WEALTH_STORAGE_DAILY_SLOTS: dict[str, tuple[str, ...]] = {
+    "daily_open_clash": ("{this}", "{stems}", "{branch}"),
+    "daily_reveal_clash": ("{this}", "{stems}", "{branch}"),
+    "daily_open_punish": ("{this}", "{stems}", "{branch}"),
+    "daily_reveal_punish": ("{this}", "{stems}", "{branch}"),
+    "daily_enter": ("{this}", "{stems}"),
+    "daily_earth": ("{this}", "{stems}"),
+}
+
+
+class WealthStorageTextFile(_AliasModel):
+    """재물 창고 문구 사전 (interpretations/wealth_storage_text.json, 2026-12-10) — 서술 전용.
+
+    항목 형식은 창고(입고·개고) 사전과 같다. id 집합의 정확 커버리지는 lint 가 본다.
+    """
+
+    version: str
+    note: str | None = None
+    items: list[StorageGateTextItem] = Field(min_length=1)
+
+
 #: year_sinsal_text.json 기준 자리 id 정확 커버리지(2026-11-21 세운 12신살 결 층).
 YEAR_SINSAL_SCOPE_IDS: tuple[str, ...] = ("year", "day", "both")
 
@@ -3575,6 +3609,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/luck_phase_text.json": LuckPhaseTextFile,
     "interpretations/hidden_latent_text.json": HiddenLatentTextFile,
     "interpretations/storage_gate_text.json": StorageGateTextFile,
+    "interpretations/wealth_storage_text.json": WealthStorageTextFile,
     "interpretations/exam_stage_traits.json": ExamStageTraitsFile,
     "interpretations/exam_form_lens.json": ExamFormLensFile,
     "interpretations/axis_arrival_lens.json": AxisArrivalLensFile,
@@ -4276,6 +4311,39 @@ def _lint_storage_gate_text(file: StorageGateTextFile) -> list[str]:
         for bad in ("반드시", "확실히", "틀림없이", "무조건", "당첨", "대박", "횡재한다"):
             if bad in it.text:
                 errors.append(f"{head}: {it.id} 문구에 단정 어휘 '{bad}'")
+    return errors
+
+
+#: 재물 창고 문구 금지 어휘 — 수익·횡재 확정과 금액의 크기(창고의 움직임은 계기일 뿐이다).
+_WEALTH_STORAGE_BANNED: tuple[str, ...] = (
+    "반드시", "확실히", "틀림없이", "무조건", "당첨", "대박", "횡재한다", "큰돈",
+)
+
+
+def _lint_wealth_storage_text(file: WealthStorageTextFile) -> list[str]:
+    """wealth_storage_text.json — id 정확 커버리지·수익/횡재 확정 어휘 금지·화면 문장(daily_*)은
+    해요체와 자리표."""
+    head = "interpretations/wealth_storage_text.json"
+    errors: list[str] = []
+    ids = [it.id for it in file.items]
+    if sorted(ids) != sorted(WEALTH_STORAGE_TEXT_IDS):
+        errors.append(
+            f"{head}: id 집합이 {len(WEALTH_STORAGE_TEXT_IDS)}종과 다름 — "
+            f"{sorted(set(ids) ^ set(WEALTH_STORAGE_TEXT_IDS))}"
+        )
+    for it in file.items:
+        if it.id != "rule":  # 규칙 문장은 '확정이 아니다'처럼 금지어를 부정문으로 쓴다
+            for bad in _WEALTH_STORAGE_BANNED:
+                if bad in it.text:
+                    errors.append(f"{head}: {it.id} 문구에 단정 어휘 '{bad}'")
+        slots = WEALTH_STORAGE_DAILY_SLOTS.get(it.id)
+        if slots is None:
+            continue
+        if not it.text.endswith("요."):
+            errors.append(f"{head}: {it.id} 가 해요체('요.')로 끝나지 않음")
+        for slot in slots:
+            if slot not in it.text:
+                errors.append(f"{head}: {it.id} 에 자리표 {slot} 없음")
     return errors
 
 
@@ -5896,6 +5964,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_hidden_latent_text(parsed))
         elif isinstance(parsed, StorageGateTextFile):
             errors.extend(_lint_storage_gate_text(parsed))
+        elif isinstance(parsed, WealthStorageTextFile):
+            errors.extend(_lint_wealth_storage_text(parsed))
         elif isinstance(parsed, ExamStageTraitsFile):
             errors.extend(_lint_exam_stage_traits(parsed))
         elif isinstance(parsed, ExamFormLensFile):

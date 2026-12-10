@@ -36,6 +36,8 @@ class DirectionFit(BaseModel):
 
     정오행 방위(木동·火남·土중앙·金서·水북) 기준의 **참고용** 방향이다. 횡재(로또)에서는
     재성/식상(생재)/용신 방위를 우선한다. 당첨을 보장하지 않으며 번호 생성은 거부한다.
+    용·희신 오행이 그 시점 운의 천간·지지에 겹쳐 들어와 있으면 그 방위는 한신 수준으로 낮추고
+    note 에 '이미 채워짐(세운 丙午)' 표지를 붙인다(2026-12-10 방위 시점 보정).
     """
 
     direction: str  # 동/서/남/북/중앙
@@ -61,6 +63,9 @@ class DateCandidate(BaseModel):
     # 민속 흉방 근거 줄(docs/19 §5-3) — 이사·개업·혼례 목적에서 그날 손방 + 그해 연간 흉방
     # (추가 정보, 점수·등급 불변). 그 외 목적은 None.
     folk_direction_note: str | None = None
+    # 그날 방위 줄(2026-12-10 방위 시점 보정) — 횡재 목적에서 그날 운(세운·월운·일운)에 겹쳐 든
+    # 용·희신 오행이 기간 공통 방위와 다를 때만 싣는다(점수·등급 불변). 같으면 None.
+    direction_note: str | None = None
     hour_fits: list[HourFit] = Field(default_factory=list)  # 시진 요청 시에만
     # 그날 판정 근거(2026-11-16) — 표 사유를 엔진 값으로 싣기 위한 사실 필드(점수 불변).
     # 실답: 재물 신호가 0건인 날에도 '재물 신호 기반'이라고만 실려 LLM이 십성으로 이유를 지었다.
@@ -82,3 +87,6 @@ class DateSelectionResult(BaseModel):
     avoid_dates: list[dict] = Field(default_factory=list)  # {'date','reason'}
     cautions: list[str] = Field(default_factory=list)  # 목적 공통 경고(변동성 등)
     directions: list[DirectionFit] = Field(default_factory=list)  # 방위 적합도(요청·재물 목적 시)
+    # 방위 시점 보정 근거 줄(2026-12-10) — 용·희신 오행이 운의 천간·지지에 겹쳐 든 층과 지금
+    # 먼저 볼 방위. 겹쳐 든 층이 없으면 빈 목록(종전 방위 그대로).
+    direction_notes: list[str] = Field(default_factory=list)

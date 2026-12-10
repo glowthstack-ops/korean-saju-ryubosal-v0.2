@@ -249,6 +249,12 @@ from saju_engines.wealth_lecture import (
     wealth_vessel_lines,
 )
 from saju_engines.wealth_status_lean import analyze_wealth_status_lean
+from saju_engines.wealth_storage import NATAL_MARK as WEALTH_STORAGE_NATAL_MARK
+from saju_engines.wealth_storage import (
+    wealth_storage_block,
+    wealth_storage_daewoon_lines,
+    wealth_storage_years,
+)
 from saju_engines.year_sinsal_flow import YEAR_SINSAL_INSTRUCTION, format_year_sinsal_lines
 from saju_engines.yearly_environment import (
     build_yearly_environment,
@@ -2626,6 +2632,8 @@ class _ReportData:
             lines += daewoon_readiness_lines(self.result, y0 + 1, y0 + 1)
             # 재물이 자리 잡는 대운(2026-12-01) — 이 대운 지지가 정재를 길러 내는 글자일 때.
             lines += wealth_growth_daewoon_lines(self.result, y0 + 1, y0 + 1)
+            # 재물 창고(2026-12-10) — 이 대운이 재물 창고를 건드릴 때(기간 줄은 싣지 않는다).
+            lines += wealth_storage_daewoon_lines(self.result, dw.ganji)
             # 대운과 나이대(2026-12-02) — 이 대운이 공부·일자리·아이 기르기 나이와 겹칠 때.
             lines += daewoon_life_stage_lines(self.result, y0 + 1, y0 + 1)
             lines += daewoon_turn_lines(self.result, y0, y1)  # 교운 방향(2026-10-29 길흉 강의)
@@ -3275,6 +3283,19 @@ class _ReportData:
         if storage:
             out += ["", *storage] if out else storage
         return out
+
+    def wealth_storage_lines(self, labels: list[str]) -> list[str]:
+        """[재물 창고] 블록 — 기간 라벨이 걸친 해의 작용·이어지는 기간(2026-12-10).
+
+        채팅 말미와 같은 함수(`wealth_storage.wealth_storage_block`)를 쓴다. 갖춤 판정이 없거나
+        (드러난 재성·창고 글자 모두 없음, 시주 미상) 라벨이 없으면 빈 목록.
+        """
+        from saju_engines.pattern_transit import daewoon_ganji_by_year
+
+        years = wealth_storage_years(labels)
+        if not years:
+            return []
+        return wealth_storage_block(self.result, years, daewoon_ganji_by_year(self.result))
 
     def storage_gate_lines(self, candidates: list[EventCandidate]) -> list[str]:
         """[창고(입고·개고)] 블록 — 후보 기간(연·월)의 개고·입고와 원국 창고 상태(2026-11-13).
@@ -4980,6 +5001,11 @@ def build_section_context(
             ])
             if _mp_lec:
                 lines += ["", *_mp_lec]
+        # 재물 창고(2026-12-10) — 재물 테마 연도별 상세: 그 해의 작용과 그 해부터 이어지는 기간.
+        if _mp_domain == "wealth" and _yp is not None:
+            _mp_ws = data.wealth_storage_lines([str(_yp)])
+            if _mp_ws:
+                lines += ["", *_mp_ws]
         # 원국 구조 × 운에서 온 글자 — 이 페이지의 달(3개 이하일 때만 달 줄)과 그 해의 판.
         _append_natal_luck_role(
             lines, data, [*_mp_months, *([str(_yp)] if _yp is not None else [])],
@@ -5155,6 +5181,14 @@ def build_section_context(
             _dom_lec = data.lecture_block(section_domain, data.domain_candidates(section_domain))
             if _dom_lec:
                 lines += ["", *_dom_lec]
+            # 재물 창고(2026-12-10) — 재물 섹션: 후보 기간이 걸친 해(후보가 없으면 예측 창의 해).
+            if section_domain == "wealth":
+                _dom_ws = data.wealth_storage_lines(
+                    [c.period for c in data.domain_candidates("wealth")]
+                    or [str(y) for y in _forecast_years(spec, data.today)]
+                )
+                if _dom_ws:
+                    lines += ["", *_dom_ws]
             # 곁들임 한마디(2026-12-01 말맛 사전) — 채팅 말미와 같은 함수. 섹션 도메인에 맞춰
             # 고른 이 명식의 직설·놀림 재료(서술 전용). 섹션마다 다른 줄이 가도록 섹션 번호로
             # 돌리고, 대상이 미성년(만 나이 근사 19세 이하 — 채팅과 같은 기준)이면 친밀한 자리
@@ -5193,7 +5227,12 @@ def build_section_context(
                 lines += ["", *_exam_form]
         # 재물 섹션 — 원국 횡재 그릇(운 분리 잠재구조) 표면화(Phase 1).
         if sid in _WEALTH_CAPACITY_SECTIONS:
-            lines += ["", *data.wealth_capacity_block()]
+            # 재물 창고 갖춤 줄이 위 블록에 이미 실렸으면 되풀이하지 않는다.
+            _has_ws_natal = any(WEALTH_STORAGE_NATAL_MARK in ln for ln in lines)
+            lines += ["", *(
+                ln for ln in data.wealth_capacity_block()
+                if not (_has_ws_natal and ln.startswith(WEALTH_STORAGE_NATAL_MARK))
+            )]
         # 생애 도메인 변곡 연동(docs/10 3장 — 도메인 섹션 전체): F-14 연표와 같은
         # 스캔에서 자기 도메인 행을 직접 선별해 근접 5년 밖 장기 흐름을 보강한다.
         # 모든 도메인 섹션이 26~31년 5년 창만 반복하던 결함 교정(2026-08-13).

@@ -506,6 +506,9 @@ class YongsinDirectionNote(BaseModel):
     # 질문한 방향('남쪽은 어때?')의 오행·역할 — 8방위는 1개, 16방위 중간(북북동 등)은 인접 2개.
     asked_direction_ko: str | None = None
     asked_entries: list[YongsinDirectionEntry] = Field(default_factory=list)
+    # 시점 보정 줄(2026-12-10) — 용·희신 오행이 기준일 운(대운·세운·월운)의 천간·지지에 겹쳐 든
+    # 층과 지금 먼저 볼 방위. 엔진 확정 문장이며 빈 목록이면 보정을 하지 않은 것(기준일 미상).
+    luck_lines: list[str] = Field(default_factory=list)
 
 
 class YongsinColorEntry(BaseModel):

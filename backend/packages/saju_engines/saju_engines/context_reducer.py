@@ -31,6 +31,7 @@ from saju_shared_types.process_fact import EventGateAction
 
 if TYPE_CHECKING:  # 순환 import 방지 — 런타임에는 함수 안에서 지연 import 한다.
     from .process_event_compatibility import CandidateProcessScope
+from saju_shared_types.direction_luck import DirectionLuckAdjust
 from saju_shared_types.event_taxonomy_v2 import (
     EVENT_DOMAIN,
     direction_label,
@@ -85,6 +86,12 @@ from .chart_interpretation import (
     incoming_ten_god_note,
 )
 from .direction_avoidance import annotate_avoidance
+from .direction_luck import (
+    MOMENT_LEVELS,
+    PLACEMENT_LEVELS,
+    current_luck_layers,
+    direction_luck_adjust,
+)
 from .direction_suggestion import (
     DIRECTION_SUGGESTION_INSTRUCTION,
     detect_direction_suggestions,
@@ -2579,6 +2586,27 @@ def _samjae_years(intent: IntentJson, today: date_cls | None) -> list[int]:
     return sorted(years)
 
 
+def _direction_luck_adjusts(
+    result: ManseV2Result, today: date_cls | None, favorability: dict[str, str],
+) -> tuple[DirectionLuckAdjust | None, DirectionLuckAdjust | None]:
+    """오행 보완 방향 첨언의 시점 보정 — 기준일 운 층 두 범위의 결과 (자리, 움직임).
+
+    자리(오래 두는 배치)는 대운·세운, 움직임은 세운·월운을 본다. 기준일이 없으면 (None, None)
+    — 보정 없이 종전 출력이다. 일간은 태과 규칙의 십성군 범위 판정용이다.
+    """
+    if today is None or not favorability:
+        return None, None
+    day_master = result.pillars.day.stem if result.pillars is not None else None
+    return (
+        direction_luck_adjust(
+            favorability, current_luck_layers(result, today, PLACEMENT_LEVELS), day_master,
+        ),
+        direction_luck_adjust(
+            favorability, current_luck_layers(result, today, MOMENT_LEVELS), day_master,
+        ),
+    )
+
+
 def build_llm_input(
     user_question: str,
     intent: IntentJson,
@@ -2991,10 +3019,14 @@ def build_llm_input(
     )
     # 오행 보완 방향 첨언(2026-09-22 데굴님 승인) — 사용자가 직접 방향을 물은 턴(수동 블록)에만.
     # 12신살 활용 방향과 별개 층(docs/18 §1-5 분리 병기), 합산 금지. 능동·택일·이사 경로 미노출.
+    # 시점 보정(2026-12-10) — 기준일 운에 용·희신 오행이 겹쳐 들어와 있으면 그 방위를 뒤로 둔다.
+    # 오래 두는 자리는 대운·세운, 그때그때 움직임은 세운·월운(기준일이 없으면 보정 없음).
+    _direction_fav = favorability if favorability is not None else favorability_map(result)
+    _dir_placement, _dir_moment = _direction_luck_adjusts(result, today, _direction_fav)
     _yongsin_direction = (
         build_yongsin_direction_note(
-            favorability if favorability is not None else favorability_map(result),
-            intent.direction_asked, confirmed=favorability_confirmed,
+            _direction_fav, intent.direction_asked, confirmed=favorability_confirmed,
+            placement=_dir_placement, moment=_dir_moment,
         )
         if _sinsal_direction is not None and not _sinsal_direction.proactive
         and not _ug_unconfirmed
@@ -4161,6 +4193,10 @@ def serialize_llm_input(payload: LlmInput) -> str:
                 f"{d.get('direction')}({d.get('note') or d.get('element')})" for d in top
             )
             lines.append(f"방위: {label}")
+        # 방위 시점 보정(2026-12-10) — 용·희신 오행이 운의 천간·지지에 겹쳐 든 층과 지금 먼저 볼
+        # 방위(엔진 확정). 겹쳐 든 층이 없으면 줄이 없다.
+        for direction_note in ds.direction_notes:
+            lines.append(f"방위 보정: {direction_note}")
         if ds.hour_fits:
             best = [h for h in ds.hour_fits if h.get("fit", 0) >= 0.8]
             if best:

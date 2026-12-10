@@ -987,7 +987,10 @@ def test_manual_direction_prompt_carries_element_supplement(chart) -> None:
     text = serialize_llm_input(payload)
     assert _SUPPLEMENT_HEAD in text
     assert "- 용신 土 → 남서·북동 (보완 방향·우선)" in text
-    assert "- 희신 火 → 남 (보완 방향·보조)" in text
+    # 기준일 2026-09-20 의 세운 丙午는 희신 火 간여지동(용신 태과) — 시점 보정 표지가 붙는다
+    # (2026-12-10 방위 시점 보정, 상세는 test_direction_luck_20261210).
+    assert "- 희신 火 → 남 (보완 방향·보조 · 지금은 이미 채워짐(세운 丙午))" in text
+    assert "- [시점 보정] 지금 먼저 볼 방위: 남서·북동(土 용신)." in text
     i_sinsal = text.index("[방위 활용 — 12신살")
     i_elem = text.index("[오행 보완 방향")
     i_folk = text.index("[민속 흉방 고지")
@@ -1034,7 +1037,9 @@ def test_asked_direction_followup_adds_element_role_line(chart) -> None:
     text = serialize_llm_input(build_llm_input(
         "남쪽은 어때?", it, chart, [], [], cs._get_scorer(), today=_TODAY,
     ))
-    assert "- 질문한 방향 '남' = 남 火(희신) — 보완 방향·보조" in text
+    assert (
+        "- 질문한 방향 '남' = 남 火(희신) — 보완 방향·보조 · 지금은 이미 채워짐(세운 丙午)" in text
+    )
 
 
 def test_element_supplement_survives_token_trim(chart) -> None:

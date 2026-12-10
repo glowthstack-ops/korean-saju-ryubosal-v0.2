@@ -182,6 +182,47 @@ def _overflow_group(day_master: Stem | None, stem: Stem) -> str | None:
     if day_master is None:
         return None
     return _TEN_GOD_GROUP_OF.get(str(ten_god(day_master, stem)))
+
+
+def _yongsin_overflow_applies(
+    stem_type: str, branch_type: str, stem: Stem, branch: Branch, overflow_group: str | None,
+) -> bool:
+    """용신 태과(간여지동) 성립 여부 — 운 점수 규칙과 방위 시점 보정이 같이 쓰는 한 기준.
+
+    천간·지지 판정이 모두 용신 쪽(용·희신)이고 두 글자의 오행이 같으며, 규칙 모드가 꺼져 있지
+    않고 그 십성군이 적용 범위에 들 때 성립한다.
+    """
+    return (
+        YONGSIN_OVERFLOW_MODE != "off"
+        and stem_type == "용신" and branch_type == "용신"
+        and str(STEM_ELEMENT[stem]) == str(BRANCH_ELEMENT[branch])
+        and ("all" in YONGSIN_OVERFLOW_GROUPS or (overflow_group or "") in YONGSIN_OVERFLOW_GROUPS)
+    )
+
+
+def yongsin_overflow_element(
+    stem: Stem, branch: Branch, useful: set[str], unfavorable: set[str],
+    day_master: Stem | None = None,
+) -> str | None:
+    """운 기둥 하나가 용신 태과(간여지동)이면 그 오행(한자), 아니면 None.
+
+    `_luck_effect` 의 태과 판정과 같은 기준(`_yongsin_overflow_applies`)을 쓴다 — 운 글자와
+    역할 집합만으로 정해지며 원국과의 충·공망은 판정에 들지 않는다(지지 판정 종류는 동태 보정으로
+    바뀌지 않는다). 방위 시점 보정(`saju_engines.direction_luck`)처럼 운 기둥 객체 없이 간지만
+    가진 호출부를 위한 공개 함수다(2026-12-10).
+
+    Args:
+        stem, branch: 운 기둥의 천간·지지.
+        useful: 유리 오행(용신·희신). unfavorable: 불리 오행(기신·구신).
+        day_master: 일간 — 십성군 적용 범위(`YONGSIN_OVERFLOW_GROUPS`) 판정에만 쓴다.
+    """
+    stem_type = _stem_effect(stem, useful, unfavorable).type
+    branch_type = _branch_effect(branch, useful, unfavorable).type
+    if not _yongsin_overflow_applies(
+        stem_type, branch_type, stem, branch, _overflow_group(day_master, stem),
+    ):
+        return None
+    return str(STEM_ELEMENT[stem])
 HAP_HARM_MODIFIER = 0.1  # CALIBRATE: 희용신 합반 감점(관계 보정 ±0.2 범위와 같은 자릿수)
 # A2 구조 배경(2026-09-18 승인) — 운 기둥 개두·절각으로 억제되는 쪽의 점수 배율, 충근 요약 표기.
 STRUCTURE_BACKGROUND_ENABLED: bool = (
@@ -437,12 +478,7 @@ def _luck_effect(
         summary = f"{summary} · 기신 성국(局) — 불리 오행이 국을 이뤄 기존 불균형 확대"
     # 용신 태과(간여지동) — 같은 용신 오행이 천간·지지에 몰린 운(위 YONGSIN_OVERFLOW_MODE 주석).
     overflow_group = _overflow_group(day_master, stem)
-    if (
-        YONGSIN_OVERFLOW_MODE != "off"
-        and stem_eff.type == "용신" and branch_eff.type == "용신"
-        and str(STEM_ELEMENT[stem]) == str(BRANCH_ELEMENT[branch])
-        and ("all" in YONGSIN_OVERFLOW_GROUPS or (overflow_group or "") in YONGSIN_OVERFLOW_GROUPS)
-    ):
+    if _yongsin_overflow_applies(stem_eff.type, branch_eff.type, stem, branch, overflow_group):
         if YONGSIN_OVERFLOW_MODE == "flip":
             score = round(min(score, 0.0) + YONGSIN_OVERFLOW_FLIP, 4)
         else:

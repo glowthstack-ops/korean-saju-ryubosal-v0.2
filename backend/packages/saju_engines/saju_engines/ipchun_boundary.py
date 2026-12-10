@@ -149,6 +149,11 @@ def _month_ganji(day: date) -> tuple[Stem, Branch]:
     return stem, branch
 
 
+def month_ganji_of_day(day: date) -> tuple[Stem, Branch]:
+    """그 날이 속한 절기월(월운)의 간지 — 다른 모듈용 공개 이름(`_month_ganji` 와 같은 계산)."""
+    return _month_ganji(day)
+
+
 def _glyph_note(day_master: str, stem: Stem, branch: Branch, fav: dict[str, str]) -> str:
     """'丙午(천간 정인·희신 / 지지 편인·희신)' — 일간 기준 십성과 용희기구한 역할."""
     dm = Stem(day_master)
