@@ -126,9 +126,10 @@ def test_pair_bank_schema_and_lint() -> None:
     assert _lint_pair_bank(file) == []
     assert len(data["items"]) >= 40
     heads = {it["when"].partition(":")[0] for it in data["items"]}
-    # 8차(2026-12-03): samepillar·mirror·fit·lackboth 추가.
+    # 8차(2026-12-03): samepillar·mirror·fit·lackboth 추가. 10차(2026-12-10): duo 추가.
     assert heads == {
         "stems", "polar", "day", "year", "elems", "mix", "samepillar", "mirror", "fit", "lackboth",
+        "duo",
     }
 
 

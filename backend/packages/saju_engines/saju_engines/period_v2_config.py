@@ -248,6 +248,21 @@ WEALTH_STORAGE_ENABLED: bool = (
     os.environ.get("SAJU_WEALTH_STORAGE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 십성 속칭 확인(2026-12-10, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §15) — 질문이
+# '무관녀·관다남·식다녀' 같은 말을 쓰면 대상 명식의 엔진 값(십성군 가시 글자 수·자리·성별)과 맞춰 본
+# 판정 줄을 채팅 말미에 싣고, 곁들임 한마디가 그 조건의 줄을 먼저 고르게 한다. 서술 전용 — 점수·
+# 판정 불관여. 끄면 블록과 우선 고르기가 빠져 종전과 같다.
+TEN_GOD_SLANG_ENABLED: bool = (
+    os.environ.get("SAJU_TEN_GOD_SLANG_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 궁위 삶의 자리(2026-12-10, 같은 문서 §15) — 명식 구조 블록에 네 자리를 '내가 고른 정도'로 읽는
+# 범례 한 줄과 사용 규칙을 싣는다(연주 = 태어난 시대, 월주 = 한 번 고른 사회, 일주 = 가장 사적인
+# 관계, 시주 = 내가 만든 것). 나이로 자리를 배정하지 않는다. 서술 전용. 끄면 두 줄이 빠진다.
+PALACE_LIFE_SCOPE_ENABLED: bool = (
+    os.environ.get("SAJU_PALACE_LIFE_SCOPE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 말맛 사전(2026-12-01 생활 장면 어휘 층 3차, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §12) — 대상별
 # 직설 장면·놀림을 질문 영역에 맞춰 고른 '곁들임 한마디' 블록(채팅 말미·리포트 도메인 섹션)과 오늘의
 # 운세 일주 카드·일간 탭의 한마디. 서술 전용 — 점수·판정 불관여. 끄면 블록과 한마디가 빠져 종전과
@@ -446,6 +461,8 @@ def active_versions() -> dict[str, str | bool]:
         "wealth_growth_enabled": WEALTH_GROWTH_ENABLED,
         "wealth_storage_enabled": WEALTH_STORAGE_ENABLED,
         "scene_bank_enabled": SCENE_BANK_ENABLED,
+        "ten_god_slang_enabled": TEN_GOD_SLANG_ENABLED,
+        "palace_life_scope_enabled": PALACE_LIFE_SCOPE_ENABLED,
         "counsel_frame_enabled": COUNSEL_FRAME_ENABLED,
         "luck_phase_enabled": LUCK_PHASE_ENABLED,
         # LLM 재호출은 설계상 존재하지 않는다(요청당 1회 고정) — 계측 계약으로 못박는다.
