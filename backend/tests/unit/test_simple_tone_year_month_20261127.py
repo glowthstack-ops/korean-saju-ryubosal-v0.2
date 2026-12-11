@@ -72,7 +72,7 @@ def _keys(value: object, prefix: str = "") -> set[str]:
 
 
 def test_version_boundary_keeps_pregenerated_board() -> None:
-    assert DICT_VERSION == "dict.v1.27" and DICT_VERSION_BEFORE_TONE_REVISION == "dict.v1.24"
+    assert DICT_VERSION == "dict.v1.28" and DICT_VERSION_BEFORE_TONE_REVISION == "dict.v1.24"
     assert _FROM == dt.date(2026, 11, 29)
     assert active_dict_version(_FROM) == "dict.v1.25"
     assert active_dict_version(_BEFORE) == "dict.v1.24"  # 11/28 보드는 이미 생성됐다

@@ -105,7 +105,12 @@ ENGINE_VERSION = "engine.v1"
 #   (`month_layer.day_scene`) 11문장을 강조 문장과 이어지게 고쳤다. 쏠림 달이 있는 해는
 #   '가장 강한 때' 대신 '강한 때'(`year_phase_peak_soft`). 판정·사건·점수 불변(문체 전용), LLM 교정
 #   대상 아님. 경계 SOURCE_RECHECK_EFFECTIVE_FROM(12/10 — 12/9 보드는 v1.26 유지).
-DICT_VERSION = "dict.v1.27"
+# v1.28(2026-12-11): 같은 군 강조 15문장의 머리 구절 삭제(docs/17 §48, 데굴님 "'천간과 지지가 같은
+#   성격의 글자라'는 그만큼 운이 강하게 들어온다는 의미라 사실 서술 부분에서는 필요없는 내용").
+#   `{year,month,day}_same_group` 에서 "천간과 지지가 같은 성격의 글자라"를 빼고, 강도 낱말이 없던
+#   일 문장 5개에는 '유독'을 넣었다. 판정·사건·점수 불변(문체 전용), LLM 교정 대상 아님.
+#   경계 SAME_GROUP_LEAD_REMOVAL_EFFECTIVE_FROM(12/12 — 12/11 보드는 v1.27 유지).
+DICT_VERSION = "dict.v1.28"
 PROMPT_VERSION = "polish.v1"
 #: 서사 family 회전 계약(OA-8b). 값이 바뀌면 새 epoch 이 시작되며 **캐시만** 무효화된다
 #: — 선택 seed 에는 들어가지 않으므로 사건 배정은 흔들리지 않는다(OA-6d1).
@@ -192,6 +197,11 @@ DICT_VERSION_BEFORE_SURGE_MONTH = "dict.v1.25"
 #: 유지하고, 12/10 보드(12/9 20시 선생성)부터 쓴다(데굴님 승인 — 카드 조언 줄은 12/10 보드부터).
 SOURCE_RECHECK_EFFECTIVE_FROM = date(2026, 12, 10)
 DICT_VERSION_BEFORE_SOURCE_RECHECK = "dict.v1.26"
+#: 같은 군 강조 문장 머리 구절 삭제(v1.28, docs/17 §48) 적용 시작일. 12/11 보드는 이미 생성·교정돼
+#: v1.27 을 유지하고, 12/12 보드(12/11 20시 선생성)부터 쓴다. 올해·이번 달 패널은 응답 직전에 현재
+#: 사전으로 덮어쓰므로(§40) 경계와 무관하게 바로 바뀐다 — 경계가 가르는 것은 카드 조언 줄이다.
+SAME_GROUP_LEAD_REMOVAL_EFFECTIVE_FROM = date(2026, 12, 12)
+DICT_VERSION_BEFORE_SAME_GROUP_LEAD_REMOVAL = "dict.v1.27"
 
 
 #: 상해 채널의 백호를 일주 기준으로 좁히는 기준일(model.v2.4, docs/17 §32) — 11/13 보드는 11/12
@@ -282,8 +292,8 @@ def active_dict_version(target_date: date) -> str:
         7/30 이전 v1.10 → 9/3 이전 v1.11 → 9/12 이전 v1.12 → 9/20 이전 v1.13 → 11/2 이전
         v1.14 → 11/3 이전 v1.16 → 11/5 이전 v1.17 → 11/8 이전 v1.18 → 11/12 이전 v1.20
         (v1.19 는 11/8 경계에서 당일 대체) → 11/19 이전 v1.21 → 11/20 이전 v1.22 → 11/23 이전
-        v1.23 → 11/29 이전 v1.24 → 12/9 이전 v1.25 → 12/10 이전 v1.26 → 이후 현재
-        `DICT_VERSION`(v1.27).
+        v1.23 → 11/29 이전 v1.24 → 12/9 이전 v1.25 → 12/10 이전 v1.26 → 12/12 이전 v1.27 →
+        이후 현재 `DICT_VERSION`(v1.28).
     """
     if target_date < SMALL_FIND_HEADLINE_REVERT_EFFECTIVE_FROM:
         return PREVIOUS_DICT_VERSION
@@ -315,6 +325,8 @@ def active_dict_version(target_date: date) -> str:
         return DICT_VERSION_BEFORE_SURGE_MONTH
     if target_date < SOURCE_RECHECK_EFFECTIVE_FROM:
         return DICT_VERSION_BEFORE_SOURCE_RECHECK
+    if target_date < SAME_GROUP_LEAD_REMOVAL_EFFECTIVE_FROM:
+        return DICT_VERSION_BEFORE_SAME_GROUP_LEAD_REMOVAL
     return DICT_VERSION
 
 

@@ -138,10 +138,11 @@ def test_resolver_applies_the_date_boundary_dictionary() -> None:
     )
     # 11/8~11/11 은 v1.20, 11/12~11/18 은 v1.21(§31 단식 연 지평 확장), 11/19 는 v1.22(§34),
     # 11/20 부터 v1.23(§35), 11/23 부터 v1.24(§37), 11/29 부터 v1.25(§38), 12/9 부터 v1.26(§45),
-    # 12/10 부터 v1.27(§46).
+    # 12/10 부터 v1.27(§46), 12/12 부터 v1.28(§48).
     from saju_shared_types.daily_fortune import (
         DICT_VERSION_BEFORE_LUCK_SINSAL,
         DICT_VERSION_BEFORE_MONTH_NOTES,
+        DICT_VERSION_BEFORE_SAME_GROUP_LEAD_REMOVAL,
         DICT_VERSION_BEFORE_SOURCE_RECHECK,
         DICT_VERSION_BEFORE_SURGE_MONTH,
         DICT_VERSION_BEFORE_TONE_REVISION,
@@ -149,6 +150,7 @@ def test_resolver_applies_the_date_boundary_dictionary() -> None:
         DICT_VERSION_BEFORE_YEAR_PHASE,
         LUCK_SINSAL_EFFECTIVE_FROM,
         MONTH_NOTES_EFFECTIVE_FROM,
+        SAME_GROUP_LEAD_REMOVAL_EFFECTIVE_FROM,
         SOURCE_RECHECK_EFFECTIVE_FROM,
         SURGE_MONTH_EFFECTIVE_FROM,
         TONE_REVISION_EFFECTIVE_FROM,
@@ -186,6 +188,10 @@ def test_resolver_applies_the_date_boundary_dictionary() -> None:
     )
     assert (
         resolve_day_contracts(SOURCE_RECHECK_EFFECTIVE_FROM).active_dict_version
+        == DICT_VERSION_BEFORE_SAME_GROUP_LEAD_REMOVAL
+    )
+    assert (
+        resolve_day_contracts(SAME_GROUP_LEAD_REMOVAL_EFFECTIVE_FROM).active_dict_version
         == DICT_VERSION
     )
     # 경계 이전은 strict 로 막히지만, 완화 모드에서 이전 버전을 가리키는지 확인한다.
