@@ -49,6 +49,19 @@ ASSERTED_FACT_REBUTTAL_RE = re.compile(
     rf"^\s*(?:아니|아뇨|아니요|아니야|아니지)[,.!\s]*[^.!?\n]{{0,24}}?{_ASSERTED_DONE}{_ASSERTED_EMPH}"
     rf"|(?:이미|벌써)\s*[^.!?\n]{{0,16}}?{_ASSERTED_DONE}{_ASSERTED_EMPH}"
 )
+# 사실 제시형 반문(2026-12-11 데굴님 승인) — 직전 답이 놓친 사실을 '…는데?' 꼴로 되받는 짧은 말.
+# 실로그 web-mxiziwwr: "2026년은 회복의 발판" 이라는 답에 "지난달에 쫒겨났는데?"가 이의로 잡히지
+# 않아 '지난달 총운' 풀이가 나갔다. 형태: 발화 전체가 한 절이고 완료형 + '는데/거든' + 물음표로
+# 끝난다. 의문사가 있으면 되묻는 질문('왜 떨어졌는데?')이지 사실 제시가 아니다.
+# 첫 턴에는 되받을 답이 없으므로 `is_challenge`(파서 Q12 공용)에는 넣지 않고 대화 링크만 쓴다.
+_STATED_DONE = (
+    r"(?:했|됐|되었|왔|갔|옮겼|들어갔|들어왔|나왔|끝났|받았|당했|잘렸|짤렸|[쫓쫒]겨났|잃었"
+    r"|그만뒀|관뒀|헤어졌|떨어졌|붙었|샀|팔았|냈|봤)"
+)
+STATED_FACT_REBUTTAL_RE = re.compile(
+    rf"^[^.!?\n]{{0,30}}?{_STATED_DONE}(?:는데|거든)(?:요)?\s*[?？]+\s*$"
+)
+_INTERROGATIVE_RE = re.compile(r"언제|어디|누가|누구|뭐|뭘|무슨|무엇|어떻게|어째서|왜|몇|얼마|어느")
 CHALLENGE_RE = re.compile(
     rf"{_SECOND_PERSON}[^.!?\n]{{0,30}}?{_QUOTE_END}"
     rf"|{_TIME_REF}[^.!?\n]{{0,30}}?{_SPEECH_VERB}"
@@ -89,3 +102,15 @@ def is_challenge(text: str) -> bool:
             continue  # "내가 아까 말한…", "3년 전에 이사했잖아" — 사용자 자신의 발화·사실
         return True
     return False
+
+
+def is_stated_fact_rebuttal(text: str) -> bool:
+    """직전 답이 놓친 사실을 '…했는데?' 꼴로 되받는 짧은 말인가(되받을 답이 있을 때만 쓸 것).
+
+    "지난달에 쫓겨났는데?"·"나 이미 계약했거든?"은 True. 의문사가 든 되물음("왜 떨어졌는데?")과
+    뒤에 질문이 이어지는 말("이사했는데 괜찮을까?")은 False.
+    """
+    text = (text or "").strip()
+    if _INTERROGATIVE_RE.search(text):
+        return False
+    return bool(STATED_FACT_REBUTTAL_RE.match(text))

@@ -59,7 +59,11 @@ from saju_engines.daewoon_background import (
     background_evidence_block,
 )
 from saju_engines.daewoon_progression import resolve_all_daewoon_progressions
+from saju_engines.daewoon_turn import YearSignal as _YearSignal
 from saju_engines.daewoon_turn import daewoon_turn_lines
+from saju_engines.daewoon_turn import jiao_date_of as _jiao_date_of
+from saju_engines.daewoon_turn import jiao_transition_note as _jiao_transition_note
+from saju_engines.daewoon_turn import shift_year_lines as _shift_year_lines
 from saju_engines.dictionary_version import report_dict_version
 from saju_engines.direction_avoidance import annotate_avoidance, strong_avoid_lines
 from saju_engines.direction_suggestion import (
@@ -223,6 +227,9 @@ from saju_engines.structural_context import (
 )
 from saju_engines.structural_context import (
     DAEWOON_FRAMING_DIRECTIVE as _DAEWOON_FRAMING_DIRECTIVE,
+)
+from saju_engines.structural_context import (
+    DAEWOON_SHIFT_READING_DIRECTIVE as _DAEWOON_SHIFT_READING_DIRECTIVE,
 )
 from saju_engines.structural_context import (
     DAEWOON_TRANSITION_SIGNALS_DIRECTIVE as _DAEWOON_TRANSITION_SIGNALS_DIRECTIVE,
@@ -2580,6 +2587,11 @@ class _ReportData:
                     if dw.index == _cur
                     else (" [지남]" if dw.index < _cur else " [예정]")
                 )
+                # 정확한 교운일과 어긋나는 구간 표기(2026-12-11) — 채팅 간지달력과 같은 문구.
+                tag += _jiao_transition_note(
+                    "현재" if dw.index == _cur else ("지남" if dw.index < _cur else "예정"),
+                    _jiao_date_of(self.result, dw.approx_start_date).isoformat(), self.today,
+                )
             # 대운 역할 라벨(2026-10-29 대운 강의 — '원국을 받쳐 주는 대운인가'가 핵심인데 채팅과
             # 달리 이 페이지에만 빠져 있던 결함). 엔진 luck_label 그대로.
             role = f" · 역할: {dw.luck_label}" if dw.luck_label else ""
@@ -2637,6 +2649,17 @@ class _ReportData:
             # 대운과 나이대(2026-12-02) — 이 대운이 공부·일자리·아이 기르기 나이와 겹칠 때.
             lines += daewoon_life_stage_lines(self.result, y0 + 1, y0 + 1)
             lines += daewoon_turn_lines(self.result, y0, y1)  # 교운 방향(2026-10-29 길흉 강의)
+            # 전환이 드러나기 쉬운 해(2026-12-11 대운 변화 강의) — 이 대운 앞뒤 교운의 가중이 닿는
+            # 해 가운데 연 단위 전환성 사건 신호가 가장 강한 해(생애 후보 풀 = 그래프와 같은 출처).
+            lines += _shift_year_lines(self.result, y0, y1, [
+                _YearSignal(
+                    year=int(c.period), ganji=self._lifetime_year_ganji.get(int(c.period), ""),
+                    event_key=str(c.event_key), event_label=event_ko(c.event_key),
+                    strength=float(c.raw_total or c.score),
+                )
+                for c in self.lifetime_pool
+                if len(c.period) == 4 and c.period.isdigit()
+            ])
             lines += self.decade_structure_lines(y0, y1, dw.ganji)
             lines += self.decade_role_lines(y0, y1, dw.ganji)
         rows = [
@@ -3549,6 +3572,12 @@ class _ReportData:
                         " ← 현재 대운(오늘 포함, 엔진 판정)"
                         if d.index == _cur_dw
                         else (" [지남]" if d.index < _cur_dw else " [예정]")
+                    )
+                    # 정확한 교운일과 어긋나는 구간 표기(2026-12-11) — 채팅 간지달력과 같은 문구.
+                    _dw_tag += _jiao_transition_note(
+                        "현재" if d.index == _cur_dw
+                        else ("지남" if d.index < _cur_dw else "예정"),
+                        _jiao_date_of(self.result, d.approx_start_date).isoformat(), self.today,
                     )
                 # 공망 자극(2026-10-23, 채팅 패리티) — 원국 공망 자리가 이 대운 지지로 활성되는
                 # 경우만.
@@ -5376,6 +5405,9 @@ def build_section_context(
             lines += ["", *_prog_lines]
     if sid in _DAEWOON_TRANSITION_SIGNAL_SECTIONS:
         lines += ["", _DAEWOON_TRANSITION_SIGNALS_DIRECTIVE]
+        # 대운이 바뀌는 때 읽는 법(2026-12-11 대운 변화 강의) — 대운수 나이에 딱 맞춰 바뀌지 않음·
+        # 힘든 일을 좋아질 신호로 포장하지 않음(채팅과 같은 지시문).
+        lines += ["", _DAEWOON_SHIFT_READING_DIRECTIVE]
     if sid in _OFF_PEAK_ADVICE_SECTIONS:
         lines += ["", _OFF_PEAK_DAEWOON_ADVICE_DIRECTIVE]
         # 상담 사례 파생(P0) — 행동 전략은 '극복 아니라 관리' + 운 품질→의사결정 태도 번역.

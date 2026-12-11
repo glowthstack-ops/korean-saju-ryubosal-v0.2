@@ -24,7 +24,7 @@ from dataclasses import dataclass, replace
 from saju_shared_types.events import EventKey
 from saju_shared_types.intent import IntentJson, QueryType, TimeScope
 
-from .job_separation import is_job_separation
+from .job_separation import is_bare_job_separation, is_job_separation
 from .rewriter import DEFAULT_PERIOD_MONTHS
 from .time_parser import YEAR_WHEN_RE
 
@@ -145,8 +145,13 @@ def _resolve_horizon_kind(question: str, intent: IntentJson) -> HorizonPolicy | 
         return None
     # 직장 이탈 계열(해고·퇴사 통보·권고사직 — 한 계열, 2026-10-13)도 퇴사와 같은 구조 결정형이다.
     # 단 이미 겪은 보고일 때만 — "해고 당할까?"(미발생 걱정)는 전망형 경로로 둔다(2026-10-14 검수).
+    # 일터 낱말 없는 '잘렸어'(2026-12-11)는 대화 계층이 직업 맥락으로 확인해 직업 변화 사건으로
+    # 올린 경우에만 같은 계열로 본다.
+    _job_sep = is_job_separation(question) or (
+        intent.event_key is EventKey.CAREER_CHANGE and is_bare_job_separation(question)
+    )
     if _STRUCTURAL_RE.search(question) or (
-        is_job_separation(question) and intent.dialogue_act == "reported_event"
+        _job_sep and intent.dialogue_act == "reported_event"
     ):
         return HorizonPolicy(
             kind="structural",

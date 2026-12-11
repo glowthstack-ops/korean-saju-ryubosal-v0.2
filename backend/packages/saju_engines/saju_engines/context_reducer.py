@@ -91,6 +91,7 @@ from .chart_interpretation import (
     incoming_stage_note,
     incoming_ten_god_note,
 )
+from .daewoon_turn import jiao_transition_note
 from .direction_avoidance import annotate_avoidance
 from .direction_luck import (
     MOMENT_LEVELS,
@@ -3511,6 +3512,12 @@ def serialize_llm_input(payload: LlmInput) -> str:
     ]
     _bcs = payload.birth_chart_summary  # 공망 자극 접미(P1) 계산용 — 원국 기둥·공망 글자
     _dw_any_status = False
+    _today_date: date_cls | None = None
+    if payload.reference and payload.reference.today:
+        try:
+            _today_date = date_cls.fromisoformat(payload.reference.today[:10])
+        except ValueError:
+            _today_date = None
     for d in payload.calendar_context.daewoon:
         period = d.period.replace("~", "-")
         ages = d.age_range.replace("~", "-")
@@ -3521,6 +3528,10 @@ def serialize_llm_input(payload: LlmInput) -> str:
             "예정": " [예정]",
         }.get(d.status, "")
         _dw_any_status = _dw_any_status or bool(_dtag)
+        # 현재 대운 판정(정수 나이 기준)과 정확한 교운일이 어긋나는 구간(최대 약 6개월) 표기
+        # (2026-12-11) — 엔진 판정은 그대로 두고 넘어가는 중임만 덧붙인다.
+        if _dtag and d.jiao_date and _today_date is not None:
+            _dtag += jiao_transition_note(d.status, d.jiao_date, _today_date)
         _gm_dw = transit_suffix(transit_state(
             _bcs.pillars, _bcs.day_master, _bcs.void_branches, period, d.ganji, is_daewoon=True,
         ))
