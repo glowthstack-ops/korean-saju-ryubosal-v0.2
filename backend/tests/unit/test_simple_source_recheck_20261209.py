@@ -79,7 +79,7 @@ def _year_flow(d: dt.date, stem_ko: str) -> DailyYearStemFlow:
 
 
 def test_version_boundary_starts_on_dec_10_board() -> None:
-    assert DICT_VERSION == "dict.v1.27" and DICT_VERSION_BEFORE_SOURCE_RECHECK == "dict.v1.26"
+    assert DICT_VERSION == "dict.v1.28" and DICT_VERSION_BEFORE_SOURCE_RECHECK == "dict.v1.26"
     assert _FROM == dt.date(2026, 12, 10)
     assert active_dict_version(_FROM) == "dict.v1.27"
     assert active_dict_version(_BEFORE) == "dict.v1.26"  # 12/9 보드는 이미 생성됐다
@@ -431,8 +431,10 @@ def test_stem_combination_line_follows_the_emphasis() -> None:
     # 己 일간에게 甲寅일은 천간·지지 모두 관성, 甲己 합 — 관성 이음 문장.
     wood = _first_day("甲寅")
     officer = _advice("己巳", wood)
-    assert officer.startswith(simple["day_same_group"]["관성"] + " ")
-    assert officer.split("날이에요. ", 1)[1] in layer["stem_hap_same"]["관성"]
+    # 강조 문장은 그 날의 사전에서 읽는다 — 12/12 부터 머리 구절이 빠진 v1.28 이다(docs/17 §48).
+    wood_simple, wood_layer = _layers(wood)
+    assert officer.startswith(wood_simple["day_same_group"]["관성"] + " ")
+    assert officer.split("날이에요. ", 1)[1] in wood_layer["stem_hap_same"]["관성"]
     # 반례: 강조 문장이 없는 날의 천간합은 종전 문장이다(甲午일 — 己 일간에게 관성 + 인성).
     plain = _advice("己巳", _first_day("甲午"))
     assert plain in layer["stem_hap"]

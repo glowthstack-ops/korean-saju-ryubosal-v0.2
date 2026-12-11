@@ -63,7 +63,7 @@ def _year_flow(d: dt.date, stem_ko: str) -> DailyYearStemFlow:
 
 
 def test_version_boundary_starts_on_dec_9_board() -> None:
-    assert DICT_VERSION == "dict.v1.27" and DICT_VERSION_BEFORE_SURGE_MONTH == "dict.v1.25"
+    assert DICT_VERSION == "dict.v1.28" and DICT_VERSION_BEFORE_SURGE_MONTH == "dict.v1.25"
     assert _FROM == dt.date(2026, 12, 9)
     assert active_dict_version(_FROM) == "dict.v1.26"
     assert active_dict_version(_BEFORE) == "dict.v1.25"  # 12/8 보드는 이미 생성됐다
