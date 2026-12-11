@@ -5,16 +5,9 @@
 // footer: 카드 하단 추가 영역(예: 선택 카드의 서비스 이동 버튼) — 주입한 경우에만 렌더.
 // onExtra: 설정 화면의 '사주별 추가 정보·캘리브레이션' 입력 영역으로 가는 버튼(2026-11-30).
 
+import { formatSubjectBirth } from "@/lib/birth-format";
 import { hasRelation, relationLabel } from "@/lib/relations";
 import type { SubjectSummary } from "@/lib/types";
-
-function formatBirth(s: SubjectSummary): string {
-  const b = s.birth;
-  const cal = b.calendar_type === "lunar" ? "음력" : "양력";
-  const time = b.birth_time_unknown ? "시간모름" : (b.birth_time?.slice(0, 5) ?? "시간모름");
-  const g = b.gender === "female" || s.gender === "female" ? "여" : "남";
-  return `${b.birth_date} ${time} · ${cal} · ${g}`;
-}
 
 interface Props {
   subject: SubjectSummary;
@@ -60,7 +53,7 @@ export function SubjectCard({
               {hasRelation(subject) ? relationLabel(subject) : "관계 설정"}
             </button>
           </p>
-          <p className="mt-0.5 text-xs text-gray-500">{formatBirth(subject)}</p>
+          <p className="mt-0.5 text-xs text-gray-500">{formatSubjectBirth(subject)}</p>
         </div>
         <div className="flex shrink-0 gap-1">
           <Indicator on={subject.yongsin_registered} label="용신" />

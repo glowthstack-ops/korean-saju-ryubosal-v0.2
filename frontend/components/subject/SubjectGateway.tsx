@@ -135,7 +135,7 @@ export function SubjectGateway({
           }}
           className="w-full rounded-lg bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-700"
         >
-          이 관계로 풀이 시작 →
+          이 관계로 계속 →
         </button>
         <button
           type="button"

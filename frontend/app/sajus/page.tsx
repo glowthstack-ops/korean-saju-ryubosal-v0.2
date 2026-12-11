@@ -120,62 +120,74 @@ export default function SajusPage() {
   if (!ready || !isLoggedIn) return null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">사주목록</h1>
-        <Link
-          href="/onboarding?mode=add&next=/sajus"
-          className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white"
-        >
-          + 사주 추가
-        </Link>
-      </div>
-
-      {error && <p className="text-sm text-red-500">{error}</p>}
-      {subjects === null ? (
-        <p className="text-sm text-gray-500">불러오는 중…</p>
-      ) : subjects.length === 0 ? (
-        <p className="rounded-lg bg-white p-6 text-sm text-gray-500 shadow-sm">
-          등록된 사주가 없어요. 위 &lsquo;사주 추가&rsquo;로 시작해 보세요.
-        </p>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {subjects.map((s) => (
-            <SubjectCard
-              key={s.subject_id}
-              subject={s}
-              active={selected?.subjectId === s.subject_id}
-              onSelect={(picked) => setSelected({ subjectId: picked.subject_id, label: picked.label })}
-              onEdit={(x) =>
-                router.push(`/onboarding?mode=edit&subject=${x.subject_id}&next=/sajus`)
-              }
-              onDelete={startDelete}
-              onEditRelation={setRelationTarget}
-              onExtra={(x) => router.push(`/settings?subject=${x.subject_id}`)}
-              footer={
-                selected?.subjectId === s.subject_id ? (
-                  <div>
-                    <p className="mb-1 text-[11px] text-gray-400">이 사주로 보기</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {SERVICE_LINKS.map((l) => (
-                        <Link
-                          key={l.label}
-                          href={l.href(s.subject_id)}
-                          onClick={(e) => e.stopPropagation()}
-                          className="rounded bg-gray-800 px-3 py-2 text-center text-xs text-white hover:bg-gray-700"
-                        >
-                          {l.label}
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                ) : undefined
-              }
-            />
-          ))}
+    <>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-bold">사주목록</h1>
+          <Link
+            href="/onboarding?mode=add&next=/sajus"
+            className="rounded bg-gray-800 px-3 py-1.5 text-sm text-white"
+          >
+            + 사주 추가
+          </Link>
         </div>
-      )}
 
+        {error && <p className="text-sm text-red-500">{error}</p>}
+        {subjects === null ? (
+          <p className="text-sm text-gray-500">불러오는 중…</p>
+        ) : subjects.length === 0 ? (
+          <p className="rounded-lg bg-white p-6 text-sm text-gray-500 shadow-sm">
+            등록된 사주가 없어요. 위 &lsquo;사주 추가&rsquo;로 시작해 보세요.
+          </p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {subjects.map((s) => (
+              <SubjectCard
+                key={s.subject_id}
+                subject={s}
+                active={selected?.subjectId === s.subject_id}
+                onSelect={(picked) => setSelected({ subjectId: picked.subject_id, label: picked.label })}
+                onEdit={(x) =>
+                  router.push(`/onboarding?mode=edit&subject=${x.subject_id}&next=/sajus`)
+                }
+                onDelete={startDelete}
+                onEditRelation={setRelationTarget}
+                onExtra={(x) => router.push(`/settings?subject=${x.subject_id}`)}
+                footer={
+                  selected?.subjectId === s.subject_id ? (
+                    <div>
+                      <p className="mb-1 text-[11px] text-gray-400">이 사주로 보기</p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {SERVICE_LINKS.map((l) => (
+                          <Link
+                            key={l.label}
+                            href={l.href(s.subject_id)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="rounded bg-gray-800 px-3 py-2 text-center text-xs text-white hover:bg-gray-700"
+                          >
+                            {l.label}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  ) : undefined
+                }
+              />
+            ))}
+          </div>
+        )}
+
+        {pending && (
+          <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-lg">
+            <span>&lsquo;{pending.label}&rsquo; 삭제됨</span>
+            <button onClick={undo} className="font-semibold text-blue-300 hover:underline">
+              되돌리기
+            </button>
+          </div>
+        )}
+      </div>
+      {/* 팝업은 space-y 묶음 밖에 둔다 — 안에 두면 형제 간격(margin-top)이 fixed 요소에도 걸려
+          화면 맨 위 16px 가 덮이지 않고, 그 띠를 눌러도 닫히지 않는다(2026-12-11). */}
       {relationTarget && (
         <RelationPicker
           subject={relationTarget}
@@ -185,15 +197,6 @@ export default function SajusPage() {
           onClose={() => setRelationTarget(null)}
         />
       )}
-
-      {pending && (
-        <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-lg">
-          <span>&lsquo;{pending.label}&rsquo; 삭제됨</span>
-          <button onClick={undo} className="font-semibold text-blue-300 hover:underline">
-            되돌리기
-          </button>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

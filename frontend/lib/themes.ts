@@ -1,6 +1,8 @@
 // 테마사주 초기 4종(사용자 확정). 섹션 구성은 백엔드 build_section_plans가 고정하며,
 // 여기서는 product_code·topic·동반자 필요 여부만 정의한다(docs/10).
 
+import { formatInlineBirth, formatSubjectBirth } from "./birth-format";
+import { hasRelation, relationLabel } from "./relations";
 import type { InlineBirthDTO, ReportSpec, SubjectRef, SubjectSummary } from "./types";
 
 // 상대 선택 결과: 등록 동반자 / 즉석 입력(미등록). 관계운 optional·required에서 사용.
@@ -193,4 +195,67 @@ export function buildReportSpec(
     period,
     language: "ko",
   };
+}
+
+/** 확인 팝업 한 줄 — label(항목명)·value(선택한 값)·sub(보조 표기: 생년월일시 등). */
+export interface ThemeConfirmRow {
+  label: string;
+  value: string;
+  sub?: string;
+}
+
+/** "2026-12" → "2026년 12월". */
+function formatPeriodMonth(ym: string): string {
+  const [y, m] = ym.split("-");
+  return `${y}년 ${Number(m)}월`;
+}
+
+/** 생성 전 확인 팝업에 보일 줄(2026-12-11) — 선택한 내용이 맞는지 사용자가 점검하는 용도.
+ *  기간·상대·관계는 실제로 보낼 spec 에서 읽는다(화면에 보인 값과 요청이 어긋나지 않게).
+ *  생년월일시만 spec 에 없어 선택 객체(primary·companion)에서 읽는다. */
+export function buildConfirmRows(
+  theme: Theme,
+  primary: SubjectSummary,
+  companion: CompanionChoice | undefined,
+  spec: ReportSpec,
+): ThemeConfirmRow[] {
+  const rows: ThemeConfirmRow[] = [{ label: "테마", value: theme.title }];
+  const startYear = spec.period.start.slice(0, 4);
+  if (theme.needsYear) {
+    rows.push({ label: "풀이할 해", value: `${startYear}년` });
+  } else if (spec.product_code === "RPT_FULL") {
+    rows.push({
+      label: "풀이 범위",
+      value: `인생 전반 (${startYear}년 ~ ${spec.period.end.slice(0, 4)}년)`,
+    });
+  } else {
+    rows.push({
+      label: "풀이 범위",
+      value: `${formatPeriodMonth(spec.period.start)} ~ ${formatPeriodMonth(spec.period.end)}`,
+    });
+  }
+  rows.push({
+    label: "기준 사주",
+    value: hasRelation(primary) ? `${primary.label} (${relationLabel(primary)})` : primary.label,
+    sub: formatSubjectBirth(primary),
+  });
+  if (theme.companionMode === "none") return rows;
+  const partner = spec.subjects[1];
+  if (!partner || !companion) {
+    rows.push({ label: "상대", value: "상대 없이 내 명식만" });
+    return rows;
+  }
+  rows.push({
+    label: "상대",
+    value: partner.label,
+    sub:
+      companion.mode === "registered"
+        ? formatSubjectBirth(companion.subject)
+        : formatInlineBirth(companion.birth),
+  });
+  rows.push({
+    label: "관계",
+    value: RELATION_OPTIONS.find((r) => r.value === partner.relation_type)?.label ?? "일반 궁합",
+  });
+  return rows;
 }
