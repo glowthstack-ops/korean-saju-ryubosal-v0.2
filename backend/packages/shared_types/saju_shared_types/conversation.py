@@ -153,6 +153,9 @@ class ConversationState(BaseModel):
     last_results: list[ResultSummaryRef] = Field(default_factory=list)
     repeat_count: int = 0  # 동일 질문 반복(F7) — 2회 이상이면 다른 각도 제시
     last_question_norm: str = ""  # 반복 감지용 정규화 질문
+    # 직전 질문 원문(앞 200자, 2026-12-11) — 사실 제시형 반문("지난달에 쫓겨났는데?") 턴에서
+    # '그 사실 위에서 다시 답할 질문'을 LLM 입력에 그대로 싣는다(정규화 문자열은 띄어쓰기가 없다).
+    last_question_text: str = ""
     entities: list[TrackedEntity] = Field(default_factory=list)
     # 궁합 상대 첨부(크로스 디바이스 재개 복원용) — 프론트 ChatPartner 형태
     # {'mode','label', 'subjectId'|'birth'}. 매 턴 현재 첨부로 미러링(없으면 None).

@@ -107,7 +107,14 @@ from saju_engines.counterfactual_context import (
     counterfactual_lines,
 )
 from saju_engines.daewoon_progression import resolve_all_daewoon_progressions
-from saju_engines.daewoon_turn import daewoon_turn_lines
+from saju_engines.daewoon_turn import (
+    YearSignal,
+    daewoon_position_lines,
+    daewoon_turn_lines,
+    jiao_date_of,
+    reported_event_distance_line,
+    shift_year_lines,
+)
 from saju_engines.date_answer_audit import rewrite_avoid_ranges, strip_closing_question
 from saju_engines.date_selection import (
     GRADE_NONE_NOTE,
@@ -143,7 +150,7 @@ from saju_engines.ilju_patterns import SELF_PORTRAIT_DIRECTIVE, is_self_portrait
 from saju_engines.impossible_relation_audit import strip_impossible_relation_claims
 from saju_engines.intent_event_filter import IntentEventFilter
 from saju_engines.job_change_report import asks_new_job_change
-from saju_engines.job_separation import is_job_separation
+from saju_engines.job_separation import is_bare_job_separation, is_job_separation
 from saju_engines.layer_label_audit import audit_layer_labels
 from saju_engines.life_event_followup import followup_candidates
 from saju_engines.lifetime_scan import (
@@ -212,6 +219,7 @@ from saju_engines.query_parser import (
     is_other_person_trait_question,
     parse_message,
     parse_pillar_claim,
+    report_sentences,
 )
 from saju_engines.question_frame import ACTIVITY_JUDGMENT_DIRECTIVE
 from saju_engines.relation_claim_audit import (
@@ -248,15 +256,19 @@ from saju_engines.structural_context import (
     BARNUM_SUPPRESSION_DIRECTIVE,
     BEHAVIOR_PATTERN_DIRECTIVE,
     CONCLUSION_FIRST_DIRECTIVE,
+    DAEWOON_CAUSE_DIRECTIVE,
     DAEWOON_FRAMING_DIRECTIVE,
+    DAEWOON_SHIFT_READING_DIRECTIVE,
     DAEWOON_TRANSITION_SIGNALS_DIRECTIVE,
     DAEWOON_WHEN_DIRECTIVE,
     DECISION_ATTITUDE_DIRECTIVE,
     DOCUMENT_IMAGERY_DIRECTIVE,
     EVIDENCE_FIDELITY_DIRECTIVE,
     GONGMANG_ACTIVATION_DIRECTIVE,
+    GOOD_LUCK_HARD_DIRECTIVE,
     LOVE_MARRIAGE_UNIFIED_DIRECTIVE,
     LUCK_FELT_CHAIN_DIRECTIVE,
+    LUCK_SHIFT_QUESTION_DIRECTIVE,
     MANAGE_NOT_OVERCOME_DIRECTIVE,
     MARRIAGE_TWO_AXIS_DIRECTIVE,
     NON_NORMATIVE_REASSURANCE_DIRECTIVE,
@@ -298,7 +310,11 @@ from saju_engines.time_parser import DAY_WORD_OFFSETS as _TP_DAY_WORDS
 from saju_engines.time_parser import (
     LIFE_STAGE_AGE_RANGES,
     WEEK_FRAME_SUN_SAT,
+    is_daewoon_cause_question,
     is_daewoon_when_question,
+    is_good_luck_hard_question,
+    is_luck_shift_question,
+    parse_time,
     past_verification_kind,
 )
 from saju_engines.topic_builder import MODULES as _TOPIC_MODULES
@@ -904,6 +920,9 @@ _FUTURE_WHEN_RE = re.compile(
     r"언제쯤|앞으로|향후|들어올까|들어오나|들어와|올까|올까요|올지|"
     r"될까|될지|할까|생길까|생길지|만날까|나올까|이뤄질까|가능할까|풀릴까|열릴까"
 )
+#: 앞날을 가리키는 낱말 — 사건 설명 유형보다 먼저 본다(`_FUTURE_WHEN_RE`의 '될까·할까'는 지난 일의
+#: 까닭을 묻는 말에도 쓰여 여기에 넣지 않는다).
+_FORWARD_MARK_RE = re.compile(r"앞으로|향후|이제부터|이제는|이후로")
 
 # 축약 과거형 어미 뒤 회고 표지 — '했을까/됐을 때/갔던' 류. '했'은 하+였 축약 음절이라
 # _PAST_KEYWORDS의 '았을까' 부분 문자열에 안 걸린다(2026-07-21 데굴님 실로그: '2025년 몇월에
@@ -971,7 +990,9 @@ def _question_time_direction_reason(
     """질문의 시간 방향 판정 — (True=과거 회고(retro), 근거 라벨).
 
     근거 라벨(질문 이해 층 shadow 대조용, 2026-10-28): window_past(창 전체 과거) ·
-    window_future(창 전체 미래) · reported_event · event_explanation · past_phrase(과거 문구·축약
+    window_future(창 전체 미래) · reported_event · fact_rebuttal(직전 방향 승계) ·
+    undated_job_report(시점 없는 실직 보고의 까닭 질문) · luck_shift(시점 없는 운 변화 질문) ·
+    event_explanation · past_phrase(과거 문구·축약
     과거형) · future_phrase · inherited(open_when 직전 방향 승계) · none. 구조 판정(window_*)은
     오늘 날짜를 모르는 프레임과 어긋나도 룰이 맞으므로 대조에서 따로 센다.
 
@@ -1008,14 +1029,34 @@ def _question_time_direction_reason(
     # 앞으로다(2026-10-13) — 회고 모드로 뒤집으면 미래 조언이 금지된다.
     if intent.dialogue_act == "reported_event":
         return False, "reported_event"
+    # 사실 제시형 반문("지난달에 쫓겨났는데?", 2026-12-11) — 직전 질문에 다시 답하는 턴이라 직전
+    # 방향을 그대로 잇는다(발화의 과거형 어미는 사실을 알리는 말이지 회고 요청이 아니다).
+    if intent.dialogue_act == "fact_rebuttal":
+        return bool(state is not None and state.last_retro), "fact_rebuttal"
+    # 시점 없이 직장 이탈을 알리고 까닭을 묻는 질문(2026-12-11) — 최근 여섯 달 창을 되짚는 턴이라
+    # 방향은 회고다(앞날 쪽으로 두면 창이 이번 달부터로 잘려 지난 달 신호가 빠진다). 다만 지금
+    # 대운은 현재의 일이므로 '전부 과거 추정형' 지시는 붙이지 않고 전용 지시문이 시제를 정한다.
+    if intent.dialogue_act == "undated_job_report":
+        return True, "undated_job_report"
+    # '요즘 친했던 사람들과 멀어지는데 운이 바뀌는 건가요?'(2026-12-11) — 꾸미는 말의 과거형
+    # ('친했던')이 있어도 묻는 것은 지금 운이 바뀌는지다. 시점 없이 대운 단위로 잡힌 운 변화
+    # 질문은 회고로 뒤집지 않는다.
+    if intent.time_scope is TimeScope.DAEWOON_UNIT and is_luck_shift_question(question):
+        return False, "luck_shift"
     # 소원·조건형('있었으면 좋겠어')은 과거 표지가 아니다 — 문구 검사 전에 가린다.
     question = _WISH_CONDITIONAL_RE.sub(" ", question)
-    if intent.query_type is QueryType.EVENT_EXPLANATION:
-        return True, "event_explanation"
-    if (
+    # 앞날 표지('앞으로·향후·이제부터')가 있고 과거 문구가 없으면 유형이 사건 설명으로 잡혔어도
+    # 묻는 것은 앞날이다(2026-12-11 실로그: "그럼 앞으로는 좋아져?"가 승계된 사건 설명 유형 탓에
+    # 회고로 답해졌다). '왜 그랬을까, 앞으로는?'처럼 과거 문구가 함께 있으면 종전대로 회고다.
+    _past_phrase = (
         any(k in question for k in _PAST_KEYWORDS) or _has_contracted_past(question)
         or _has_past_experience_clause(question)
-    ):
+    )
+    if _FORWARD_MARK_RE.search(question) and not _past_phrase:
+        return False, "future_phrase"
+    if intent.query_type is QueryType.EVENT_EXPLANATION:
+        return True, "event_explanation"
+    if _past_phrase:
         return True, "past_phrase"
     if _FUTURE_WHEN_RE.search(question):
         return False, "future_phrase"
@@ -1041,6 +1082,40 @@ _REPORTED_EVENT_DIRECTIVE = (
     "과정이다 류)은 쓰지 않는다. "
     "④ 답의 중심은 [답변 지평] 기간 안의 흐름과 지금 할 일(정리·준비·다음 선택의 시기)이다."
 )
+# 시점 없는 직장 이탈 보고 + 까닭 질문(2026-12-11 데굴님 승인) — 실로그: "갑자기 직장을 잃었는데
+# 대운때문일까?"에 엔진이 지난 구간에서 신호가 가장 강한 해(2022년)를 골랐고 답이 그 해를 일이
+# 일어난 해로 서술했다. 시점을 되묻지 않고 최근 일로 보고 답하되, 끝에 안내 한 문장을 둔다.
+_UNDATED_JOB_REPORT_DIRECTIVE = (
+    "[시점 없는 직장 이탈 보고 — 사용자가 그 까닭을 묻는다] 사용자는 직장을 떠나게 된 일을 "
+    "알렸지만 언제 일인지는 말하지 않았다. ①그 일은 확인된 현실 사실이다 — 첫 문장에서 짧게 "
+    "받아들인다(한 문장, 과잉 위로 없이). ②최근에 있었던 일로 보고 지금 대운과 올해·최근 달의 "
+    "흐름으로 답한다. 후보 목록의 어느 해·달도 '그 일이 일어난 때'로 지목하지 말고, 지난 다른 "
+    "해의 신호를 이 일의 시점으로 끌어오지 말 것. ③까닭은 '이 흐름에 자리·역할이 바뀌는 신호가 "
+    "있었다(또는 약했다)'까지만 말하고, 운이 그 일을 일으켰다고 단정하지 않는다. ④지난 달들의 "
+    "흐름은 지난 일로, 지금 대운과 이번 달은 지금의 일로 쓴다. 묻지 않은 앞날의 전망·조언은 "
+    "한 문장을 넘기지 않는다. 재직 중이라는 전제로 쓰지 않는다. ⑤답의 맨 끝에 '언제 있었던 "
+    "일인지 알려 주시면 그 달을 기준으로 좁혀 볼 수 있다'는 뜻의 평서문 한 문장을 둔다(질문으로 "
+    "끝내지 말 것)."
+)
+# 사실 제시형 반문(2026-12-11 데굴님 승인) — 실로그: "2026년은 회복의 발판" 답에 사용자가 "지난달에
+# 쫒겨났는데?"로 되받자 '지난달 총운'을 풀이했다. 인용 반문용 정정 답 계약(_CHALLENGE_DIRECTIVE)은
+# '이전 발언 원문 확인'이 중심이라 맞지 않는다 — 사실을 받아 직전 질문에 다시 답하는 틀을 따로 둔다.
+_FACT_REBUTTAL_DIRECTIVE = (
+    "[사실 정정 — 사용자가 직전 답을 되받으며 자기 사실을 알렸다] 이번 발화는 새 풀이 요청이 "
+    "아니다. 사용자가 방금 알린 사실(이 지시문 끝의 [사용자가 방금 한 말])을 직전 답이 제대로 "
+    "담았는지 되묻는 말이다. 이 순서로 답하라. ①첫 문장에서 그 사실을 받아들인다(한 문장, 과잉 "
+    "위로 없이). ②[직전 답 원문]에 그 사실과 실제로 어긋나는 문장이 있으면 그 부분만 한 문장으로 "
+    "바로잡는다(변명·'그런 뜻이었다'로 바꿔 말하기·거듭 사과하기 없이). 어긋나는 문장이 없거나 "
+    "[직전 답 원문]이 실려 있지 않으면 바로잡는다는 말·사과를 쓰지 않는다 — 직전 답이 하지 않은 "
+    "말(재직 중이라고 했다 등)을 했다고 지어내지 말 것. ③이어서 그 사실을 전제로 위 [질문]에 "
+    "다시 답한다 — [질문]은 사용자가 바로 앞 턴에 물은 것이고, 지금 풀이할 대상이다. 사용자가 "
+    "말한 때(지난달 등) 한 달의 운세 풀이가 아니다. ④알린 일을 두고 '운에 이미 나와 있었다'는 "
+    "식으로 뒤늦게 맞추지 말 것. 엔진 자료에 그 무렵의 관련 신호가 있으면 '그 무렵 이런 신호가 "
+    "있었다'까지만 한 문장으로 말한다. ⑤직전 답과 같은 문장·같은 순서로 되풀이하지 말고, 알린 "
+    "사실로 달라지는 점(지금 상태·당장 할 일)을 앞에 둔다."
+)
+#: 사실 정정 턴에 싣는 직전 답 원문의 상한(자) — 채팅 답 분량 상한(1,500자)을 덮는 길이.
+_REBUTTAL_PRIOR_ANSWER_CAP = 2000
 # 직장 이탈 계열 꼬리 — 승진·이별 같은 다른 사건 보고에는 붙이지 않는다(2026-10-14 검수: 단일
 # 상수라 "오늘 승진했어"에도 '재직 전제 금지'가 붙었다).
 _REPORTED_JOB_SEPARATION_TAIL = (
@@ -5945,6 +6020,25 @@ def _structural_context(
     return out
 
 
+def _year_signals(result: ManseV2Result, scored: Sequence[EventCandidate]) -> list[YearSignal]:
+    """엔진 연 단위 사건 후보 → 전환이 드러나기 쉬운 해 줄의 입력(`daewoon_turn.YearSignal`).
+
+    기간 라벨이 연('YYYY')인 후보만 쓴다. 강도는 비포화 값(raw_total)을 먼저 쓰고 없으면 점수.
+    간지는 세운 기둥에서 가져온다(없는 해는 빈 문자열 — 엔진 쪽에서 제외).
+    """
+    lc = result.luck_cycles
+    ganji = {pl.label: pl.ganji for pl in lc.yearly_luck} if lc is not None else {}
+    out: list[YearSignal] = []
+    for c in scored:
+        if len(c.period) != 4 or not c.period.isdigit():
+            continue
+        out.append(YearSignal(
+            year=int(c.period), ganji=ganji.get(c.period, ""), event_key=str(c.event_key),
+            event_label=event_ko(c.event_key), strength=float(c.raw_total or c.score),
+        ))
+    return out
+
+
 def _daewoon_span_context(result: ManseV2Result, start_year: int, end_year: int) -> str:
     """[start_year, end_year] 구간과 겹치는 대운들을 배경으로 한 줄 요약(교운기 표시).
 
@@ -5956,6 +6050,7 @@ def _daewoon_span_context(result: ManseV2Result, start_year: int, end_year: int)
         return ""
     segs: list[str] = []
     transitions: list[int] = []
+    entered: list[int] = []
     for dw in lc.daewoon_table:
         s = dw.approx_start_date.year if dw.approx_start_date else None
         e = dw.approx_end_date.year if dw.approx_end_date else None
@@ -5967,9 +6062,19 @@ def _daewoon_span_context(result: ManseV2Result, start_year: int, end_year: int)
         segs.append(f"{dw.ganji}({span}, {tg}{label})")
         if start_year < s <= end_year:  # 구간 안에서 새 대운이 시작 = 교운기
             transitions.append(s)
+        elif dw.index > 0 and e is not None and e >= start_year:
+            # 창 첫 해가 이 대운으로 넘어온 교운의 앞뒤 1년 안이면 그 교운도 싣는다(2026-12-11 —
+            # '지금 대운' 창이 막 넘어왔거나 넘어오는 중인 교운을 빼고 10년 뒤 교운만 싣던 결함).
+            # 교운일은 엔진 점수와 같은 출처(정확 교운일)다.
+            _jiao = jiao_date_of(result, dw.approx_start_date)
+            if abs(_jiao.year - start_year) <= 1:
+                entered.append(_jiao.year)
     if not segs:
         return ""
     line = "대운 흐름(배경): " + " → ".join(segs)
+    if entered:
+        years = ", ".join(f"{t}년 무렵" for t in entered)
+        line += f" · 구간 첫머리가 대운 교운기({years} 교운)의 앞뒤 1년 안"
     if transitions:
         years = ", ".join(f"{t}년 무렵" for t in transitions)
         line += f" · 이 구간 안에 대운 교운기({years}) — 전환 에너지가 강하게 작동"
@@ -6738,6 +6843,23 @@ _RECHECK_ANALYSIS_QTYPES = frozenset(
 )
 
 
+def _is_undated_job_report(question: str, intent: IntentJson) -> bool:
+    """시점 없이 직장 이탈(본인의 완료형 보고)을 알리고 그 까닭을 묻는 질문인가.
+
+    사건 설명 유형이고 자체·승계 시점이 없으며 다른 대화 행위(사건 보고형 등)로 잡히지 않은
+    턴만 해당한다. 일터 낱말 없는 '잘렸다·쫓겨났다'는 대화 계층이 직업 맥락으로 확인해 직업 변화
+    사건으로 올린 경우에만 받는다.
+    """
+    if intent.query_type is not QueryType.EVENT_EXPLANATION or intent.dialogue_act:
+        return False
+    tr = intent.time_range
+    if tr is not None and (tr.start or tr.type == "open_when"):
+        return False
+    if is_job_separation(question):
+        return bool(report_sentences(question))
+    return intent.event_key is EventKey.CAREER_CHANGE and is_bare_job_separation(question)
+
+
 def _recheck_continuation(
     intent: IntentJson,
     prior_intent: IntentJson | None,
@@ -6872,6 +6994,7 @@ def chat(
     # 멀티턴: 스레드 상태 복원 → 대화 엔진 경유(대상 해소·슬롯 상속·반복 감지).
     state: ConversationState | None = None
     _prev_question_norm = ""
+    _prev_question_text = ""  # 직전 질문 원문 — 사실 제시형 반문 턴의 '다시 답할 질문'
     repeated = False
     is_followup_turn = False
     _qf_subject_inherited: bool | None = None  # 질문 이해 층 shadow 대조값(멀티턴에서만 확정)
@@ -6892,6 +7015,7 @@ def chat(
         # 직전 질문(정규화) — process_turn 이 이번 질문으로 덮어쓰기 전에 보존(상대 외모 지시 대상
         # 판정용, 2026-10-26). 덮어쓴 뒤 읽으면 이번 질문과 같아 승계가 항상 실패한다.
         _prev_question_norm = state.last_question_norm or ""
+        _prev_question_text = state.last_question_text or ""
         # P3(2단계 커밋) — 시점 슬롯의 직전 정상 상태 스냅샷. 답변 생성 후 정합성 검사에
         # 실패하면 이 값으로 되돌려 오염이 다음 턴으로 퍼지지 않게 한다.
         _prior_time = {
@@ -6944,6 +7068,31 @@ def chat(
             current_month_label=luck_month,
         )
     intent = parsed.intents[0]
+    # 사실 제시형 반문("지난달에 쫓겨났는데?", 2026-12-11) — 이 턴은 직전 질문에 다시 답하는 턴이다.
+    # 아래 분기(지평·기간 운세·단식 문단·각종 지시문 게이트)는 질문 문자열로 정해지므로, 의도만
+    # 이어받고 문자열을 사용자 발화로 두면 '이달 운세' 경로로 샌다(재현 확인). 이후 처리는 직전
+    # 질문 문자열로 하고, 사용자가 실제로 한 말은 정정 지시문에 따로 싣는다. 사실 저장·링크 판정은
+    # 대화 계층이 이미 실제 발화로 마쳤다.
+    _rebuttal_utterance = ""
+    if intent.dialogue_act == "fact_rebuttal" and _prev_question_text:
+        _rebuttal_utterance = question
+        question = _prev_question_text
+    elif intent.dialogue_act == "fact_rebuttal":
+        # 직전 질문 원문이 없는 스레드(이 필드가 생기기 전에 저장된 상태) — 다시 답할 질문을 실을 수
+        # 없으므로 반문 표시를 내리고 종전의 이의 턴 처리(정정 답 계약)로 둔다.
+        intent = intent.model_copy(update={"dialogue_act": None})
+    # 시점 없이 직장 이탈을 알리고 까닭을 묻는 질문(2026-12-11 데굴님 승인) — 최근 일로 보고 오늘이
+    # 속한 달까지의 여섯 달을 창으로 둔다(종전: 시점 없는 사건 설명 → 지난 구간 전체에서 신호가
+    # 가장 강한 해를 골라 그 해를 일이 일어난 해로 서술). 아래 임베딩 시점 보강보다 먼저 정한다.
+    if _is_undated_job_report(question, intent):
+        _recent_tr, _recent_scope = parse_time(
+            "최근 6개월", today, current_month_label=luck_month,
+        )
+        if _recent_tr is not None:
+            intent = intent.model_copy(update={
+                "time_range": _recent_tr, "time_scope": _recent_scope,
+                "dialogue_act": "undated_job_report",
+            })
     # 규칙이 domain을 못 정한(general) 질문만 임베딩 분류기로 보강(rules-first 보조 — 절대원칙 1·9).
     intent = _augment_domain_by_similarity(intent, question)
     # 규칙이 시점을 못 잡은 경우만 임베딩 시점 분류기로 보강(rules-first, 결정론 날짜 합성).
@@ -7042,6 +7191,29 @@ def chat(
     nonregular = employment_form in _NONREGULAR_FORMS or any(
         k in question for k in _UNEMPLOYED_KEYS
     )
+    # 실직 사실이 저장된 스레드(2026-12-11) — 앞날을 묻는 직업 질문은 재직 전제 대신 새 직장
+    # 진입(취업)을 함께 본다. 그 일의 까닭을 묻는 턴·사건 보고 턴(각자의 지시문이 있다)과, 뒤에
+    # 이직·입사를 알린 스레드는 대상이 아니다.
+    _job_separated_active = (
+        state is not None
+        and intent.query_type is not QueryType.EVENT_EXPLANATION
+        and intent.dialogue_act not in ("reported_event", "undated_job_report")
+        and any(
+            f.key == "job_separation" and f.status == "confirmed"
+            # 앞선 턴에 알린 사실이거나, 이번 턴이 그 사실로 직전 답을 되받는 반문일 때만 —
+            # 실직을 처음 알리며 다른 것을 묻는 턴('회사에서 잘렸는데 왜 그런 걸까')은 제외.
+            and (f.source_turn < state.turn_no or intent.dialogue_act == "fact_rebuttal")
+            for f in state.user_facts
+        )
+        and not any(f.key == "job_changed" and f.status == "confirmed" for f in state.user_facts)
+        and not intent.job_changed_reported
+    )
+    if _job_separated_active and intent.domain is Domain.CAREER:
+        nonregular = True
+        if intent.event_key is None and EventKey.JOB_GAIN not in intent.event_keys:
+            intent = intent.model_copy(
+                update={"event_keys": [*intent.event_keys, EventKey.JOB_GAIN]}
+            )
     career_presupposed = str(intent.event_key) in _PRESUPPOSE_EMPLOYED or any(
         str(k) in _PRESUPPOSE_EMPLOYED for k in intent.event_keys
     )
@@ -8157,6 +8329,12 @@ def chat(
             structural = structural + daewoon_turn_lines(
                 year_result, year_digest_years[0], year_digest_years[-1],
             )
+            # 전환이 드러나기 쉬운 해(2026-12-11 대운 변화 강의) — 교운 앞뒤 약 3년의 연 단위
+            # 전환성 사건 신호 가운데 가장 강한 해(평생·단계 창은 길이 상한으로 빠진다).
+            structural = structural + shift_year_lines(
+                year_result, year_digest_years[0], year_digest_years[-1],
+                _year_signals(year_result, year_scored),
+            )
     # 전 생애/단계 스캔 → 창 전체를 지나는 대운 배경·교운기를 구조 블록에 싣는다.
     if structural is not None and lifetime_scan and _lt_hi_y:
         span_lt = _daewoon_span_context(year_result, _lt_lo_y, _lt_hi_y)
@@ -8506,7 +8684,7 @@ def chat(
                 "user_facts injected thread=%s n=%d", thread_id, len(state.user_facts)
             )
     # 회고 질문 — 전체 답변 시제를 과거 추정형으로 강제(미래 예측 표현 차단, 2026-07-21).
-    if is_retro:
+    if is_retro and intent.dialogue_act != "undated_job_report":
         trailing.append(_RETRO_TENSE_DIRECTIVE)
     # 과거 확인 질문 답의 틀(2026-12-07) — 시점을 말한 확인 질문은 그 기간 후보에서만 짚고,
     # 사실 맞히기는 사주로 정해지지 않는다고 먼저 말한다. 시점 없는 확인 질문의 틀은 아래
@@ -8570,7 +8748,20 @@ def chat(
     if is_recheck:
         trailing.append(_RECHECK_DIRECTIVE)
     # 정정 답 계약(2026-10-01) — 이의 링크 턴은 모순 해소 순서(인정→분류→범위→조건 반영)로 답한다.
-    if _is_challenge_turn or is_recheck:
+    if intent.dialogue_act == "fact_rebuttal":
+        # 사실 제시형 반문 — 사실을 받아 직전 질문에 다시 답한다(인용 반문용 계약 대신).
+        # 직전 답 원문을 함께 싣는다 — LLM 은 이전 턴의 답을 보지 못하므로, 없으면 '무엇이
+        # 어긋났는지'를 지어낸다(실답 확인: 직전 답에 없던 '재직 중 전제'를 바로잡겠다고 답함).
+        trailing.append(
+            _FACT_REBUTTAL_DIRECTIVE
+            + (f" [사용자가 방금 한 말] {_rebuttal_utterance}" if _rebuttal_utterance else "")
+            + (
+                f"\n[직전 답 원문 — 어긋난 부분을 찾는 용도로만 쓸 것(되풀이·인용 금지)]\n"
+                f"{prior_answer.strip()[:_REBUTTAL_PRIOR_ANSWER_CAP]}"
+                if prior_answer and prior_answer.strip() else ""
+            )
+        )
+    elif _is_challenge_turn or is_recheck:
         trailing.append(_CHALLENGE_DIRECTIVE)
     # P2 — 시점 제약 구조화 전달: 확정 시점 + 배제 기간 + 서술 금지(2026-07-14).
     if _active_exclusions:
@@ -8588,8 +8779,19 @@ def chat(
     if intent.dialogue_act == "reported_event":
         trailing.append(
             _REPORTED_EVENT_DIRECTIVE
-            + (_REPORTED_JOB_SEPARATION_TAIL if is_job_separation(question) else "")
+            + (
+                _REPORTED_JOB_SEPARATION_TAIL
+                if is_job_separation(question) or (
+                    # 일터 낱말 없는 '잘렸어' — 대화 계층이 직업 맥락으로 확인한 경우
+                    intent.event_key is EventKey.CAREER_CHANGE
+                    and is_bare_job_separation(question)
+                )
+                else ""
+            )
         )
+    # 시점 없는 직장 이탈 보고 + 까닭 질문(2026-12-11) — 최근 일로 보고 답하고 끝에 안내 한 문장.
+    if intent.dialogue_act == "undated_job_report":
+        trailing.append(_UNDATED_JOB_REPORT_DIRECTIVE)
     # 이직 완료 사실(2026-10-28) — 사용자가 이미 이직했다고 알렸다: 앞으로의 이직 시기 서술 금지.
     if _job_changed_active:
         trailing.append(_JOB_CHANGED_DIRECTIVE)
@@ -9131,10 +9333,28 @@ def chat(
     # 맞느냐'로 서술하고 교체기 체감 신호도 함께(리포트 대운 섹션과 공용 관점, 2026-06-23 확장).
     # 지평 정책 질문 중 대운 배경이 필요한 건 구조 결정형(natal_fit)뿐 — 즉시형·전망형에
     # 대운 프레이밍을 붙이면 다시 장기 서술로 흐른다(2026-07-09 지평 정책).
+    # 대운 변화 질문 두 꼴(2026-12-11 대운 변화 강의 대조) — '좋은 운이라는데 왜 힘든가'와 '운이
+    # 바뀌는 신호인가·그때 무엇을 하나'. 뒤의 것은 시점을 말하지 않아 대운 단위로 잡혔을 때만 본다
+    # ('내년에 운이 바뀌나요'는 내년 풀이 그대로). 회고·설명 요청 턴은 대상이 아니다.
+    _good_luck_hard = (
+        is_good_luck_hard_question(question)
+        and not is_retro and intent.dialogue_act != "explain_request"
+    )
+    _luck_shift_q = (
+        is_luck_shift_question(question) and intent.time_scope is TimeScope.DAEWOON_UNIT
+        and not is_retro and intent.dialogue_act != "explain_request"
+    )
+    # '겪은 일이 대운 때문인가'(2026-12-11) — 회고 여부와 무관하게 지금 대운 위치를 싣는다.
+    _daewoon_cause_q = (
+        is_daewoon_cause_question(question) and intent.dialogue_act != "explain_request"
+    )
     _wants_daewoon_frame = (
         _is_daewoon_question(intent, question)
         or lifetime_scan  # 전 생애/단계 스캔 — 단계 어휘(말년 등)는 _DAEWOON_KEYS에 없다
         or (vague_future and (horizon is None or horizon.natal_fit))
+        or _good_luck_hard
+        or _luck_shift_q
+        or _daewoon_cause_q
     )
     # 반사실 컨텍스트(2026-07-21 데굴님 확정) — '왜 늦어/왜 안 됐지/했다면 어땠을까' 류를
     # 도메인 범용으로 처리. fail-closed: 기간·근거 미확정이면 제한 지시만(체리피킹·자동
@@ -9155,6 +9375,38 @@ def chat(
                 result.luck_cycles.daewoon_table, result.pillars,
             )))
         trailing.append(DAEWOON_TRANSITION_SIGNALS_DIRECTIVE)
+        # 대운이 바뀌는 때 읽는 법(2026-12-11) — 대운수 나이에 딱 맞춰 바뀌지 않음·힘든 일을
+        # 좋아질 신호로 포장하지 않음.
+        trailing.append(DAEWOON_SHIFT_READING_DIRECTIVE)
+        if _good_luck_hard or _luck_shift_q:
+            # 지금 대운의 역할과 앞·다음 교운까지의 거리(엔진 값) — 답의 첫 문단 근거.
+            trailing.extend(daewoon_position_lines(result, today))
+            # 구조 블록에 교운 방향 줄이 실리지 않은 경로(시점 없는 직업 질문 등)면 올해 기준으로
+            # 한 번 싣는다.
+            if not any(ln.startswith("[교운 방향") for ln in (structural or [])):
+                trailing.extend(daewoon_turn_lines(result, today.year, today.year))
+            trailing.append(
+                GOOD_LUCK_HARD_DIRECTIVE if _good_luck_hard else LUCK_SHIFT_QUESTION_DIRECTIVE
+            )
+        elif _daewoon_cause_q:
+            # 지금 대운의 역할·교운일까지의 거리, 사용자가 알린 일의 시점이 있으면 그 시점과
+            # 교운일의 거리(엔진 값) — 날짜 차이를 LLM 이 셈하지 않게 한다.
+            _pos_lines = daewoon_position_lines(result, today)
+            if _pos_lines:
+                _sep_fact = next(
+                    (
+                        f for f in reversed(state.user_facts if state is not None else [])
+                        if f.key == "job_separation" and f.status == "confirmed"
+                        and f.stated_date
+                    ),
+                    None,
+                )
+                if _sep_fact is not None and _sep_fact.stated_date:
+                    _dist = reported_event_distance_line(result, _sep_fact.stated_date)
+                    if _dist:
+                        _pos_lines.append(_dist)
+                trailing.extend(_pos_lines)
+                trailing.append(DAEWOON_CAUSE_DIRECTIVE)
         # 운 품질 → 의사결정 태도 번역(좋은 시기=직감 실행, 불안정=점검·내실 — 사례 P0-5).
         trailing.append(DECISION_ATTITUDE_DIRECTIVE)
         # 운의 체감을 원인→결과로(2026-11-28) — 등급은 그대로, 느껴지는 모습만 인과 순서로.

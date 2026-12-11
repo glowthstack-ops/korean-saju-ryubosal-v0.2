@@ -18,6 +18,7 @@ from saju_shared_types.conversation import ConversationState, UserFact
 from saju_shared_types.intent import Granularity
 
 from .job_change_report import JOB_CHANGE_REPORT_RE, is_job_change_report
+from .job_separation import BARE_SEPARATION_RE, JOB_SEPARATION_PATTERN, is_bare_job_separation
 from .time_parser import parse_time
 
 # 슬롯별 추출 패턴 — 매칭된 '문장 절'을 인용(quote)으로 보존한다(정규화 값보다 오해석이
@@ -86,11 +87,9 @@ _FACT_RULES: list[tuple[str, re.Pattern[str], bool]] = [
     # 사건이라 이후 턴에서 재직 전제(현 직장에서 인정 등)로 답하지 않게 남긴다. (단수 supersede)
     (
         "job_separation",
-        re.compile(
-            r"[^.!?\n]{0,16}?(?:해고|권고\s*사직|정리\s*해고|구조\s*조정|희망\s*퇴직|실직"
-            r"|퇴사\s*(?:통보|권고|권유|요구)|(?:회사|직장|일자리|일터)(?:에서)?\s*(?:잘렸|짤렸))"
-            r"[^.!?\n]{0,12}"
-        ),
+        # 어휘는 job_separation 모듈의 원문을 그대로 쓴다(2026-12-11: 따로 적어 둔 탓에 '실업'·
+        # '쫓겨났'이 이쪽에만 빠져 있었다).
+        re.compile(rf"[^.!?\n]{{0,16}}?(?:{JOB_SEPARATION_PATTERN})[^.!?\n]{{0,12}}"),
         True,
     ),
     # 이직 완료 진술(2026-10-28 데굴님 승인) — "이직을 했는데", "회사 옮겼어", "아니 난 이직을
@@ -144,7 +143,8 @@ _REL_HYPOTHETICAL_RE = re.compile(r"(?:[하지]면\s*(?:어떻|어떨|어찌)|�
 # 주입된다(절대원칙 7). 본인이 겪은 완료형 보고만 기록한다.
 _JOB_FACT_KEY = "job_separation"
 _JOB_DONE_RE = re.compile(
-    r"받았|당했|됐|되었|했어|했고|했는데|했습니다|들었|잘렸|짤렸|잘림|짤림|쫓겨났|나가라고"
+    r"받았|당했|됐|되었|했어|했고|했는데|했습니다|들었|잘렸|짤렸|잘림|짤림|[쫓쫒]겨났|나가라고"
+    r"|잃었"
 )
 _JOB_HYPOTHETICAL_RE = re.compile(
     r"당할까|될까|당하면|되면|하려는데|하려고|려면|안\s*당하|소문|가능성|걱정|두려|으면"
@@ -152,7 +152,7 @@ _JOB_HYPOTHETICAL_RE = re.compile(
 _JOB_THIRD_PARTY_RE = re.compile(
     r"(?:남편|아내|와이프|신랑|친구|동생|언니|누나|형|오빠|엄마|아빠|어머니|아버지|부모님|동료"
     r"|지인|딸|아들|직원|부하|팀원|후배|선배)(?:이|가|은|는|도|을|를)?\s*[^.!?\n]{0,10}?"
-    r"(?:해고|권고|정리|구조|실직|실업|퇴사|잘렸|짤렸|쫓겨)"
+    r"(?:해고|권고|정리|구조|실직|실업|퇴사|잘렸|짤렸|[쫓쫒]겨|잃)"
 )
 
 _SENT_SPLIT_RE = re.compile(r"[.!?\n]+")
@@ -172,25 +172,52 @@ def _clause_of(text: str, span_start: int) -> str:
 
 
 #: 일정 슬롯 — 인용 속 날짜·달의 연도를 발화일 기준으로 보충해 둔다(`UserFact.stated_date`).
-_DATED_FACT_KEYS = frozenset({"fixed_schedule", "planned_task"})
+#: 직장 이탈(2026-12-11)도 일이 일어난 때를 남긴다 — "지난달에 쫓겨났는데?"의 '지난달'은 뒤 턴이
+#: 되면 어느 달인지 알 수 없다.
+_DATED_FACT_KEYS = frozenset({"fixed_schedule", "planned_task", "job_separation"})
 _DATE_IN_QUOTE_RE = re.compile(r"\d{1,2}\s*월")
+#: 사건이 일어난 때를 가리키는 상대 시점어 — 직장 이탈 인용에서만 달력으로 바꾼다.
+_RELATIVE_EVENT_TIME_RE = re.compile(
+    r"오늘|어제|그저께|그제|지난\s*주|이번\s*주|지난\s*달|저번\s*달|이번\s*달|이달"
+)
 
 
-def _stated_date(quote: str, today: date) -> str | None:
+def _stated_date(quote: str, today: date, *, relative: bool = False) -> str | None:
     """인용 속 날짜·달의 달력 환산('YYYY-MM-DD' | 'YYYY-MM') — 시점 파서 규칙 그대로.
 
     근사 날짜('2월 12일 정도')는 말한 날짜(앵커)를 돌려준다. 달·날 단위가 아니면 None.
+    relative=True 면 '지난달·어제' 같은 상대 시점어도 받는다(사건이 일어난 때).
     """
-    if not _DATE_IN_QUOTE_RE.search(quote):
+    if not _DATE_IN_QUOTE_RE.search(quote) and not (
+        relative and _RELATIVE_EVENT_TIME_RE.search(quote)
+    ):
         return None
     tr, _scope = parse_time(quote, today)
-    if tr is None or tr.type != "absolute" or not tr.start:
+    kinds = ("absolute", "relative") if relative else ("absolute",)
+    if tr is None or tr.type not in kinds or not tr.start:
         return None
     if tr.anchor_dates:
         return tr.anchor_dates[0].date
     if tr.granularity in (Granularity.DAY, Granularity.MONTH) and tr.start == (tr.end or tr.start):
+        if relative:
+            return _not_future(tr.start, quote, today)
         return tr.start
     return None
+
+
+def _not_future(value: str, quote: str, today: date) -> str | None:
+    """이미 일어난 일의 날짜가 오늘 뒤로 환산됐으면 한 해 앞으로 당긴다.
+
+    시점 파서는 연도 없는 달을 다가오는 쪽으로 잡는다(계획 날짜용). 겪은 일('3월에 해고됐어')에는
+    맞지 않으므로, 연도를 직접 말하지 않았을 때만 한 해 앞 같은 달·날로 바꾼다. 연도를 말했는데
+    미래면 환산하지 않는다(None).
+    """
+    now = today.isoformat()[: len(value)]
+    if value <= now:
+        return value
+    if re.search(r"\d{4}\s*년|내년|후년", quote):
+        return None
+    return f"{int(value[:4]) - 1}{value[4:]}"
 
 
 def _stated_date_ko(value: str) -> str:
@@ -200,13 +227,26 @@ def _stated_date_ko(value: str) -> str:
     return out + (f" {int(parts[2])}일" if len(parts) >= 3 else "")
 
 
-def extract_user_facts(text: str, turn: int, today: date | None = None) -> list[UserFact]:
+def _job_fact_ok(quote: str) -> bool:
+    """직장 이탈 인용이 본인의 완료형 보고인가(가정·제3자·고용주 발화 제외)."""
+    return bool(
+        _JOB_DONE_RE.search(quote)
+        and not _JOB_HYPOTHETICAL_RE.search(quote)
+        and not _JOB_THIRD_PARTY_RE.search(quote)
+    )
+
+
+def extract_user_facts(
+    text: str, turn: int, today: date | None = None, *, job_context: bool = False,
+) -> list[UserFact]:
     """이번 턴 발화에서 사용자 명시 사실을 추출한다(rules-first, LLM 미사용).
 
     Args:
         text: 사용자 발화 원문.
         turn: 이번 턴 번호(source_turn 기록).
         today: 발화한 날. 주면 일정 슬롯의 연도 없는 날짜·달을 달력으로 환산해 둔다.
+        job_context: 대화가 직업 이야기 중이거나 실직 사실이 이미 저장돼 있는가. True 면 일터
+            낱말 없이 '잘렸다·쫓겨났다'만 말한 절도 직장 이탈 사실로 받는다(2026-12-11).
 
     Returns:
         추출된 UserFact 목록 — 같은 절에서 같은 key가 중복 매칭되면 1건만.
@@ -224,11 +264,7 @@ def extract_user_facts(text: str, turn: int, today: date | None = None) -> list[
             ):
                 continue
             # 직장 이탈 슬롯 가드 — 본인의 완료형 보고만(가정·제3자·고용주 발화 제외).
-            if key == _JOB_FACT_KEY and (
-                not _JOB_DONE_RE.search(quote)
-                or _JOB_HYPOTHETICAL_RE.search(quote)
-                or _JOB_THIRD_PARTY_RE.search(quote)
-            ):
+            if key == _JOB_FACT_KEY and not _job_fact_ok(quote):
                 continue
             # 이직 완료 슬롯 가드 — 가정·소원·부정·제3자 절 제외(job_change_report SSOT).
             if key == "job_changed" and not is_job_change_report(quote):
@@ -238,11 +274,22 @@ def extract_user_facts(text: str, turn: int, today: date | None = None) -> list[
             # 지우면 안 된다(C-3 §10). 그 외 슬롯은 기존 topic scope 유지.
             scope = "global" if key in _REL_FACT_KEYS else "topic"
             stated = (
-                _stated_date(quote, today)
+                _stated_date(quote, today, relative=key == _JOB_FACT_KEY)
                 if today is not None and key in _DATED_FACT_KEYS else None
             )
             out.append(UserFact(
                 key=key, quote=quote, source_turn=turn, scope=scope, stated_date=stated,
+            ))
+    # 일터 낱말 없는 '잘렸다·쫓겨났다' — 직업 맥락일 때만 직장 이탈 사실로 받는다.
+    if job_context and is_bare_job_separation(text):
+        bare = BARE_SEPARATION_RE.search(text)
+        quote = _clause_of(text, bare.start()) if bare else ""
+        if quote and (_JOB_FACT_KEY, quote) not in seen and _job_fact_ok(quote):
+            out.append(UserFact(
+                key=_JOB_FACT_KEY, quote=quote, source_turn=turn, scope="topic",
+                stated_date=(
+                    _stated_date(quote, today, relative=True) if today is not None else None
+                ),
             ))
     # 같은 절이 fixed_schedule과 planned_task에 겹치면 구체적인 쪽(fixed)만 남긴다.
     fixed_quotes = {f.quote for f in out if f.key == "fixed_schedule"}
@@ -278,6 +325,9 @@ def merge_user_facts(
                 nf = nf.model_copy(
                     update={"status": "confirmed", "superseded_quote": prev.quote}
                 )
+                # 직장 이탈을 다시 말한 것은 같은 일의 보충이다 — 앞서 남긴 사건 시점을 잃지 않는다.
+                if nf.key == _JOB_FACT_KEY and nf.stated_date is None and prev.stated_date:
+                    nf = nf.model_copy(update={"stated_date": prev.stated_date})
         elif any(f.key == nf.key and f.quote == nf.quote for f in kept):
             continue
         kept.append(nf)
@@ -350,7 +400,10 @@ def user_facts_block(facts: list[UserFact], cap: int = 10) -> str | None:
             line += f" [달력 환산: {_stated_date_ko(f.stated_date)}]"
         if f.key in _KEY_NOTE:
             line += f" ← {_KEY_NOTE[f.key]}"
-        if f.superseded_quote:
+        if f.superseded_quote and f.key == _JOB_FACT_KEY:
+            # 직장 이탈을 거듭 말한 것은 정정이 아니라 같은 일의 보충(시점 등)이다.
+            line += f" (같은 일을 앞서 이렇게 말함: “{f.superseded_quote}”)"
+        elif f.superseded_quote:
             line += f" (이전 진술 “{f.superseded_quote}”에서 정정됨)"
         lines.append(line)
     return "\n".join(lines)

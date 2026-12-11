@@ -27,6 +27,7 @@ from saju_shared_types.conversation import (
 )
 from saju_shared_types.intent import (
     Domain,
+    EventKey,
     Granularity,
     IntentJson,
     ParsedMessage,
@@ -39,7 +40,7 @@ from saju_shared_types.intent import (
 )
 
 from .assistant_commitments import mentions_commitment
-from .challenge_detect import is_challenge
+from .challenge_detect import is_challenge, is_stated_fact_rebuttal
 from .companion_alias import (
     RELATION_SYNONYMS,
     AliasEntry,
@@ -47,7 +48,9 @@ from .companion_alias import (
 )
 from .horizon import YEAR_WHEN_SPAN_YEARS
 from .job_change_report import strip_job_change_report
+from .job_separation import is_bare_job_separation
 from .query_parser import (
+    _FORWARD_ASK_RE,
     AFFIRMATION_RE,
     INCLUSIVE_WE_RE,
     SELF_MATCH_RE,
@@ -223,8 +226,35 @@ _PLACE_SEEKING_RE = re.compile(
 #: 도메인 중립 사건 — 사건 기본 도메인(직업)이 있지만 이사·결혼·학업 어느 스레드에나 붙는다.
 #: 후속 턴이 명시 도메인어 없이 이 사건만 들고 오면 직전 스레드 도메인을 유지한다.
 _DOMAIN_NEUTRAL_EVENTS = frozenset({"contract_document"})
+# 앞날을 묻는 표지(2026-12-11) — '그럼 앞으로는 좋아져?'·'더 좋은 곳으로 갈 수 있을까?'. 직전 턴이
+# 지난 일의 설명이었거나 지난 기간을 다뤘어도, 이 표지가 있으면 유형(사건 설명)·지난 창을 잇지
+# 않는다. '수 있었을까'(지난 일의 가정)는 해당하지 않는다.
+_FORWARD_OUTLOOK_RE = re.compile(
+    r"앞으로|향후|이제부터|이제는|이후로|수\s*있을까|수\s*있을지|좋아질까|좋아져\s*\?|나아질까|풀릴까"
+    r"|괜찮아질까"
+)
 #: 명시 연도·미래 표지 — 있으면 회고 앵커링을 하지 않는다(사용자가 미래를 말한 것).
 _FUTURE_DATE_MARK_RE = re.compile(r"20\d{2}\s*년|내년|내후년|다음\s*달|내달|다음\s*주")
+
+
+def _window_all_past(
+    tr: TimeRange | None, today: date, current_month_label: str | None,
+) -> bool:
+    """시점 창 전체가 오늘 이전인가 — 월 단위 창은 절기월 라벨로 견준다(양력 달 금지).
+
+    끝이 없는 열린 창·시작 없는 창은 False. 일 단위는 날짜로, 달·연 단위는 오늘이 속한 절기월
+    라벨('YYYY-MM')로 비교한다(연 단위 'YYYY'는 그 해 12월로 본다).
+    """
+    if tr is None or not (tr.start or tr.end) or tr.end_offset_days:
+        return False
+    end = tr.end or tr.start
+    if not end:
+        return False
+    if len(end) >= 10:
+        return end[:10] < today.isoformat()
+    cur_month = current_month_label or f"{today.year}-{today.month:02d}"
+    end_m = end[:7] if len(end) >= 7 else f"{end}-12"
+    return end_m < cur_month
 
 
 def _retro_anchor_bare_date(tr: TimeRange | None, today: date) -> TimeRange | None:
@@ -362,6 +392,49 @@ class ConversationEngine:
             current_month_label=current_month_label,
         )
 
+        # 사실 제시형 반문("지난달에 쫓겨났는데?", 2026-12-11) — 사용자가 알린 사실 위에서 직전
+        # 질문에 다시 답해야 한다. 이번 발화의 시점어는 일이 일어난 때(사실 원장이 달력으로 남긴다)
+        # 이지 풀이 대상 기간이 아니므로, 유형·분야·사건·시점을 모두 직전 의도에서 가져온다.
+        fact_rebuttal = (
+            prev is not None
+            and link.link_kind is LinkKind.CHALLENGE
+            and not is_challenge(text)
+            and is_stated_fact_rebuttal(text)
+        )
+        if fact_rebuttal and prev is not None:
+            parsed.intents = [
+                prev.model_copy(update={
+                    "intent_id": parsed.intents[0].intent_id,
+                    "dialogue_act": "fact_rebuttal",
+                    "time_exclusions": [],
+                })
+            ]
+        else:
+            # 반문 표시는 그 턴 한정이다 — 파서의 단답 후속 복제(직전 의도 model_copy)가 다음
+            # 턴으로 끌고 오지 않게 지운다.
+            for intent in parsed.intents:
+                if intent.dialogue_act == "fact_rebuttal":
+                    intent.dialogue_act = None
+
+        # 일터 낱말 없는 '잘렸다·쫓겨났다'(2026-12-11 데굴님 승인) — 대화가 직업 이야기 중이거나
+        # 실직 사실이 이미 저장돼 있을 때만 직장 이탈로 받는다("집에서 쫓겨났어"는 대상이 아니다).
+        job_context = (
+            state.last_intent is not None and state.last_intent.domain is Domain.CAREER
+        ) or any(
+            f.key == "job_separation" and f.status == "confirmed" for f in state.user_facts
+        )
+        bare_job = job_context and is_bare_job_separation(text)
+        if bare_job and not fact_rebuttal:
+            for intent in parsed.intents:
+                if intent.domain is Domain.GENERAL:
+                    intent.domain = Domain.CAREER
+                if intent.event_key is None:
+                    intent.event_key = EventKey.CAREER_CHANGE
+                # '결국 잘렸어. 앞으로 어떻게 해야 할까' — 파서는 일터 낱말이 없어 사건 보고로 보지
+                # 못한다. 직업 맥락이 확인됐으니 여기서 사건 보고형으로 올린다.
+                if intent.dialogue_act is None and _FORWARD_ASK_RE.search(text):
+                    intent.dialogue_act = "reported_event"
+
         # 택일 창 안의 최상급 선택 후속 — 직전 택일 질문의 유계 창·사건·유형을 그대로 잇는다.
         # 아래 '언제' 시점-탐색 미승계 가드보다 먼저 판정해 창이 10년으로 열리지 않게 한다.
         best_pick_inherited = self._inherit_best_pick(parsed, prev, link, text)
@@ -408,10 +481,17 @@ class ConversationEngine:
                 weak = intent.query_type in (
                     QueryType.FORTUNE_OVERVIEW, QueryType.DOMAIN_ANALYSIS,
                 )
+                # 앞날을 묻는 후속('그럼 앞으로는 좋아져?', 2026-12-11)은 직전의 사건 설명 유형을
+                # 잇지 않는다 — 이으면 지난 일을 되짚는 답이 된다. 분야는 위에서 이미 이어받았다.
+                forward_after_explain = (
+                    prev.query_type is QueryType.EVENT_EXPLANATION
+                    and bool(_FORWARD_OUTLOOK_RE.search(text))
+                )
                 if (
                     not introduces_new and weak
                     and prev.query_type is not QueryType.FORTUNE_OVERVIEW
                     and prev.query_type not in _POLICY_QTYPES  # 정책류(정정·용어·공감·범위밖)
+                    and not forward_after_explain
                 ):
                     intent.query_type = prev.query_type
                     if intent.event_key is None:
@@ -494,7 +574,10 @@ class ConversationEngine:
         # 이번 턴 자체 시점 보유 여부 — 배제 재요청 해제(P2)·시점 출처 메타(P7)의 근거.
         # 승계로 덮어쓰기 전에 판정해야 한다.
         primary = parsed.intents[0]
-        own_time = primary.time_range is not None and bool(primary.time_range.start)
+        own_time = (
+            primary.time_range is not None and bool(primary.time_range.start)
+            and not fact_rebuttal  # 반문 턴의 시점은 직전 의도에서 이어받은 것이다
+        )
 
         # P2 — 배제 시점 병합: 스코프 만료 → 이번 턴 배제 추가 → 명시적 재요청 해제.
         exclusions = self._merge_time_exclusions(state, primary, link, own_time)
@@ -560,6 +643,12 @@ class ConversationEngine:
             # P2 승계 가드 — 직전 시점이 배제 창과 겹치면 오염 승계를 차단한다(배제 기간은
             # 절대 target으로 승격 금지). 시점 미확정으로 두면 broad/재질문 경로가 처리.
             and not overlaps_exclusions(tr_year_span(last.time_range), exclusions)
+            # 직전 창이 모두 지났는데 이번 질문이 앞날을 물으면 잇지 않는다(2026-12-11 실로그:
+            # '지난달' 창 뒤의 "더 좋은 곳으로 갈 수 있을까?"가 지난달 회고로 답해졌다).
+            and not (
+                _FORWARD_OUTLOOK_RE.search(text)
+                and _window_all_past(last.time_range, today, current_month_label)
+            )
         ):
             for intent in parsed.intents:
                 # 자체 시점이 있거나(다른 시점을 새로 지정 → 그 시점이 이후 승계 기준이 됨) '언제'
@@ -609,7 +698,7 @@ class ConversationEngine:
         )
         new_state = self._advance_state(
             state, text, parsed, resolution, exclusions, own_time,
-            topic_reset=topic_reset, today=today,
+            topic_reset=topic_reset, today=today, job_context=job_context,
         )
         return parsed, new_state, resolution, link
 
@@ -868,6 +957,13 @@ class ConversationEngine:
         # 말미 되물음에 대한 '답'으로 링크돼 LLM이 자기 발언을 부인하는 답을 낸다(2026-10-01
         # 실로그).
         if is_challenge(text):
+            return self._follow(parent_id, LinkKind.CHALLENGE, state)
+        # 사실 제시형 반문("지난달에 쫓겨났는데?", 2026-12-11) — 직전 분석 답이 놓친 사실을 되받는
+        # 말이다. 시점어('지난달')가 있어도 새 기간의 풀이 요청이 아니다. 직전이 분석 답일 때만.
+        if (
+            is_stated_fact_rebuttal(text)
+            and state.last_intent.query_type not in _POLICY_QTYPES
+        ):
             return self._follow(parent_id, LinkKind.CHALLENGE, state)
 
         # 설명 요청('위의 내용 쉽게 설명해줘', 2026-10-28) — 인용 본문에 분야 어휘가 있어도 새
@@ -1215,10 +1311,13 @@ class ConversationEngine:
         own_time: bool = False,
         topic_reset: bool = False,
         today: date | None = None,
+        job_context: bool = False,
     ) -> ConversationState:
         """턴 종료 상태 — 엔티티·반복·활성 문맥·배제 시점·시점 출처·사실 원장 갱신.
 
         today 는 사실 원장의 연도 없는 일정 날짜를 달력으로 환산하는 기준일이다.
+        job_context 는 이번 턴 전까지 대화가 직업 이야기였거나 실직 사실이 저장돼 있었는지다
+        (일터 낱말 없는 '잘렸다·쫓겨났다'를 직장 이탈 사실로 받는 조건).
         """
         turn = state.turn_no + 1
         intent = parsed.intents[0]
@@ -1267,7 +1366,9 @@ class ConversationEngine:
             }
 
         # 사실 원장(P0, 2026-07-22) — 이번 턴 사용자 명시 사실 추출·병합(user_explicit만).
-        facts = merge_user_facts(state, extract_user_facts(text, turn, today), topic_reset)
+        facts = merge_user_facts(
+            state, extract_user_facts(text, turn, today, job_context=job_context), topic_reset,
+        )
 
         return state.model_copy(update={
             "turn_no": turn,
@@ -1280,6 +1381,12 @@ class ConversationEngine:
             "last_intent": intent,
             "repeat_count": repeat,
             "last_question_norm": norm,
+            # 반문 턴은 '다시 답할 질문'을 그대로 둔다 — 반문이 거듭돼도 원래 질문을 가리킨다.
+            "last_question_text": (
+                state.last_question_text
+                if intent.dialogue_act == "fact_rebuttal" and state.last_question_text
+                else text.strip()[:200]
+            ),
             "entities": entities,
             "time_exclusions": (
                 time_exclusions if time_exclusions is not None else state.time_exclusions

@@ -441,6 +441,26 @@ LLM 입력 직전 최종 필터. 규칙:
 
 회귀: `tests/unit/test_job_change_overseas_explain_20261028.py`(엔진 36건 + 채팅 dry-run 4건).
 
+### B8. 2026-12-11 실답 교정 — 실직 대화 흐름 (사실 제시형 반문·앞날 질문의 유형/창 미승계)
+
+실로그 네 턴("갑자기 직장을 잃었는데 대운때문일까?" → "그럼 앞으로는 좋아져?" → "지난달에 쫒겨났는데?"
+→ "더 좋은 곳으로 갈 수 있을까?")의 교정. 상세 = `doc/v2_2/EXTERNAL_TEXT_GAP_DAEWOON_SHIFT.md` §7.
+
+| 항목 | 규칙 | 위치 |
+|---|---|---|
+| 직장 이탈 어휘 | '직장·회사·일자리·일터를 잃다'('잃어버리다' 제외)·오타 '쫒겨났' 추가. 정규식 원문을 사용자 사실 원장이 공용 | `job_separation.JOB_SEPARATION_PATTERN` |
+| 일터 낱말 없는 밀려남 동사 | '잘렸다·쫓겨났다' 단독은 직전 분야가 직업이거나 실직 사실이 저장돼 있을 때만 직장 이탈(분야 직업·사건 `career_change`·사실 저장). 집·학교·모임·머리 등이 있으면 제외. 대응 질문 표지가 있으면 `reported_event` | `conversation.process_turn`, `user_facts.extract_user_facts(job_context=)` |
+| 사건 시점 환산 | 직장 이탈 인용의 시점어(오늘·어제·지난달·N월)를 `UserFact.stated_date` 로. 연도 없는 달이 오늘 뒤로 잡히면 한 해 앞으로 | `user_facts._stated_date(relative=True)` |
+| 사실 제시형 반문 | 발화 전체가 한 절 + 완료형 + '는데/거든' + 물음표, 의문사 없음, 직전이 분석 답 → CHALLENGE 링크. 유형·분야·사건·시점을 직전 의도에서 가져오고 `dialogue_act="fact_rebuttal"`(그 턴 한정). 파서 Q12 판정(`is_challenge`)에는 넣지 않는다 | `challenge_detect.is_stated_fact_rebuttal`, `conversation.link_question` |
+| 반문 턴의 답 | 이후 처리는 직전 질문 문자열(`ConversationState.last_question_text`)로. `[사실 정정]` 지시문 + `[사용자가 방금 한 말]` + `[직전 답 원문]`(2,000자). 직전 답에 실제로 어긋나는 문장이 있을 때만 바로잡는다. `[정정 답 계약]`(인용 반문용)은 붙이지 않는다 | `chat_service._FACT_REBUTTAL_DIRECTIVE` |
+| 앞날 질문의 미승계 | 앞날 표지(앞으로·향후·이제부터·수 있을까·좋아질까 등)가 있으면 ①직전 사건 설명 유형을 잇지 않고(분야는 잇는다) ②직전 창이 모두 지났으면 시점을 잇지 않는다(절기월 라벨 비교) | `conversation._FORWARD_OUTLOOK_RE`, `_window_all_past` |
+| 시제 판정 | 앞날 낱말(앞으로·향후·이제부터·이제는·이후로)이 있고 과거 문구가 없으면 사건 설명 유형이어도 회고 아님. `fact_rebuttal` 은 직전 방향 승계 | `chat_service._question_time_direction_reason` |
+| 시점 없는 실직 까닭 질문 | 사건 설명 유형 + 본인의 완료형 직장 이탈 보고 + 시점 없음 → 되묻지 않고 오늘이 속한 달까지 여섯 달 창, `dialogue_act="undated_job_report"`, 전용 지시문(특정 해·달을 일이 일어난 때로 지목 금지, 끝에 안내 평서문 한 문장) | `chat_service._is_undated_job_report` |
+| 실직 사실 스레드의 직업 질문 | 실직 사실이 앞선 턴에 저장돼 있으면(또는 그 사실로 되받는 반문 턴) 취업(`job_gain`)을 대상에 넣고 비정직 지시문 부착. 까닭 질문·사건 보고 턴·이후 이직/입사를 알린 스레드는 제외 | `chat_service.chat` |
+| '대운 때문인가' 질문 | '대운' + 때문·탓·영향('언제' 제외) → `[지금 대운 위치]` + 알린 일의 시점 ↔ 가장 가까운 교운일 거리 줄(엔진 교운 가중 구간) + `DAEWOON_CAUSE_DIRECTIVE` | `time_parser.is_daewoon_cause_question`, `daewoon_turn.reported_event_distance_line` |
+
+회귀: `tests/unit/test_job_loss_thread_20261211.py`(58건).
+
 ## C. 분야별 Graph 조회 범위 (graphScope 기본값)
 
 | domain | 조회 노드 |

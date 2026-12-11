@@ -1033,7 +1033,9 @@ class DaewoonTurnTextItem(_AliasModel):
     """교운 방향 조언 문구 1건 (daewoon_turn_text.json, 2026-10-29)."""
 
     id: Literal[
-        "good_to_bad", "bad_to_good", "bad_to_good_signs", "core_label", "extended_label",
+        "good_to_bad", "bad_to_good", "bad_to_good_signs", "other_to_good",
+        "entering_good_first_scene", "entering_good_steps", "propose_first", "shift_year_note",
+        "core_label", "extended_label",
     ]
     condition: str
     text: str = Field(min_length=5)
@@ -1042,14 +1044,16 @@ class DaewoonTurnTextItem(_AliasModel):
 
 
 class DaewoonTurnTextFile(_AliasModel):
-    """교운 방향 사전 — 5항목 정확 커버리지·단정 어휘 금지(lint).
+    """교운 방향 사전 — 10항목 정확 커버리지·단정 어휘 금지(lint).
 
     2026-12-03 8차: bad_to_good 줄 뒤에 붙는 징조 문구 bad_to_good_signs 를 더해 5항목.
+    2026-12-11 대운 변화 강의 대조: 맞는 대운으로 들어서는 교운 문구 4종과 전환이 드러나기 쉬운 해
+    틀(shift_year_note)을 더해 10항목.
     """
 
     version: str
     note: str | None = None
-    items: list[DaewoonTurnTextItem] = Field(min_length=5, max_length=5)
+    items: list[DaewoonTurnTextItem] = Field(min_length=10, max_length=10)
 
 
 class YearlyEnvTenGodItem(_AliasModel):
@@ -4583,16 +4587,26 @@ def _lint_luck_phase_text(file: LuckPhaseTextFile) -> list[str]:
 
 
 def _lint_daewoon_turn_text(file: DaewoonTurnTextFile) -> list[str]:
-    """daewoon_turn_text.json — 5 id 정확 커버리지·단정 어휘 금지."""
+    """daewoon_turn_text.json — 10 id 정확 커버리지·단정 어휘 금지·틀 자리표시 점검.
+
+    2026-12-11: 금액 숫자('만 원')와 관계를 끊으라는 낱말(이혼·헤어지)은 싣지 않는다(데굴님 결정).
+    `shift_year_note` 는 엔진 값 자리표시 {year}·{ganji}·{event} 를 모두 가져야 하고, 다른 항목은
+    자리표시를 갖지 않는다.
+    """
     head = "interpretations/daewoon_turn_text.json"
     errors: list[str] = []
     ids = [it.id for it in file.items]
-    if len(set(ids)) != 5:
-        errors.append(f"{head}: id 중복 또는 5종 아님 — {ids}")
+    if len(set(ids)) != 10 or len(ids) != 10:
+        errors.append(f"{head}: id 중복 또는 10종 아님 — {ids}")
     for it in file.items:
-        for bad in ("반드시", "확실히", "틀림없이", "무조건", "나락"):
+        for bad in ("반드시", "확실히", "틀림없이", "무조건", "나락", "만 원", "이혼", "헤어지"):
             if bad in it.text:
                 errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
+        slots = [slot for slot in ("{year}", "{ganji}", "{event}") if slot in it.text]
+        if it.id == "shift_year_note" and len(slots) != 3:
+            errors.append(f"{head}: shift_year_note 자리표시 누락 — {slots}")
+        if it.id != "shift_year_note" and ("{" in it.text or "}" in it.text):
+            errors.append(f"{head}: {it.id} 문구에 자리표시가 있다")
     return errors
 
 
