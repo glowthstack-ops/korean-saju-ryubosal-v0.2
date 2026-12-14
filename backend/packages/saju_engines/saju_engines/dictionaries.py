@@ -246,8 +246,10 @@ class IljuItem(_SceneVocabMixin):
 
     장면 칸(scenes·howToTreat·tease — 1.2.0, 2026-11-30)은 서술 전용이며 narrative·traits 와 별개다.
     표시용 줄(dailyScenes·dailyHowToTreat — 1.3.0, 2026-12-01)은 오늘의 운세 카드에 그대로 보이는
-    해요체 문장이다(docs/17 §41). scenes·howToTreat 와 같은 뜻·같은 순서이며, 채팅·리포트 프롬프트는
-    종전 평서체 칸을 쓴다.
+    해요체 문장이다(docs/17 §41). 채팅·리포트 프롬프트는 평서체 칸(scenes·howToTreat)을 쓴다.
+    1.6.0(2026-12-14, docs/17 §50)부터 dailyScenes 는 장면 세 줄을 옮긴 것이 아니라 **혼자 읽히는 두
+    문장**이다 — 카드가 한 줄씩 떼어 보여 주므로 앞 문장에 기대는 머리말('겉으로는'·'그래서')로
+    시작하지 않는다. 첫 문장 = 속과 겉을 한 문장에, 둘째 문장 = 둘이 맞물린 결과.
     """
 
     ganji: str = Field(min_length=2, max_length=2)
@@ -1686,7 +1688,10 @@ class SceneBankItem(_AliasModel):
     """말맛 사전 1줄 (interpretations/scene_bank.json, 2026-12-01).
 
     when = 성립 조건(`scene_bank.WHEN_RE`), topics = 생활 영역, kind = 직설 장면·놀림·대하는 법·
-    권하는 행동, daily = 오늘의 운세 화면에도 쓰는 놀림 줄.
+    권하는 행동, daily = 오늘의 운세 화면에도 쓰는 놀림 줄. dailySkip = 이 줄을 싣지 않는 일주 카드
+    (2026-12-14, docs/17 §49) — 일간·일지 공통 줄이 그 일주의 정리된 성향과 어긋날 때 그 일주만
+    뺀다.
+    오늘의 운세 일주 카드에만 작용하고 일간 탭 한마디·채팅·리포트에는 작용하지 않는다.
     """
 
     when: str
@@ -1694,6 +1699,7 @@ class SceneBankItem(_AliasModel):
     kind: Literal["scene", "tease", "treat", "advice"]
     text: str = Field(min_length=10)
     daily: bool = False
+    daily_skip: list[str] = Field(default_factory=list, alias="dailySkip")
 
 
 class SceneBankFile(_AliasModel):
@@ -4857,17 +4863,18 @@ def _lint_ilju_patterns(item: IljuItem) -> list[str]:
             errors.append(f"{head}: {item.ganji} {field} 가 평서체('다.')로 끝나지 않음")
     errors.extend(_scene_text_errors(head, item.ganji, fields))
     errors.extend(_stigma_errors(head, item.ganji, fields))
-    # 장면 세 줄의 틀(2026-12-02) — 속으로는(천간에서 온 뜻) / 겉으로는·겉으로도(지지에서 온
-    # 드러내는 방식) / 그래서(둘이 맞물린 결과). 표시용 줄도 같은 순서·같은 머리말이다.
-    for field, lines in (("scenes", item.scenes or []), ("dailyScenes", item.daily_scenes or [])):
-        heads = (("속으로는 ",), ("겉으로는 ", "겉으로도 "), ("그래서 ",))
-        if len(lines) != len(heads) or not all(
-            line.startswith(head) for line, head in zip(lines, heads, strict=False)
-        ):
-            errors.append(
-                f"{head}: {item.ganji} {field} 는 "
-                "'속으로는 / 겉으로는(겉으로도) / 그래서' 세 줄이어야 함"
-            )
+    # 장면 세 줄의 틀(2026-12-02) — 속으로는(천간에서 온 뜻) / 둘째 줄(지지에서 온 드러내는
+    # 방식) / 그래서(둘이 맞물린 결과). 둘째 줄 머리는 뜻으로 고른다(2026-12-14, docs/17 §50) —
+    # 속과 겉이 맞서면 '겉으로는', 같은 오행이라 보이는 그대로면 '겉으로도', 그 밖에는 '평소에는'.
+    # 세 줄은 프롬프트에 늘 함께 실린다. 한 줄씩 떼어 보이는 표시용 줄은 `_lint_ilju_daily_lines`.
+    lines = item.scenes or []
+    if len(lines) != len(_ILJU_SCENE_HEADS) or not all(
+        line.startswith(heads) for line, heads in zip(lines, _ILJU_SCENE_HEADS, strict=False)
+    ):
+        errors.append(
+            f"{head}: {item.ganji} scenes 는 "
+            "'속으로는 / 겉으로는(겉으로도·평소에는) / 그래서' 세 줄이어야 함"
+        )
     every = [*fields, *(("scenes", s) for s in (item.scenes or [])), ("tease", item.tease)]
     for field, text in every:
         for bad in _ILJU_SOURCE_SCENE_WORDS:
@@ -4879,21 +4886,45 @@ def _lint_ilju_patterns(item: IljuItem) -> list[str]:
 #: 오늘의 운세 카드에 그대로 보이는 일주 표시용 줄의 길이 상한(docs/17 §41).
 _ILJU_DAILY_LINE_MAX = 80
 
+#: 일주 장면 세 줄(scenes)의 줄별 머리말 — 둘째 줄은 뜻으로 고른다(docs/17 §50).
+_ILJU_SCENE_HEADS: tuple[tuple[str, ...], ...] = (
+    ("속으로는 ",), ("겉으로는 ", "겉으로도 ", "평소에는 "), ("그래서 ",),
+)
+
+#: 일주 표시용 줄(dailyScenes) 수 — 속과 겉 한 문장 + 맞물린 결과 한 문장(docs/17 §50).
+_ILJU_DAILY_SCENE_COUNT = 2
+
+#: 표시용 줄이 시작할 수 없는 말 — 카드는 한 줄만 떼어 보여 주므로 앞 문장에 기대는 머리말과
+#: 이음말로 시작하면 조각 문장이 된다(2026-12-14 데굴님 지적, docs/17 §50).
+_ILJU_DAILY_DANGLING_HEADS: tuple[str, ...] = (
+    "속으로는 ", "겉으로도 ", "평소에는 ", "그래서 ", "그런데 ", "하지만 ", "그러나 ", "그리고 ",
+    "그러면서 ", "그러니 ", "그 마음", "그것", "또 ", "대신 ",
+)
+
 
 def _lint_ilju_daily_lines(item: IljuItem) -> list[str]:
     """일주 표시용 줄(dailyScenes·dailyHowToTreat) 검사 — 오늘의 운세 카드 노출 문장(docs/17 §41).
 
-    장면 칸과 짝이 맞아야 하고(개수·대하는 법 유무), 해요체로 끝나며, 화면 문장 규칙(명리 용어·
-    단정 어휘·진단명·낙인 어휘 금지, 길이 상한)을 지킨다. 놀림 줄(tease)은 카드에 원문 그대로
-    보이므로 같은 규칙에 더해 닥치는 일을 놀리지 않는지 본다.
+    혼자 읽히는 두 문장이어야 하고(앞 문장에 기대는 머리말·이음말로 시작하지 않음, docs/17
+    §50), 대하는 법 유무가 장면 칸과 같으며, 해요체로 끝나고, 화면 문장 규칙(명리 용어·단정 어휘·
+    진단명·낙인 어휘 금지, 길이 상한)을 지킨다. 놀림 줄(tease)은 카드에 원문 그대로 보이므로 같은
+    규칙에 더해 닥치는 일을 놀리지 않는지 본다.
     """
     head = "interpretations/ilju.json"
     errors: list[str] = []
     daily = item.daily_scenes or []
-    if len(daily) != len(item.scenes or []):
+    if item.scenes and len(daily) != _ILJU_DAILY_SCENE_COUNT:
         errors.append(
-            f"{head}: {item.ganji} dailyScenes {len(daily)}줄 ≠ scenes {len(item.scenes or [])}줄"
+            f"{head}: {item.ganji} dailyScenes {len(daily)}줄 ≠ {_ILJU_DAILY_SCENE_COUNT}줄"
         )
+    for line in daily:
+        # '겉으로는 …'은 같은 문장 안에 맞서는 절이 있을 때만 머리에 올 수 있다(辛未 '겉으로는
+        # 조심스러워 보여도, …'). 짝 없이 '겉으로는 …요.'로 끝나면 앞 문장이 빠진 조각이다.
+        bare_outer = line.startswith("겉으로는 ") and "," not in line
+        if bare_outer or line.startswith(_ILJU_DAILY_DANGLING_HEADS):
+            errors.append(
+                f"{head}: {item.ganji} dailyScenes 가 앞 문장에 기대는 말로 시작 — {line}"
+            )
     if (item.daily_how_to_treat is None) != (item.how_to_treat is None):
         errors.append(f"{head}: {item.ganji} dailyHowToTreat 유무가 howToTreat 와 다름")
     if len(set(daily)) != len(daily):
@@ -5147,10 +5178,43 @@ _SCENE_DAILY_WHEN_RE = re.compile(
 )
 
 
+def _ilju_of(glyph: str) -> list[str]:
+    """그 천간(또는 지지)이 든 60갑자 일주 — 천간이면 여섯, 지지면 다섯."""
+    if glyph in _STEMS_ORDER:
+        parity = _STEMS_ORDER.index(glyph) % 2
+        return [glyph + b for n, b in enumerate(_BRANCHES_ORDER) if n % 2 == parity]
+    parity = _BRANCHES_ORDER.index(glyph) % 2
+    return [s + glyph for n, s in enumerate(_STEMS_ORDER) if n % 2 == parity]
+
+
+def _daily_skip_errors(head: str, name: str, it: SceneBankItem) -> list[str]:
+    """`dailySkip` 검사 — 일간·일지 공통 daily 줄에만, 그 글자가 든 일주만, 중복 없이.
+
+    전부 빼야 하는 줄은 제외 목록이 아니라 daily 표지를 떼는 것이 맞다(어느 카드에도 안 나가므로).
+    """
+    if not it.daily_skip:
+        return []
+    kind, _, glyph = it.when.partition(":")
+    if not it.daily or kind not in ("stem", "branch", "daybranch") or "+" in it.when:
+        return [f"{head}: {name} dailySkip 은 일간·일지 한 조건짜리 daily 줄에만 둔다"]
+    errors: list[str] = []
+    allowed = _ilju_of(glyph)
+    for ilju in it.daily_skip:
+        if ilju not in allowed:
+            errors.append(f"{head}: {name} dailySkip 의 '{ilju}' 는 {glyph} 이 든 일주가 아님")
+    if len(set(it.daily_skip)) != len(it.daily_skip):
+        errors.append(f"{head}: {name} dailySkip 에 같은 일주가 중복")
+    if set(allowed) <= set(it.daily_skip):
+        errors.append(f"{head}: {name} dailySkip 이 그 글자의 일주 전부 — daily 를 뗀다")
+    return errors
+
+
 def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list[str]:
     """scene_bank.json — when 문법·영역 태그·단정 어휘·진단명·낙인 어휘, 같은 줄 중복 금지,
     오늘의 운세 줄(daily)의 화면 문장 규칙, 일간 10·지지 12 의 오늘의 운세 줄 커버리지,
-    `luck:` 조건 줄(기준일의 대운·세운)은 '지금·요즘'으로 때를 밝히고 daily 로 쓰지 않는다."""
+    `luck:` 조건 줄(기준일의 대운·세운)은 '지금·요즘'으로 때를 밝히고 daily 로 쓰지 않는다.
+    `dailySkip`(이 일주 카드에서는 제외)은 글자·중복·전부 제외를 보고, 빼고 난 뒤에도 60일주
+    카드마다 일간 줄·일지 줄이 최소 개수만큼 남는지 센다(2026-12-14)."""
     from .scene_bank import TOPICS  # 지역 import
 
     head = "interpretations/scene_bank.json"
@@ -5158,6 +5222,7 @@ def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list
     sinsal_names = _sinsal_text_names(directory) if directory is not None else set()
     seen: set[tuple[str, str]] = set()
     daily_count: dict[str, int] = {}
+    skipped: dict[tuple[str, str], int] = {}  # (일간·일지 키, 일주) → 그 카드에서 빠지는 줄 수
     for n, it in enumerate(file.items):
         name = f"[{n}] {it.when}"
         errors.extend(_scene_when_errors(head, name, it.when, sinsal_names))
@@ -5179,6 +5244,7 @@ def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list
         fields: list[tuple[str, str | None]] = [(it.kind, it.text)]
         errors.extend(_scene_text_errors(head, name, fields))
         errors.extend(_stigma_errors(head, name, fields))
+        errors.extend(_daily_skip_errors(head, name, it))
         if not it.daily:
             continue
         # 오늘의 운세는 일주 하나만 안다 — 일간·일지·일주 한 조건짜리 줄만 쓸 수 있다
@@ -5188,6 +5254,8 @@ def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list
             errors.append(f"{head}: {name} daily 줄은 일간·일지·일주 한 조건만 된다")
         key = it.when.replace("daybranch:", "branch:", 1)
         daily_count[key] = daily_count.get(key, 0) + 1
+        for ilju in set(it.daily_skip):
+            skipped[(key, ilju)] = skipped.get((key, ilju), 0) + 1
         if it.kind != "tease":
             errors.append(f"{head}: {name} daily 줄은 놀림(tease)만 된다")
         if len(it.text) > _SCENE_BANK_DAILY_MAX:
@@ -5207,6 +5275,14 @@ def _lint_scene_bank(file: SceneBankFile, directory: Path | None = None) -> list
         if daily_count.get(key, 0) < _SCENE_BANK_DAILY_MIN_PER_KEY:
             errors.append(
                 f"{head}: {key} 의 daily 줄 {daily_count.get(key, 0)}개 < "
+                f"{_SCENE_BANK_DAILY_MIN_PER_KEY}"
+            )
+    # 제외 목록을 뺀 뒤에도 일주 카드마다 일간 줄·일지 줄이 최소 개수만큼 남아야 한다.
+    for (key, ilju), count in sorted(skipped.items()):
+        left = daily_count.get(key, 0) - count
+        if left < _SCENE_BANK_DAILY_MIN_PER_KEY:
+            errors.append(
+                f"{head}: {ilju} 카드에 남는 {key} daily 줄 {left}개 < "
                 f"{_SCENE_BANK_DAILY_MIN_PER_KEY}"
             )
     return errors

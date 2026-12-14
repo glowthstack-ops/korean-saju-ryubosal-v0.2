@@ -94,9 +94,9 @@ export interface DailyYearStemFlow {
  */
 export interface DailyIljuScene {
   ilju: string; // 한자 2자
-  line: string; // 오늘 보이는 한 줄 — 날짜로 바뀐다
+  line: string; // 오늘 보이는 한 줄 — 그 일주 고유 줄이 날짜로 바뀐다(docs/17 §49)
   kind: "scene" | "tease";
-  more: string[]; // 펼치면 보이는 나머지 줄
+  more: string[]; // 펼치면 보이는 줄 — 일간·일지 공통 줄(그 일주 성향과 맞는 것만)
   how_to_treat?: string | null; // 주변 사람이 대하는 법 — 없는 일주는 null
 }
 

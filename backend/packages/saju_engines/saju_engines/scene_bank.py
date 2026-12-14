@@ -1274,14 +1274,23 @@ def topics_for_domain(
 # ── 오늘의 운세 ──────────────────────────────────────────────────────────────
 
 
-def daily_lines_for(prefix: str, key: str) -> list[str]:
-    """오늘의 운세에 쓰는 놀림 줄 — `when` 이 `<prefix>:<key>` 하나인 `daily` 표지 줄(사전 순서)."""
+def daily_lines_for(prefix: str, key: str, *, ilju: str | None = None) -> list[str]:
+    """오늘의 운세에 쓰는 놀림 줄 — `when` 이 `<prefix>:<key>` 하나인 `daily` 표지 줄(사전 순서).
+
+    Args:
+        prefix: 조건 머리(`ilju`·`stem`·`branch`·`daybranch`).
+        key: 그 글자(일주는 두 글자).
+        ilju: 일주 카드에 실을 줄을 고를 때 그 일주(한자 2자). 주면 그 일주를 `dailySkip` 에 적은
+            줄을 뺀다(2026-12-14, docs/17 §49 — 공통 줄이 그 일주의 정리된 성향과 어긋나는 경우).
+            일간 탭 한마디처럼 일주를 모르는 자리는 주지 않는다.
+    """
     if not period_v2_config.SCENE_BANK_ENABLED:
         return []
     when = f"{prefix}:{key}"
     return [
         str(it["text"]) for it in load_bank()
         if it.get("daily") and it["kind"] == "tease" and it["when"] == when
+        and (ilju is None or ilju not in it.get("dailySkip", ()))
     ]
 
 

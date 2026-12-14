@@ -263,7 +263,8 @@ def test_sex_lines_follow_chart_gender() -> None:
 
 def test_sex_lines_never_daily_and_new_lines_lint_clean() -> None:
     data = _json("scene_bank.json")
-    assert data["version"] == "1.5.0"
+    # 1.5.0 에서 성별 조건 줄 도입, 1.6.0(2026-12-14)은 일주 카드 제외 목록(dailySkip)만 더했다.
+    assert data["version"] in ("1.5.0", "1.6.0")
     assert _lint_scene_bank(SceneBankFile.model_validate(data), _INTERP.parent) == []
     sexed = [it for it in data["items"] if "sex:" in it["when"]]
     assert len(sexed) >= 8
