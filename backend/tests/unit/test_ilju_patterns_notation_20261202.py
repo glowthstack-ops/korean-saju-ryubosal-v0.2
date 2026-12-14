@@ -60,15 +60,16 @@ def _birth(d: date) -> BirthInput:
 
 def test_all_sixty_iljus_have_three_scenes_and_patterns() -> None:
     data = _ilju()
-    # 1.4.0 에서 세 줄 틀 도입, 1.5.0(2026-12-03 8차)에서 문장 보정 — 틀은 그대로다.
-    assert data["version"] in ("1.4.0", "1.5.0") and len(data["items"]) == 60
+    # 1.4.0 에서 세 줄 틀 도입, 1.5.0(2026-12-03 8차)에서 문장 보정. 1.6.0(2026-12-14, docs/17
+    # §50)에서 둘째 줄 머리를 뜻으로 고르고(평소에는 추가), 표시용 줄은 혼자 읽히는 두 문장으로.
+    assert data["version"] in ("1.4.0", "1.5.0", "1.6.0") and len(data["items"]) == 60
     for it in data["items"]:
-        assert len(it["scenes"]) == 3 and len(it["dailyScenes"]) == 3, it["ganji"]
-        # 속으로는(천간에서 온 뜻) / 겉으로는·겉으로도(지지에서 온 방식) / 그래서(맞물린 결과).
-        for lines in (it["scenes"], it["dailyScenes"]):
-            assert lines[0].startswith("속으로는 "), it["ganji"]
-            assert lines[1].startswith(("겉으로는 ", "겉으로도 ")), it["ganji"]
-            assert lines[2].startswith("그래서 "), it["ganji"]
+        assert len(it["scenes"]) == 3 and len(it["dailyScenes"]) == 2, it["ganji"]
+        # 속으로는(천간에서 온 뜻) / 겉으로는·겉으로도·평소에는(지지에서 온 방식) / 그래서(결과).
+        lines = it["scenes"]
+        assert lines[0].startswith("속으로는 "), it["ganji"]
+        assert lines[1].startswith(("겉으로는 ", "겉으로도 ", "평소에는 ")), it["ganji"]
+        assert lines[2].startswith("그래서 "), it["ganji"]
         assert set(it["patterns"]) == {"crisis", "group", "bond"}, it["ganji"]
         for text in (*it["scenes"], *it["patterns"].values(), it["tease"]):
             for bad in _ILJU_SOURCE_SCENE_WORDS:
@@ -87,10 +88,12 @@ def test_same_stem_shares_inner_line_theme_and_like_pillars_say_so() -> None:
         also = it["scenes"][1].startswith("겉으로도 ")
         if also:
             assert it["ganji"] in same, it["ganji"]
-    # 반례 — 속과 겉이 어긋나는 일주는 '겉으로는'으로 갈라 쓴다.
+    # 반례 — 속과 겉이 맞서는 일주는 '겉으로는'으로 갈라 쓴다.
     by = {it["ganji"]: it for it in _ilju()["items"]}
-    for ganji in ("戊子", "己亥", "壬午", "丙子", "壬戌"):
+    for ganji in ("戊子", "壬午", "丙子", "壬戌"):
         assert by[ganji]["scenes"][1].startswith("겉으로는 "), ganji
+    # 오행이 달라도 내용이 맞서지 않으면 '겉으로는'을 쓰지 않는다(2026-12-14 데굴님 지적 — 己亥).
+    assert by["己亥"]["scenes"][1].startswith("평소에는 ")
 
 
 def test_pattern_lint_catches_missing_and_source_scene_words() -> None:

@@ -482,9 +482,11 @@ class DailyIljuScene(BaseModel):
     """
 
     ilju: str  # 한자 2자
-    line: str  # 오늘 보이는 한 줄 — 장면 줄과 놀림 줄을 날짜로 돌려 쓴다
+    line: str  # 오늘 보이는 한 줄 — 그 일주 고유 줄(장면·놀림)을 날짜로 돌려 쓴다(§49)
     kind: Literal["scene", "tease"]  # line 의 종류
-    more: list[str] = Field(default_factory=list)  # 펼치면 보이는 나머지 줄(장면 먼저, 놀림 마지막)
+    # 펼치면 보이는 줄 — 일간·일지 공통 놀림(그 일주 성향과 맞는 것만).
+    # 모자라면 고유 줄로 채운다(§49)
+    more: list[str] = Field(default_factory=list)
     how_to_treat: str | None = None  # 주변 사람이 대하는 법 — 없는 일주는 None
 
 
