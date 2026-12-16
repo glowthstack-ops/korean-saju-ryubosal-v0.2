@@ -12,13 +12,18 @@
   같은 오행 12일주는 '겉으로도', 나머지 34일주는 '평소에는'.
 - 표시용 첫 문장도 같은 판정을 따른다 — 맞서지 않는 일주의 문장에는 맞세우는 말이 없다.
 - 처음 짚인 두 문장(己卯·己亥)이 고쳐졌고 종전 문장은 사전에 없다.
+
+2026-12-16(docs/17 §51): 표시용 줄은 두 문장에서 **그 일주만의 성향 세 문장**으로 바뀌었고(속과 겉을
+한 문장에 담던 틀을 쓰지 않는다), 카드는 세 문장을 날짜와 무관하게 늘 보여 준다. '혼자 읽히는 문장'
+조건은 그대로이며 상황별 줄(dailyPatterns)에도 같이 적용된다. 표시용 첫 문장이 속/겉 판정을 따르는지
+보던 검사와 회전을 돌려 보던 검사는 걷어 냈다(고정 구조 전수 검사 =
+test_daily_ilju_fixed_20261216.py).
 """
 
 from __future__ import annotations
 
 import copy
 import json
-from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -27,7 +32,6 @@ from saju_engines import daily_ilju_scene as scene_mod
 from saju_engines.dictionaries import IljuFile, _lint_ilju
 
 _INTERP = Path(__file__).resolve().parents[2] / "dictionaries" / "interpretations"
-_TODAY = date(2026, 12, 14)
 
 #: 속(천간의 뜻)과 겉(지지의 방식)이 실제로 맞서는 일주 — 판정 근거는 docs/17 §50-3.
 _CONTRAST = frozenset({
@@ -56,23 +60,22 @@ def _is_fragment(line: str) -> bool:
     return line.startswith(_DANGLING) or (line.startswith("겉으로는 ") and "," not in line)
 
 
-def test_display_lines_are_two_standalone_sentences(ilju) -> None:
-    """60일주 표시용 줄은 두 문장이고 어느 것도 앞 문장에 기대는 말로 시작하지 않는다."""
-    assert ilju["version"] == "1.6.0" and _lint(ilju) == []
+def test_display_lines_are_three_standalone_sentences(ilju) -> None:
+    """60일주 표시용 줄은 세 문장이고 어느 것도 앞 문장에 기대는 말로 시작하지 않는다."""
+    assert ilju["version"] == "1.7.0" and _lint(ilju) == []
     for item in ilju["items"]:
         lines = item["dailyScenes"]
-        assert len(lines) == 2, item["ganji"]
-        for line in lines:
+        assert len(lines) == 3, item["ganji"]
+        for line in [*lines, *item["dailyPatterns"].values()]:
             assert not _is_fragment(line), (item["ganji"], line)
             assert line.endswith("요.") and len(line) <= 80, (item["ganji"], line)
 
 
-def test_no_card_ever_shows_a_fragment(ilju) -> None:
-    """60일을 돌려도 60장 모두 얼굴 줄·더 보기 줄에 조각 문장이 없다."""
-    for offset in range(60):
-        for scene in scene_mod.build_ilju_scenes(_TODAY + timedelta(days=offset)):
-            for line in (scene.line, *scene.more):
-                assert not _is_fragment(line), (scene.ilju, offset, line)
+def test_no_card_shows_a_fragment() -> None:
+    """60장 모두 늘 보이는 줄·접힌 줄에 조각 문장이 없다."""
+    for scene in scene_mod.build_ilju_scenes():
+        for line in (*scene.traits, *(row.text for row in scene.situations), *scene.teases):
+            assert not _is_fragment(line), (scene.ilju, line)
 
 
 def test_old_three_line_frame_would_have_shown_fragments(ilju) -> None:
@@ -95,43 +98,24 @@ def test_scene_second_line_head_follows_meaning_not_element(ilju) -> None:
     assert "己亥" in rest and "己卯" in rest
 
 
-def test_first_display_sentence_contrasts_only_where_the_ilju_does(ilju) -> None:
-    """표시용 첫 문장 — 맞서는 일주만 '겉으로는'으로 가르고, 그 밖에는 맞세우는 말을 쓰지 않는다."""
-    for item in ilju["items"]:
-        first = item["dailyScenes"][0]
-        if item["ganji"] in _CONTRAST:
-            assert "겉으로는 " in first, (item["ganji"], first)
-        else:
-            assert "겉으로는" not in first and "싶은데" not in first, (item["ganji"], first)
-            assert "지만" not in first and "하는데" not in first, (item["ganji"], first)
-
-
-def test_reported_lines_are_rewritten(ilju) -> None:
-    """처음 짚인 두 문장이 고쳐졌고, 종전 문장은 표시용 줄 어디에도 없다."""
+def test_reported_lines_are_gone_from_the_card(ilju) -> None:
+    """처음 짚인 두 조각 문장과 그것을 고쳐 쓴 속/겉 틀 문장은 표시용 줄 어디에도 없다."""
     by = {it["ganji"]: it for it in ilju["items"]}
-    assert by["己卯"]["dailyScenes"][1] == (
+    # 己卯: 고친 문장이 성향 첫 문장으로 남았다.
+    # 己亥: 속/겉을 한 문장에 담던 첫 문장은 §51 에서 뺐다.
+    assert by["己卯"]["dailyScenes"][0] == (
         "일을 넓히기보다 한 가지를 깊이 파고, 새로운 것을 권하면 내켜 하지 않아요."
     )
-    assert by["己亥"]["dailyScenes"] == [
-        "일이 실제로 되게 만들고 싶어 하고, 해낸 뒤에는 힘을 빼고 공을 남에게 돌리는 편이에요.",
-        "해낸 일을 말하고 싶어도 참고, 누가 했는지는 은근히 알게 해 둬요.",
-    ]
+    assert by["己亥"]["dailyScenes"][0].startswith(
+        "해낸 일을 말하고 싶어도 참고 공을 남에게 돌리는데"
+    )
     shown = {line for it in ilju["items"] for line in it["dailyScenes"]}
     assert "그래서 넓히기보다 깊이 파고, 새로운 것을 권하면 내켜 하지 않아요." not in shown
     assert "겉으로는 힘을 빼고 공을 남에게 돌리는 편이에요." not in shown
-
-
-def test_face_line_pool_for_gihae_has_no_fragment() -> None:
-    """己亥 카드의 얼굴 줄 풀(표시용 두 문장 + 놀림 + 일주 말맛 줄)을 한 바퀴 돌려 전부 확인한다."""
-    items = scene_mod.load_ilju_items()
-    index, item = next((n, it) for n, it in enumerate(items) if it["ganji"] == "己亥")
-    faces = set()
-    for offset in range(30):
-        scene = scene_mod.ilju_scene(item, index, _TODAY + timedelta(days=offset))
-        assert scene is not None
-        faces.add(scene.line)
-    assert set(item["dailyScenes"]) <= faces
-    assert not any(_is_fragment(line) for line in faces)
+    old_first = (
+        "일이 실제로 되게 만들고 싶어 하고, 해낸 뒤에는 힘을 빼고 공을 남에게 돌리는 편이에요."
+    )
+    assert old_first not in shown
 
 
 def _set_daily(item: dict, index: int, line: str) -> None:
@@ -148,8 +132,7 @@ def _set_daily(item: dict, index: int, line: str) -> None:
      "앞 문장에 기대는 말로 시작"),
     (lambda it: _set_daily(it, 0, "평소에는 늘 웃는 순한 얼굴로 여럿 속에 섞여 있어요."),
      "앞 문장에 기대는 말로 시작"),
-    (lambda it: it["dailyScenes"].append("큰 그림만큼 몸이 안 따라 주면 혼자 답답해해요."),
-     "dailyScenes 3줄 ≠ 2줄"),
+    (lambda it: it["dailyScenes"].pop(), "dailyScenes 2줄 ≠ 3줄"),
     (lambda it: it["scenes"].__setitem__(1, "밖에서는 늘 웃는 순한 얼굴로 여럿 속에 섞여 있다."),
      "세 줄이어야 함"),
     (lambda it: it["scenes"].__setitem__(2, "나서지 않는데도 어느새 첫 번째 자리에 가 있다."),
@@ -164,10 +147,12 @@ def test_lint_catches_fragments_and_bad_heads(ilju, mutate, needle: str) -> None
 
 
 def test_paired_contrast_inside_one_sentence_passes(ilju) -> None:
-    """'겉으로는 …'으로 시작해도 같은 문장 안에 맞서는 절이 있으면 조각이 아니다(辛未)."""
-    by = {it["ganji"]: it for it in ilju["items"]}
-    first = by["辛未"]["dailyScenes"][0]
-    assert first.startswith("겉으로는 조심스러워 보여도, ") and not _is_fragment(first)
+    """'겉으로는 …'으로 시작해도 같은 문장 안에 맞서는 절이 있으면 조각이 아니다(lint 통과)."""
+    line = "겉으로는 조심스러워 보여도, 곁에 있는 사람과 자리까지 손수 닦고 챙겨요."
+    assert not _is_fragment(line)
+    data = copy.deepcopy(ilju)
+    _set_daily(next(it for it in data["items"] if it["ganji"] == "辛未"), 0, line)
+    assert not [e for e in _lint(data) if "앞 문장에 기대는 말" in e]
 
 
 def test_hae_branch_line_no_longer_fakes_a_contrast() -> None:

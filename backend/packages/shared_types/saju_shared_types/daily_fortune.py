@@ -473,20 +473,31 @@ class DailyYearStemFlow(BaseModel):
     brief: DailyFlowBrief | None = None
 
 
-class DailyIljuScene(BaseModel):
-    """일주 장면 한마디(docs/17 §41, 2026-12-01) — 카드 아래 '이 일주는 이런 사람' 줄.
+class DailyIljuSituation(BaseModel):
+    """일주 성향의 상황별 한 줄(docs/17 §51) — 화면이 `kind` 로 머리말을 붙인다."""
 
-    오늘의 흐름이 아니라 그 일주의 평소 모습이다(일주 사전 `ilju.json` 의 표시용 줄). 서비스가 응답
+    kind: Literal["crisis", "group", "bond"]  # 급할 때 / 무리 안에서 / 가까운 사람에게
+    text: str
+
+
+class DailyIljuScene(BaseModel):
+    """일주 성향 카드(docs/17 §41·§51) — 카드 아래 '이 일주는 이런 사람' 영역.
+
+    오늘의 흐름이 아니라 그 일주의 평소 모습이다(일주 사전 `ilju.json` 의 표시용 칸). 서비스가 응답
     직전에 현재 사전으로 만들어 보드에 싣는다 — 엔진이 만든 보드(캐시·스냅샷)에는 없다(None).
     점수·사건 선별·카드 문장에 관여하지 않는다.
+
+    2026-12-16(§51, 데굴님 "일주별 특징이 고정되지 않고 돌려쓰는 것 같은 느낌"): 날짜로 줄을 돌리지
+    않는다. 일주마다 늘 같은 내용이며, 일간·일지 공통 줄은 싣지 않는다(일간 줄은 일간 탭에 있다).
     """
 
     ilju: str  # 한자 2자
-    line: str  # 오늘 보이는 한 줄 — 그 일주 고유 줄(장면·놀림)을 날짜로 돌려 쓴다(§49)
-    kind: Literal["scene", "tease"]  # line 의 종류
-    # 펼치면 보이는 줄 — 일간·일지 공통 놀림(그 일주 성향과 맞는 것만).
-    # 모자라면 고유 줄로 채운다(§49)
-    more: list[str] = Field(default_factory=list)
+    # 늘 보이는 줄 — 그 일주만의 성향 세 문장(사전 dailyScenes, 첫 문장은 원문의 일주 직접 판단)
+    traits: list[str] = Field(default_factory=list)
+    # 펼치면 보이는 상황별 줄 — 급할 때·무리 안에서·가까운 사람에게(사전 dailyPatterns)
+    situations: list[DailyIljuSituation] = Field(default_factory=list)
+    # 펼치면 보이는 놀림 줄 — 그 일주 고유 줄 가운데 성향 문장과 같은 말이 아닌 것(없을 수 있다)
+    teases: list[str] = Field(default_factory=list)
     how_to_treat: str | None = None  # 주변 사람이 대하는 법 — 없는 일주는 None
 
 

@@ -192,19 +192,22 @@ def _with_current_panels(board: DailyFortuneBoard) -> DailyFortuneBoard:
     return board.model_copy(update=update) if update else board
 
 
-@lru_cache(maxsize=4)
-def _current_ilju_scenes(d: date) -> tuple[DailyIljuScene, ...]:
-    """그 날짜의 60일주 한마디를 현재 사전으로 만든다 — 날짜별 프로세스 캐시(결정론)."""
-    return tuple(build_ilju_scenes(d))
+@lru_cache(maxsize=1)
+def _current_ilju_scenes() -> tuple[DailyIljuScene, ...]:
+    """60일주 성향 카드를 현재 사전으로 만든다 — 프로세스 캐시.
+
+    날짜를 받지 않는다(docs/17 §51) — 일주마다 늘 같은 내용이라 어느 날짜 보드에도 같은 것을 싣는다.
+    """
+    return tuple(build_ilju_scenes())
 
 
 def _with_ilju_scenes(board: DailyFortuneBoard) -> DailyFortuneBoard:
-    """보드에 일주 장면 한마디를 실은 복사본 — 실패하거나 줄이 없으면 원본 그대로(응답 우선).
+    """보드에 일주 성향 카드를 실은 복사본 — 실패하거나 줄이 없으면 원본 그대로(응답 우선).
 
     카드(`fortunes`)는 건드리지 않는다. 캐시된 객체를 그대로 물리지 않도록 복사본을 싣는다.
     """
     try:
-        scenes = _current_ilju_scenes(board.fortune_date)
+        scenes = _current_ilju_scenes()
     except Exception:  # noqa: BLE001 — 한마디 조립 실패가 오늘의 운세 전체를 막으면 안 된다
         _logger.exception("daily ilju scene overlay 실패 — 한마디 없이 응답")
         return board

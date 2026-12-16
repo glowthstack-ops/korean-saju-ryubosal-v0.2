@@ -62,9 +62,12 @@ def test_all_sixty_iljus_have_three_scenes_and_patterns() -> None:
     data = _ilju()
     # 1.4.0 에서 세 줄 틀 도입, 1.5.0(2026-12-03 8차)에서 문장 보정. 1.6.0(2026-12-14, docs/17
     # §50)에서 둘째 줄 머리를 뜻으로 고르고(평소에는 추가), 표시용 줄은 혼자 읽히는 두 문장으로.
-    assert data["version"] in ("1.4.0", "1.5.0", "1.6.0") and len(data["items"]) == 60
+    # 1.7.0(2026-12-16, docs/17 §51)에서 표시용 줄을 그 일주만의 성향 세 문장으로 다시 쓰고
+    # 상황별 표시용 줄(dailyPatterns)을 두었다 — 채팅·리포트용 scenes·patterns 는 그대로다.
+    assert data["version"] in ("1.4.0", "1.5.0", "1.6.0", "1.7.0") and len(data["items"]) == 60
     for it in data["items"]:
-        assert len(it["scenes"]) == 3 and len(it["dailyScenes"]) == 2, it["ganji"]
+        assert len(it["scenes"]) == 3 and len(it["dailyScenes"]) == 3, it["ganji"]
+        assert set(it["dailyPatterns"]) == {"crisis", "group", "bond"}, it["ganji"]
         # 속으로는(천간에서 온 뜻) / 겉으로는·겉으로도·평소에는(지지에서 온 방식) / 그래서(결과).
         lines = it["scenes"]
         assert lines[0].startswith("속으로는 "), it["ganji"]
