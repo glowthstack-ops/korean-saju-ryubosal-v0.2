@@ -88,15 +88,25 @@ export interface DailyYearStemFlow {
   brief?: DailyFlowBrief | null;
 }
 
+/** 일주 성향의 상황 갈래 — 급할 때 / 무리 안에서 / 가까운 사람에게. */
+export type DailyIljuSituationKind = "crisis" | "group" | "bond";
+
+/** 상황별 한 줄(docs/17 §51) — 머리말은 화면이 kind 로 붙인다. */
+export interface DailyIljuSituation {
+  kind: DailyIljuSituationKind;
+  text: string;
+}
+
 /**
- * 일주 장면 한마디(docs/17 §41, 2026-12-01) — 카드 아래 '이 일주는 이런 사람' 줄.
+ * 일주 성향 카드(docs/17 §41·§51) — 카드 아래 '이 일주는 이런 사람' 영역.
  * 오늘의 흐름이 아니라 그 일주의 평소 모습이다. 서버가 현재 일주 사전으로 채운다.
+ * 2026-12-16(§51): 날짜로 돌리지 않는다 — 일주마다 늘 같은 내용이고 일간·일지 공통 줄은 없다.
  */
 export interface DailyIljuScene {
   ilju: string; // 한자 2자
-  line: string; // 오늘 보이는 한 줄 — 그 일주 고유 줄이 날짜로 바뀐다(docs/17 §49)
-  kind: "scene" | "tease";
-  more: string[]; // 펼치면 보이는 줄 — 일간·일지 공통 줄(그 일주 성향과 맞는 것만)
+  traits: string[]; // 늘 보이는 줄 — 그 일주만의 성향 세 문장
+  situations: DailyIljuSituation[]; // 펼치면 보이는 상황별 줄
+  teases: string[]; // 펼치면 보이는 놀림 줄 — 그 일주 고유 줄(없을 수 있다)
   how_to_treat?: string | null; // 주변 사람이 대하는 법 — 없는 일주는 null
 }
 
@@ -128,7 +138,7 @@ export interface DailyFortuneBoard {
   year_flow?: DailyYearStemFlow[] | null; // 올해의 결(dict.v1.19~) — 과거 계약은 null
   year_label?: string | null; // "병오년(丙午) 2026년 2월 4일~2027년 2월 3일"
   year_direction_note?: string | null; // 발판/소모 기준 안내(docs/17 §26-5) — 과거 계약은 null
-  ilju_scenes?: DailyIljuScene[] | null; // 일주 장면 한마디(docs/17 §41) — 구 서버 응답은 없음
+  ilju_scenes?: DailyIljuScene[] | null; // 일주 성향 카드(docs/17 §41·§51) — 구 서버 응답은 없음
   stem_tips?: DailyStemTip[] | null; // 일간별 고정 팁(docs/17 §42) — 구 서버 응답은 없음
 }
 

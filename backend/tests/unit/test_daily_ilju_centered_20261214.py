@@ -12,20 +12,26 @@
   검사에서 정한 62쌍과 정확히 같다(더도 덜도 없다). 같은 글자의 다른 일주 카드에는 그대로 실린다.
 - 제외는 오늘의 운세 일주 카드에만 작용한다 — 일간 탭 한마디와 채팅·리포트 곁들임은 그대로다.
 - 잘못 적은 제외 목록(다른 글자의 일주·중복·전부 제외·daily 아닌 줄·남는 줄 부족)은 lint 가 잡는다.
+
+2026-12-16(docs/17 §51): 카드를 일주마다 고정하면서 **일간·일지 공통 줄은 일주 카드에 싣지 않게
+됐다**(같은 일간·일지의 다른 일주에도 실려 일주 고유의 특징으로 읽히지 않았다). 그래서 위 첫 조건의
+'오늘 한 줄'·'더 보기' 회전을 지키던 검사는 걷어 냈다(고정 구조 전수 검사 =
+test_daily_ilju_fixed_20261216.py). 제외 목록 62쌍은 어느 공통 줄이 어느 일주의 기록과 어긋나는지에
+대한 검수 기록으로 사전에 남고, 이 파일은 그 기록과 조회 함수(`common_teases`·`bank_teases`)를
+지킨다.
 """
 
 from __future__ import annotations
 
 import copy
 import json
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from saju_api.services.manse_service import calculate
 from saju_engines import daily_ilju_scene as scene_mod
-from saju_engines import period_v2_config
 from saju_engines import scene_bank as sb
 from saju_engines.dictionaries import SceneBankFile, _lint_scene_bank
 from saju_shared_types.birth_input import BirthInput
@@ -93,12 +99,6 @@ def _ilju_with(glyph: str) -> list[str]:
     return [s + glyph for n, s in enumerate(_STEMS) if n % 2 == parity]
 
 
-def _own(item: dict) -> list[str]:
-    """그 일주 고유 줄 — 표시용 장면, 일주 놀림, 말맛 사전의 그 일주 줄."""
-    base = [*item["dailyScenes"], item["tease"]]
-    return [*base, *(t for t in scene_mod.own_teases(item["ganji"]) if t not in base)]
-
-
 def _full(bank: dict, when: str, head: str) -> str:
     """사전에서 그 조건·앞머리의 문장 전체 — 하나뿐이어야 한다."""
     texts = [
@@ -147,64 +147,29 @@ def test_line_that_fits_no_mi_card_left_daily(bank) -> None:
 
 
 def test_first_reported_line_stays_where_it_fits(bank) -> None:
-    """처음 짚인 줄 — 己亥 카드에는 한 바퀴를 돌아도 없고, 기록과 맞는 丁亥·癸亥 카드에는 있다."""
+    """처음 짚인 줄 — 己亥 의 공통 줄 목록에는 없고, 기록과 맞는 丁亥·癸亥 의 목록에는 있다."""
     text = _full(bank, "branch:亥", "힘든 일이 다 끝난 뒤에")
-    items = {it["ganji"]: (n, it) for n, it in enumerate(scene_mod.load_ilju_items())}
-
-    def shown_over_cycle(ganji: str) -> set[str]:
-        index, item = items[ganji]
-        days = len(scene_mod.bank_teases(ganji)) + len(_own(item))
-        out: set[str] = set()
-        for n in range(days):
-            scene = scene_mod.ilju_scene(item, index, _TODAY + timedelta(days=n))
-            assert scene is not None
-            out.update([scene.line, *scene.more])
-        return out
-
-    assert text not in shown_over_cycle("己亥")
-    assert text in shown_over_cycle("丁亥") and text in shown_over_cycle("癸亥")
+    assert text not in scene_mod.bank_teases("己亥")
+    assert text in scene_mod.common_teases("丁亥") and text in scene_mod.common_teases("癸亥")
 
 
-# ── 회전: 오늘 한 줄은 고유 줄, 공통 줄은 '더 보기' ────────────────────
+# ── §51: 공통 줄은 이제 어느 일주 카드에도 실리지 않는다 ───────────────
 
 
-def test_headline_is_always_the_iljus_own_line() -> None:
-    """60일주 × 40일 — 오늘 한 줄은 고유 줄뿐이고, '더 보기'는 그 카드에 허용된 공통 줄뿐이다."""
-    items = scene_mod.load_ilju_items()
-    for n in range(40):
-        day = _TODAY + timedelta(days=n)
-        for scene, item in zip(scene_mod.build_ilju_scenes(day), items, strict=True):
-            own = _own(item)
-            common = [t for t in scene_mod.common_teases(scene.ilju) if t not in own]
-            assert scene.line in own, (day, scene.ilju)
-            assert scene.line not in common, (day, scene.ilju)
-            assert len(scene.more) == scene_mod.MAX_MORE_LINES
-            assert all(line in common for line in scene.more), (day, scene.ilju)
+def test_common_lines_are_no_longer_on_any_card() -> None:
+    """60일주 카드 — 일간·일지 공통 줄은 한 줄도 없다(제외 목록에 적지 않은 줄도 마찬가지)."""
+    for scene in scene_mod.build_ilju_scenes():
+        shown = {*scene.traits, *(row.text for row in scene.situations), *scene.teases}
+        assert not shown & set(scene_mod.common_teases(scene.ilju)), scene.ilju
 
 
-def test_mixed_rotation_would_have_put_common_lines_up_front() -> None:
-    """반례 — 종전처럼 고유 줄과 공통 줄을 섞어 돌리면 같은 날 카드 대부분의 얼굴이 공통 줄이다."""
-    items = scene_mod.load_ilju_items()
-    common_faces = 0
-    for index, item in enumerate(items):
-        own = _own(item)
-        pool = [*own, *(t for t in scene_mod.common_teases(item["ganji"]) if t not in own)]
-        if pool[(_TODAY.toordinal() + index) % len(pool)] not in own:
-            common_faces += 1
-    assert common_faces > 30, common_faces
-    assert all(s.line in _own(it) for s, it in zip(
-        scene_mod.build_ilju_scenes(_TODAY), items, strict=True,
-    ))
-
-
-def test_more_falls_back_to_own_lines_without_the_bank(monkeypatch) -> None:
-    """말맛 사전을 끄면 공통 줄이 없으므로 '더 보기'는 이어지는 고유 줄로 채운다."""
-    monkeypatch.setattr(period_v2_config, "SCENE_BANK_ENABLED", False)
-    items = scene_mod.load_ilju_items()
-    for scene, item in zip(scene_mod.build_ilju_scenes(_TODAY), items, strict=True):
-        base = [*item["dailyScenes"], item["tease"]]
-        at = base.index(scene.line)
-        assert scene.more == [base[(at + k) % len(base)] for k in range(1, len(base))]
+def test_card_teases_are_the_iljus_own_lines() -> None:
+    """카드에 실린 놀림 줄은 그 일주 고유 줄(일주 사전 놀림·말맛 사전의 그 일주 줄)에서만 나온다."""
+    for scene, item in zip(
+        scene_mod.build_ilju_scenes(), scene_mod.load_ilju_items(), strict=True,
+    ):
+        own = {item["tease"], *scene_mod.own_teases(scene.ilju)}
+        assert set(scene.teases) <= own, scene.ilju
 
 
 # ── 제외는 일주 카드에만 작용한다 ─────────────────────────────────────
