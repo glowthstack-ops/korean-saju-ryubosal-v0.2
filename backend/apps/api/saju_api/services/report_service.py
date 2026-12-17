@@ -186,6 +186,7 @@ from saju_engines.sinsal_direction import (
     landmark_from_facing,
     profile_from_result,
 )
+from saju_engines.stage_motion import MOTION_BLOCK_DECADE_YEARS, daewoon_motion_lines
 from saju_engines.structural_context import (
     ANSWER_CLARITY_DIRECTIVE,
     AVOID_DATE_CERTAINTY_DIRECTIVE,
@@ -587,7 +588,28 @@ def _append_natal_luck_role(lines: list[str], data: _ReportData, labels: list[st
         block = data.natal_luck_role_lines(labels)
         if block:
             lines += ["", *block]
+    _append_stage_motion(lines, data, labels)
     _append_season_fortune(lines, data, labels)
+
+
+_STAGE_MOTION_HEADER = "[대운 활동 방향"
+
+
+def _append_stage_motion(lines: list[str], data: _ReportData, labels: list[str]) -> None:
+    """기간 섹션 본문에 대운 활동 방향 블록을 한 번만 붙인다(2026-12-17 데굴님 결정).
+
+    '원국 구조 × 운' 블록과 같은 자리(테마·한해 리포트의 기간 섹션 전부)에 싣는다 — 여러 해를
+    다루는 풀이는 대운의 배경이 가장 큰 흐름이다. 라벨(YYYY·YYYY-MM)의 해 범위를 창으로 쓴다.
+    이미 붙었거나 엔진이 빈 목록을 주면(플래그 OFF·대운표 없음) 아무것도 하지 않는다.
+    """
+    if any(ln.startswith(_STAGE_MOTION_HEADER) for ln in lines):
+        return
+    years = sorted({int(lb[:4]) for lb in labels if lb[:4].isdigit()})
+    if not years:
+        return
+    block = daewoon_motion_lines(data.result, years[0], years[-1])
+    if block:
+        lines += ["", *block]
 
 
 def _append_season_fortune(lines: list[str], data: _ReportData, labels: list[str]) -> None:
@@ -680,13 +702,19 @@ _SECTION_GUIDES: dict[str, str] = {
     "F-13": "현재 이후 잔여 생애의 모든 대운을 순서대로 로드맵화할 것 — 각 대운의 색깔·주제·"
     "전환점을 짚되, 특정 연·월 사건 디테일은 생애 변곡점 연표(다음 섹션) 몫이므로 대운 단위 "
     "큰 흐름만 서술할 것.",
-    "F-14": "이 섹션은 화면에 엔진이 그린 인생 그래프(대운 띠·해마다의 운 선·주요 이벤트 마커)와 "
-    "함께 보인다. 아래 [인생 그래프 데이터]를 근거로 그래프 읽는 법(띠=대운의 결, 선=해마다의 운, "
-    "마커=결혼·취업·이직·이사·재물 유입·위기 후보, 점선=누적 운세선)과 대운 흐름의 큰 모양"
-    "(상승·하강·전환이 어느 대운에서 오는지)만 짧게 해설할 것. 누적 운세선은 주식 차트의 "
-    "가격선처럼 지금까지 쌓인 운의 수준과 기울기를 보여 주므로, [누적 흐름]의 추세 라벨·수치로 "
-    "'지금이 이전 대운보다 좋아지는 흐름인지 나빠지는 흐름인지'를 한 문장으로 밝힐 것(라벨 밖 "
-    "판단 금지). 연도별 상세·개별 사건 서술은 하지 말 것 — 그건 다음 대운별 상세 페이지 몫이다. "
+    # 2026-12-17 — 굵은 선(흐름선) = 운 점수와 대운 12운성 높이의 평균, 대운 칸 배경색 = 그 부호.
+    # 종전 문구는 2026-11-08 에 없앤 누적 운세선·[누적 흐름] 블록을 가리키고 있었다. 화면·본문에서
+    # 배경색 칸을 '띠'라고 부르지 않는다(태어난 해의 띠로 읽힌다 — 데굴님 지적).
+    "F-14": "이 섹션은 화면에 엔진이 그린 인생 그래프(대운 칸 배경색·굵은 선·해마다의 운 선·주요 "
+    "이벤트 마커)와 함께 보인다. 아래 [인생 그래프 데이터]를 근거로 그래프 읽는 법(대운 칸 배경색="
+    "대운마다의 흐름(좋은 흐름/힘든 흐름), 굵은 선=대운 흐름선(용신으로 본 운과 12운성의 기운을 "
+    "합친 값), 점 옆 글자=그 대운의 12운성, 가는 선=해마다의 운, 마커=결혼·취업·이직·이사·재물 "
+    "유입·위기 후보)과 큰 모양(흐름선이 어느 대운에서 보통선을 넘고 어디서 가장 높거나 낮은지)만 "
+    "짧게 해설할 것. [운 흐름과 활동 방향]의 추세 라벨로 '지금이 이전 대운보다 좋아지는 흐름인지 "
+    "나빠지는 흐름인지'를 한 문장으로 밝히고, 지금 대운이 밖에서 움직이는 때인지 안에서 다지는 "
+    "때인지를 한 문장 덧붙일 것(라벨 밖 판단 금지). 본문에 '띠'라는 낱말은 쓰지 말고 '좋은 흐름'·"
+    "'힘든 흐름'으로 쓸 것. 연도별 상세·개별 사건 서술은 하지 말 것 — 그건 다음 대운별 상세 페이지 "
+    "몫이다. "
     "마커가 없는 대운을 '아무 일 없는 시기'로 단정하지 말 것. 마지막 문단은 "
     "[앞으로의 긍정 창]에서 종류별 **가장 가까운 창**을 한 줄씩 짚어 앞으로 기대할 시기를 먼저 "
     "보여 줄 것(먼 창만 골라 늦은 시기를 강조하지 말 것). 90세 이후는 '풀이는 90세까지를 기준으로 "
@@ -2269,7 +2297,7 @@ class _ReportData:
             "숙고·궁합 확인'으로 쓸 것]",
             *daewoon_summary_lines(g),
             "",
-            *trend_lines(g),  # 추세선(억부·조후 평균, 2026-11-08)
+            *trend_lines(g),  # 흐름 = 운 점수와 12운성 높이의 평균(2026-12-17)
         ]
         markers = marker_lines(g)
         if markers:
@@ -2648,6 +2676,12 @@ class _ReportData:
             lines += wealth_storage_daewoon_lines(self.result, dw.ganji)
             # 대운과 나이대(2026-12-02) — 이 대운이 공부·일자리·아이 기르기 나이와 겹칠 때.
             lines += daewoon_life_stage_lines(self.result, y0 + 1, y0 + 1)
+            # 대운 활동 방향(2026-12-17) — 이 대운의 12운성(밖·안)과 운의 결, 그 위의 세운 십 해.
+            # 첫 대운 페이지는 출생부터 담지만 블록은 이 대운의 해만 본다.
+            lines += daewoon_motion_lines(
+                self.result, max(y0, dw.approx_start_date.year), y1,
+                max_years=MOTION_BLOCK_DECADE_YEARS,
+            )
             lines += daewoon_turn_lines(self.result, y0, y1)  # 교운 방향(2026-10-29 길흉 강의)
             # 전환이 드러나기 쉬운 해(2026-12-11 대운 변화 강의) — 이 대운 앞뒤 교운의 가중이 닿는
             # 해 가운데 연 단위 전환성 사건 신호가 가장 강한 해(생애 후보 풀 = 그래프와 같은 출처).

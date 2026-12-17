@@ -59,22 +59,25 @@ class LifeGraphDaewoon(BaseModel):
     score: float
     label: str
     status: str  # past | current | future | unknown
-    # 추세선(docs/10 §3-1, 2026-11-08 데굴님 "대운별 운세와 조후 운세를 합쳐서 하나의 추세선으로")
-    # — trend_score = 억부(용신) 점수와 조후 점수의 평균(조후 축 없는 명식은 억부 점수 그대로),
-    # 직전 구간(첫 대운은 대운 전 유년) 대비 차이·추세 라벨(상승/하강/보합/시작). 설명용 산술.
+    # 흐름선(docs/10 §3-1, 2026-12-17 데굴님 "계절로 넣었던 가중치는 대운 12운성의 운동성
+    # 에너지였다" · "기존 조후+억부는 그대로, 4계절 점수 자리를 12운성으로").
+    # - stage = 일간 기준 대운 지지 12운성(엔진 값).
+    # - side = out(밖에서 움직이는 때) / in(안에서 다지는 때). 활동하는 방식이며 서술 전용.
+    # - trend_score = 운 점수(score)와 그 12운성 높이(−1~+1, 사전 stage_motion_text)의 평균.
+    # - 직전 구간(첫 대운은 대운 전 유년) 대비 차이·라벨(상승/하강/보합/시작).
+    # - 12운성 미상이면 stage 빈 문자열·trend_score = 운 점수.
+    stage: str = ""
+    side: str = ""
     trend_score: float = 0.0
     trend_delta: float | None = None
     trend: str = ""
-    # 흐름 두 패턴(2026-11-08 데굴님 "띠 색상·설명이 어려워 — 좋은 흐름/힘든 흐름으로") — 추세 점수
-    # ≥ 0 이면 good(좋은 흐름), < 0 이면 hard(힘든 흐름). 띠 채움과 라벨의 유일한 기준.
+    # 흐름 두 패턴 — trend_score ≥ 0 이면 good(좋은 흐름), < 0 이면 hard(힘든 흐름). 대운 칸
+    # 배경색과 라벨의 유일한 기준.
     flow: str = ""
     flow_ko: str = ""
     # 배우자성 대운(남=재성·여=관성이 대운 천간/지지에) — 결혼·이성 인연이 본격 거론되는 10년이라는
     # 통설의 서술 라벨(점수 무관, 2026-11-07).
     partner_star_daewoon: bool = False
-    # 조후 흐름선(2026-11-08 데굴님 "겨울생이라 바닥에서 서서히 쌓인다") — 대운 지지의 조후 점수
-    # (−1~+1, 월지 필요 온도 기준). 중립 월(卯申酉) 명식은 None. 설명용 층.
-    climate: float | None = None
     markers: list[LifeGraphMarker] = Field(default_factory=list)
 
 
@@ -86,15 +89,14 @@ class LifeGraphYear(BaseModel):
     ganji: str
     score: float
     label: str
-    # 조후(2026-11-08) — 0.7×소속 대운 조후 + 0.3×세운 지지 조후. 축 없는 명식은 None(설명용).
-    climate: float | None = None
 
 
 class LifeGraphPreDaewoon(BaseModel):
     """첫 대운 전 유년 구간(2026-11-08 데굴님 "0세부터 5세까지는 대운도 없는 거잖아").
 
-    통설대로 **월주 간지를 운처럼** 본다 — 억부 점수는 월주를 운 기둥으로 채점한 값, 조후는 월지
-    온도. 첫 대운 페이지(띠)는 그대로 출생부터 그리되, 추세선의 첫 마디는 이 구간이 맡는다.
+    통설대로 **월주 간지를 운처럼** 본다 — 운 점수는 월주를 운 기둥으로 채점한 값, 12운성은 일간
+    기준 월지 값이고 흐름 값은 둘의 평균이다. 첫 대운 페이지(대운 칸)는 그대로 출생부터 그리되,
+    흐름선의 첫 마디는 이 구간이 맡는다.
     """
 
     ganji: str
@@ -104,7 +106,8 @@ class LifeGraphPreDaewoon(BaseModel):
     end_year: int
     score: float
     label: str
-    climate: float | None = None
+    stage: str = ""
+    side: str = ""
     trend_score: float = 0.0
     flow: str = ""
     flow_ko: str = ""
@@ -143,15 +146,12 @@ class LifeGraph(BaseModel):
     markers: list[LifeGraphMarker] = Field(default_factory=list)
     # 앞으로의 긍정 창(오늘 이후) — F-14 해설·F-14b 종합·F-21 요약 카드·프론트 표 공용.
     positive_windows: list[LifeGraphWindow] = Field(default_factory=list)
-    # 추세선 요약(2026-11-08) — 대운 전 유년 구간, 추세 최고·최저 구간, 추세가 처음 보통선(0) 이상이
-    # 되는 구간(간지 라벨). 설명용 산술.
+    # 흐름선의 기준(2026-12-17) — "stage_blend" = 운 점수와 12운성 높이의 평균. 이 필드가 없는
+    # 저장분은 종전 규격(운 점수와 운 지지 사계절 온도 점수의 평균)이라 프론트가 범례를 가른다.
+    trend_basis: str = "stage_blend"
+    # 흐름 요약 — 대운 전 유년 구간, 흐름 최고 구간(trend_peak)·최저 구간(trend_low)·처음 보통선(0)
+    # 이상이 되는 구간(trend_baseline, 없으면 None). 간지 라벨.
     pre_daewoon: LifeGraphPreDaewoon | None = None
     trend_peak: str | None = None
     trend_low: str | None = None
     trend_baseline: str | None = None
-    # 조후 흐름선(docs/10 §3-1, 2026-11-08) — 월지 조후 축(cold/heat/damp/dry, 중립이면 "")·필요
-    # 온도 한글·조후가 처음 0 이상이 되는 대운·조후 정점 대운. 억부 점수와 별도의 설명용 층.
-    climate_axis: str = ""
-    climate_need_ko: str = ""
-    climate_baseline_daewoon: str | None = None
-    climate_peak_daewoon: str | None = None

@@ -739,6 +739,39 @@ class WealthGrowthTextFile(_AliasModel):
     reviewed: bool
 
 
+class StageMotionStageItem(_AliasModel):
+    """12운성 한 단계의 높이·쪽 — stage_motion_text.json stages(2026-12-17)."""
+
+    stage: str
+    height: float = Field(ge=-1.0, le=1.0)
+    side: Literal["out", "in"]
+
+
+class StageMotionSideItem(_AliasModel):
+    """쪽(밖·안) 한 건 — 라벨과 활동 방식 한 줄."""
+
+    label: str = Field(min_length=2)
+    text: str = Field(min_length=5)
+
+
+class StageMotionTextFile(_AliasModel):
+    """대운 활동 방향 사전 (interpretations/stage_motion_text.json, 2026-12-17) — 서술·그래프 전용.
+
+    일간 기준 12운성을 활동 방식의 축으로 읽는다(좋고 나쁨이 아니다). 높이는 데굴님 제공 그림에서
+    읽은 값이고 코드는 고르기만 한다. 규격 = doc/v2_2/TWELVE_STAGE_MOTION.md.
+    """
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    stages: list[StageMotionStageItem] = Field(min_length=12, max_length=12)
+    sides: dict[str, StageMotionSideItem]
+    quadrants: dict[str, str]
+    shifts: dict[str, str]
+    block_header: str = Field(alias="blockHeader", min_length=20)
+    graph_header: str = Field(alias="graphHeader", min_length=20)
+
+
 class LuckPhaseLifeStageItem(_AliasModel):
     """대운과 나이대 1건 — luck_phase_text.json daewoonLifeStage.items.
 
@@ -3638,6 +3671,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/wealth_lecture_text.json": WealthLectureTextFile,
     "interpretations/wealth_growth_text.json": WealthGrowthTextFile,
     "interpretations/luck_phase_text.json": LuckPhaseTextFile,
+    "interpretations/stage_motion_text.json": StageMotionTextFile,
     "interpretations/hidden_latent_text.json": HiddenLatentTextFile,
     "interpretations/storage_gate_text.json": StorageGateTextFile,
     "interpretations/wealth_storage_text.json": WealthStorageTextFile,
@@ -4610,6 +4644,49 @@ def _lint_luck_phase_text(file: LuckPhaseTextFile) -> list[str]:
                     errors.append(f"{head}: {name} {field} 에 금지 어휘 '{bad}'")
             if not text.rstrip().endswith(("요.", "세요.")):
                 errors.append(f"{head}: {name} {field} 는 해요체로 끝낸다")
+    return errors
+
+
+#: stage_motion_text.json — 오르는 순서(절→제왕)와 내리는 순서(제왕→절). 같은 글의 규칙.
+_STAGE_MOTION_RISING = ("절", "태", "양", "장생", "목욕", "관대", "건록", "제왕")
+_STAGE_MOTION_FALLING = ("제왕", "쇠", "병", "사", "묘", "절")
+
+
+def _lint_stage_motion_text(file: StageMotionTextFile) -> list[str]:
+    """stage_motion_text.json — 12운성 정확 커버리지·높이 순서·키 집합·금지 어휘.
+
+    높이는 절→제왕으로 단계마다 오르고 제왕→절로 단계마다 내려야 한다(양 에너지가 태부터 제왕까지
+    늘고 음 에너지가 쇠부터 절까지 는다는 글의 규칙). '안'을 덜 하는 때로 읽히게 하는 낱말(소극·
+    움츠러)과 결과를 확정하는 낱말은 문구에 싣지 않는다 — 머리말은 그 낱말을 금지 예시로 들므로
+    검사에서 뺀다.
+    """
+    head = "interpretations/stage_motion_text.json"
+    errors: list[str] = []
+    height = {it.stage: it.height for it in file.stages}
+    if set(height) != set(TWELVE_STAGES) or len(file.stages) != 12:
+        errors.append(f"{head}: 12운성 커버리지 불일치 — {sorted(height)}")
+        return errors
+    for order, label in ((_STAGE_MOTION_RISING, "오르는"), (_STAGE_MOTION_FALLING, "내리는")):
+        seq = [height[name] for name in order]
+        rising = label == "오르는"
+        if any((b <= a) if rising else (b >= a) for a, b in zip(seq, seq[1:], strict=False)):
+            pairs = dict(zip(order, seq, strict=True))
+            errors.append(f"{head}: {label} 순서의 높이가 단조롭지 않다 — {pairs}")
+    if set(file.sides) != {"out", "in"}:
+        errors.append(f"{head}: sides 키 집합 불일치 — {sorted(file.sides)}")
+    if set(file.quadrants) != {"out_good", "out_hard", "in_good", "in_hard"}:
+        errors.append(f"{head}: quadrants 키 집합 불일치 — {sorted(file.quadrants)}")
+    if set(file.shifts) != {"up", "down", "flat"}:
+        errors.append(f"{head}: shifts 키 집합 불일치 — {sorted(file.shifts)}")
+    texts = {
+        **{f"sides.{k}": f"{v.label} {v.text}" for k, v in file.sides.items()},
+        **{f"quadrants.{k}": v for k, v in file.quadrants.items()},
+        **{f"shifts.{k}": v for k, v in file.shifts.items()},
+    }
+    for key, text in texts.items():
+        for bad in ("반드시", "확실히", "틀림없이", "무조건", "소극", "움츠러", "{", "}"):
+            if bad in text:
+                errors.append(f"{head}: {key} 문구에 금지 어휘 '{bad}'")
     return errors
 
 
@@ -6204,6 +6281,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_daewoon_turn_text(parsed))
         elif isinstance(parsed, LuckPhaseTextFile):
             errors.extend(_lint_luck_phase_text(parsed))
+        elif isinstance(parsed, StageMotionTextFile):
+            errors.extend(_lint_stage_motion_text(parsed))
         elif isinstance(parsed, YearlyEnvironmentFile):
             errors.extend(_lint_yearly_environment(parsed))
         elif isinstance(parsed, MobilityFlowTextFile):

@@ -30,12 +30,17 @@ export interface LifeGraphDaewoon {
   label: string;
   status: string; // past | current | future | unknown
   partner_star_daewoon?: boolean; // 배우자성 대운(통설 라벨)
-  trend_score?: number; // 추세선 — 억부(용신) 점수와 조후 점수의 평균(조후 축 없으면 억부 그대로)
+  // 굵은 선(흐름선)의 값. trend_basis 가 "stage_blend"(2026-12-17~)이면 운 점수와 일간 기준 12운성
+  // 높이의 평균, 없으면 종전 규격(운 점수와 운 지지 사계절 온도 점수의 평균)으로 저장된 리포트다.
+  trend_score?: number;
   trend_delta?: number | null; // 직전 구간 대비 차이
   trend?: string; // 상승 | 하강 | 보합 | 시작
-  flow?: string; // good(좋은 흐름) | hard(힘든 흐름) — 띠 두 패턴의 유일한 기준(추세 점수 부호)
+  // good(좋은 흐름) | hard(힘든 흐름) — 대운 칸 배경색 두 패턴(흐름 값의 부호).
+  flow?: string;
   flow_ko?: string;
-  climate?: number | null; // 대운 지지의 조후 점수(−1~+1, 설명용)
+  stage?: string; // 대운 지지의 12운성(새 규격)
+  side?: string; // out(밖에서 움직이는 때) | in(안에서 다지는 때)
+  climate?: number | null; // 종전 규격 저장분 전용(조후 점수)
   markers: LifeGraphMarker[];
 }
 
@@ -45,7 +50,7 @@ export interface LifeGraphYear {
   ganji: string;
   score: number;
   label: string;
-  climate?: number | null; // 0.7×대운 조후 + 0.3×세운 지지 조후(설명용)
+  climate?: number | null; // 종전 규격 저장분 전용
 }
 
 export interface LifeGraphPreDaewoon {
@@ -56,10 +61,12 @@ export interface LifeGraphPreDaewoon {
   end_year: number;
   score: number;
   label: string;
-  climate?: number | null;
+  climate?: number | null; // 종전 규격 저장분 전용
   trend_score?: number;
   flow?: string;
   flow_ko?: string;
+  stage?: string;
+  side?: string;
 }
 
 export interface LifeGraphWindow {
@@ -84,10 +91,12 @@ export interface LifeGraphData {
   positive_windows?: LifeGraphWindow[]; // 오늘 이후 긍정 창(결혼·취업·이직·재물 유입·이사)
   today_year?: number | null; // 오늘 연도 — '오늘' 세로선
   pre_daewoon?: LifeGraphPreDaewoon | null;
+  // "stage_blend" = 굵은 선은 운 점수와 12운성 높이의 평균, 배경색은 그 부호. 없으면 종전 규격.
+  trend_basis?: string;
   trend_peak?: string | null;
   trend_low?: string | null;
   trend_baseline?: string | null;
-  climate_axis?: string; // cold | heat | damp | dry | ""(중립 → 추세선은 억부 점수 그대로)
+  climate_axis?: string; // 종전 규격 저장분 전용(아래 세 필드도)
   climate_need_ko?: string;
   climate_baseline_daewoon?: string | null;
   climate_peak_daewoon?: string | null;
@@ -151,18 +160,25 @@ export function LifeGraph({ data }: { data: LifeGraphData }) {
   const plotH = H - padT - padB;
   const x = (age: number) => padL + ((age - ageMin) / (ageMax - ageMin)) * plotW;
 
-  // 추세선(2026-11-08, 데굴님 "대운별 운세와 조후 운세를 합쳐서 하나의 추세선으로") — 구간 마디:
-  // [대운 전 유년(월주)] + 대운들, 각 구간 가운데 나이에 trend_score(억부·조후 평균). 같은 점수 척도.
-  const trendNodes: { age: number; v: number }[] = [];
+  // 굵은 선 — 구간 마디: [대운 전 유년(월주)] + 대운들, 각 구간 가운데 나이에 trend_score.
+  // 새 규격(2026-12-17, trend_basis "stage_blend")은 운 점수와 12운성 높이의 평균이라 마디 옆에
+  // 그 대운의 12운성 이름을 적는다. 종전 저장분은 운 점수·사계절 온도 평균이라 범례를 가른다.
+  const motionBasis = data.trend_basis === "stage_blend";
+  const trendNodes: { age: number; v: number; stage?: string }[] = [];
   if (data.pre_daewoon && typeof data.pre_daewoon.trend_score === "number") {
     trendNodes.push({
       age: (data.pre_daewoon.start_age + data.pre_daewoon.end_age + 1) / 2,
       v: data.pre_daewoon.trend_score,
+      stage: data.pre_daewoon.stage,
     });
   }
   for (const d of data.daewoons) {
     if (typeof d.trend_score === "number") {
-      trendNodes.push({ age: Math.min((d.start_age + d.end_age + 1) / 2, ageMax), v: d.trend_score });
+      trendNodes.push({
+        age: Math.min((d.start_age + d.end_age + 1) / 2, ageMax),
+        v: d.trend_score,
+        stage: d.stage,
+      });
     }
   }
   const scores = [
@@ -175,6 +191,16 @@ export function LifeGraph({ data }: { data: LifeGraphData }) {
   const span = sMax - sMin || 1;
   const y = (s: number) => padT + (1 - (s - sMin) / span) * plotH;
   const yZero = sMin <= 0 && sMax >= 0 ? y(0) : null;
+
+  // 마디의 12운성 이름 자리 — 기준선 위 마디는 위에, 아래 마디는 아래에 쓰되, 그림 맨 위(대운 머리
+  // 글자)나 맨 아래(대운 칸의 흐름 글자)에 닿는 마디는 안쪽으로 뒤집는다.
+  const stageLabelY = (v: number) => {
+    const py = y(v);
+    const above = py - 6;
+    const below = py + 13;
+    if (v >= 0) return above < padT + 9 ? below : above;
+    return below > padT + plotH - 17 ? above : below;
+  };
 
   const yearPath = data.years
     .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.age).toFixed(1)},${y(p.score).toFixed(1)}`)
@@ -202,7 +228,7 @@ export function LifeGraph({ data }: { data: LifeGraphData }) {
               <line x1="0" y1="0" x2="0" y2="6" stroke="#d1d5db" strokeWidth="2" />
             </pattern>
           </defs>
-          {/* 대운 띠 — 점수에 따라 밝기, 현재 대운은 테두리 강조 */}
+          {/* 대운 칸 배경 — 흐름 두 패턴, 현재 대운은 테두리 강조 */}
           {data.daewoons.map((d) => {
             const x0 = x(d.start_year - data.birth_year);
             const x1 = x(Math.min(d.end_year + 1 - data.birth_year, ageMax));
@@ -263,12 +289,25 @@ export function LifeGraph({ data }: { data: LifeGraphData }) {
           )}
           {/* 세운 선 */}
           {yearPath && <path d={yearPath} fill="none" stroke="#1f2937" strokeWidth={1.2} opacity={0.85} />}
-          {/* 추세선 — 구간(대운 전 유년 + 대운)마다 억부·조후를 평균한 한 줄. 마디에 점 */}
+          {/* 굵은 선 — 구간(대운 전 유년 + 대운)마다 한 마디. 새 규격은 마디 위에 12운성 이름 */}
           {trendPath && (
             <g>
               <path d={trendPath} fill="none" stroke="#2563eb" strokeWidth={2.2} strokeLinejoin="round" opacity={0.95} />
               {trendNodes.map((n, i) => (
-                <circle key={i} cx={x(n.age)} cy={y(n.v)} r={2.6} fill="#2563eb" />
+                <g key={i}>
+                  <circle cx={x(n.age)} cy={y(n.v)} r={2.6} fill="#2563eb" />
+                  {motionBasis && n.stage && (
+                    <text
+                      x={x(n.age)}
+                      y={stageLabelY(n.v)}
+                      textAnchor="middle"
+                      fontSize="9"
+                      fill="#2563eb"
+                    >
+                      {n.stage}
+                    </text>
+                  )}
+                </g>
               ))}
             </g>
           )}
@@ -336,8 +375,16 @@ export function LifeGraph({ data }: { data: LifeGraphData }) {
         </svg>
       </div>
       <figcaption className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-600">
-        <span>띠 = 대운(연녹 = 좋은 흐름, 회색 빗금 = 힘든 흐름) · 가는 선 = 해마다의 운</span>
-        {trendPath && (
+        <span>대운 칸 배경색 = 그 대운의 흐름(연녹 = 좋은 흐름, 회색 빗금 = 힘든 흐름) · 가는 선 = 해마다의 운</span>
+        {trendPath && motionBasis && (
+          <span style={{ color: "#2563eb" }}>
+            굵은 선 = 대운 흐름(대운마다 운세와 12운성의 기운을 합친 값이고, 점 옆 글자는 그 대운의 12운성이에요
+            {data.pre_daewoon ? `. 첫 대운 전 ${data.pre_daewoon.start_age}–${data.pre_daewoon.end_age}세는 월주 ${data.pre_daewoon.ganji} 기준` : ""}
+            {data.trend_baseline ? `. ${data.trend_baseline}에서 보통선 도달` : ". 보통선 미도달"}
+            {data.trend_peak ? `, ${data.trend_peak} 최고` : ""}. ↗↘→ = 직전 대운과 견준 흐름)
+          </span>
+        )}
+        {trendPath && !motionBasis && (
           <span style={{ color: "#2563eb" }}>
             굵은 선 = 추세선(구간마다 대운 운세와 조후를 합친 값
             {data.pre_daewoon ? `, 첫 대운 전 ${data.pre_daewoon.start_age}–${data.pre_daewoon.end_age}세는 월주 ${data.pre_daewoon.ganji} 기준` : ""}

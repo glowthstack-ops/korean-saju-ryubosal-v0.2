@@ -1,7 +1,8 @@
-"""조후 흐름선(A안)·조후 점수 블렌드(B안) — 2026-11-08 데굴님 "겨울생이라 바닥에서 서서히 쌓인다".
+"""조후 온도 축·조후 점수 블렌드(B안) — 2026-11-08 데굴님 "겨울생이라 바닥에서 서서히 쌓인다".
 
-사전 일치(월지 축 = 조후 용신 사전 climate_axis), 데굴님 명식 대운 조후 궤적(子丑 바닥 → 卯 보통선
-→ 午 정점), 중립 월 명식은 선 없음, blend 산술·기본 off 를 고정한다.
+사전 일치(월지 축 = 조후 용신 사전 climate_axis), 온도표 방향·가중, blend 산술·기본 off 를 고정한다.
+인생 그래프의 조후 흐름선(A안)은 2026-12-17 대운 12운성 높이로 바뀌어 여기서 다루지 않는다
+(doc/v2_2/TWELVE_STAGE_MOTION.md, tests/unit/test_stage_motion_20261217.py).
 """
 
 from __future__ import annotations
@@ -15,11 +16,7 @@ from saju_manse_analysis.luck import climate as CL
 from saju_manse_analysis.luck import luck_cycles as LC
 
 from saju_api.services.manse_service import _calculate
-from saju_api.services.report_service import _ReportData
-from saju_engines.life_graph import trend_lines
 from saju_shared_types.birth_input import BirthInput
-from saju_shared_types.intent import SubjectKind, SubjectRef
-from saju_shared_types.report import ReportPeriod, ReportSpec
 
 _COMPILED = Path(__file__).resolve().parents[2] / "compiled"
 _TODAY = date(2026, 11, 8)
@@ -28,14 +25,6 @@ _BIRTH = BirthInput(
     birth_date=date(1980, 11, 22), birth_time="09:40", birth_place_name="서울 구로구",
     gender="male", latitude=37.4944, longitude=126.8563, timezone="Asia/Seoul",
 )
-
-
-def _spec() -> ReportSpec:
-    return ReportSpec(
-        product_code="RPT_FULL",
-        subjects=[SubjectRef(kind=SubjectKind.SELF, label="본인")],
-        period=ReportPeriod(start="1980", end="2070"),
-    )
 
 
 def test_month_axis_matches_johu_dictionary() -> None:
@@ -47,44 +36,6 @@ def test_month_axis_matches_johu_dictionary() -> None:
         for br, cell in row.items():
             seen.setdefault(br, set()).add(cell["climate_axis"])
     assert {br: next(iter(v)) for br, v in seen.items() if len(v) == 1} == CL.MONTH_CLIMATE_AXIS
-
-
-def test_degool_daewoon_climate_rises_from_winter_floor() -> None:
-    data = _ReportData(_BIRTH, _spec(), _TODAY)
-    g = data.life_graph
-    assert g is not None and g.climate_axis == "cold" and g.climate_need_ko == "온기(火)"
-    by = {d.ganji: d.climate for d in g.daewoons}
-    assert by["戊子"] == -1.0 and by["己丑"] == -0.8  # 바닥
-    assert by["辛卯"] == 0.0  # 보통선 도달(지난 대운 35–44)
-    assert by["甲午"] == 1.0  # 정점
-    rising = ("戊子", "己丑", "庚寅", "辛卯", "壬辰", "癸巳", "甲午")
-    seq = [d.climate for d in g.daewoons if d.ganji in rising]
-    assert seq == sorted(seq)  # 子→午 단조 상승
-    assert g.climate_baseline_daewoon == "辛卯" and g.climate_peak_daewoon == "甲午"
-    # 연도 조후 = 0.7×대운 + 0.3×세운 지지.
-    y2026 = next(y for y in g.years if y.year == 2026)  # 壬辰 대운(+0.3), 丙午(+1.0)
-    assert y2026.climate == pytest.approx(0.7 * 0.3 + 0.3 * 1.0, abs=0.001)
-    lines = trend_lines(g)
-    assert lines[0].startswith("[추세 흐름") and any("한습(겨울)" in ln for ln in lines)
-    assert any("辛卯" in ln and "조후 +0.00" in ln for ln in lines)
-    assert any("甲午" in ln and "조후 +1.00" in ln for ln in lines)
-    assert "[추세 흐름" in "\n".join(data.life_graph_block())
-    # 억부 점수·누적선은 불변(설명용 층).
-    assert all(isinstance(d.score, float) for d in g.daewoons)
-
-
-def test_neutral_month_has_no_climate_line() -> None:
-    """卯월(중립) 명식은 조후 축이 없어 선·블록이 없다."""
-    birth = BirthInput(
-        birth_date=date(1985, 3, 20), birth_time=None, birth_place_name="서울", gender="female",
-    )
-    data = _ReportData(birth, _spec(), _TODAY)
-    g = data.life_graph
-    assert g is not None and g.climate_axis == ""
-    assert all(d.climate is None for d in g.daewoons) and all(y.climate is None for y in g.years)
-    # 축이 없으면 추세 점수 = 억부 점수 그대로, 블록에 조후 항 없음.
-    assert all(d.trend_score == round(d.score, 3) for d in g.daewoons)
-    assert not any("조후" in ln for ln in trend_lines(g)[1:])
 
 
 def test_climate_score_direction_and_weight() -> None:

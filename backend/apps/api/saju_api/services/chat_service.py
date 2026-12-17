@@ -251,6 +251,7 @@ from saju_engines.scene_bank import (
 from saju_engines.scene_vocab import find_on_off_claims
 from saju_engines.selection_intent import detect_selection_query
 from saju_engines.shadow_scoring import domain_to_expression_key
+from saju_engines.stage_motion import MOTION_BLOCK_DIGEST_YEARS, daewoon_motion_lines
 from saju_engines.structural_context import (
     ANSWER_CLARITY_DIRECTIVE,
     BARNUM_SUPPRESSION_DIRECTIVE,
@@ -2161,6 +2162,42 @@ def _entry_tenure_line(
         daewoon_by_year=daewoon_ganji_by_year(chart), sewoon_by_year=sewoon,
         periods=periods,
     )
+
+
+_STAGE_MOTION_HEADER = "[대운 활동 방향"
+#: 날짜 범위 질문에 대운 활동 방향 블록을 싣는 최소 길이(일) — 하루·한 주 질문에는 싣지 않는다.
+_STAGE_MOTION_MIN_DAYS = 28
+
+
+def _stage_motion_window(
+    time_range: object, today: date, wants_daewoon_frame: bool,
+) -> tuple[int, int] | None:
+    """대운 활동 방향 블록의 창(시작 해, 끝 해) — 실을 질문이 아니면 None.
+
+    달·해 단위 시점이나 한 달 이상의 날짜 범위가 있으면 그 해 범위, 시점이 없거나 하루·한 주
+    질문이어도 대운을 묻는 질문이면 올해를 창으로 쓴다. 시점 없는 원국 질문에는 싣지 않는다
+    ('원국 구조 × 운' 블록과 같은 방침 — 원국 풀이에 운 이야기를 섞지 않는다).
+
+    Args:
+        time_range: 질문의 시점 범위(`TimeRange`, 없으면 None).
+        today: 기준일.
+        wants_daewoon_frame: 대운 틀로 답하는 질문인가.
+    """
+    start = str(getattr(time_range, "start", None) or "")
+    end = str(getattr(time_range, "end", None) or start)
+    if start[:4].isdigit() and end[:4].isdigit():
+        coarse = len(start) in (4, 7) or len(end) in (4, 7)
+        if not coarse:
+            try:
+                span_days = (date.fromisoformat(end[:10]) - date.fromisoformat(start[:10])).days
+            except ValueError:
+                span_days = 0
+            coarse = span_days >= _STAGE_MOTION_MIN_DAYS
+        if coarse and int(end[:4]) >= int(start[:4]):
+            return int(start[:4]), int(end[:4])
+    if wants_daewoon_frame:
+        return today.year, today.year
+    return None
 
 
 def _window_structure_block(
@@ -8325,6 +8362,12 @@ def chat(
             structural = structural + daewoon_life_stage_lines(
                 year_result, year_digest_years[0], year_digest_years[-1],
             )
+            # 대운 활동 방향(2026-12-17) — 창을 지나는 대운의 12운성(밖·안)과 운의 결, 그 위의
+            # 세운(대운 단위·십 년 흐름 창이라 세운 줄 상한을 그 창 길이에 맞춘다).
+            structural = structural + daewoon_motion_lines(
+                year_result, year_digest_years[0], year_digest_years[-1],
+                max_years=MOTION_BLOCK_DIGEST_YEARS,
+            )
             # 교운 방향 조언(2026-10-29 길흉 강의) — 교운기(엔진 가중 앞뒤 1~2년)에 걸릴 때만.
             structural = structural + daewoon_turn_lines(
                 year_result, year_digest_years[0], year_digest_years[-1],
@@ -8343,6 +8386,8 @@ def chat(
             structural = structural + daewoon_readiness_lines(year_result, _lt_lo_y, _lt_hi_y)
             structural = structural + wealth_growth_daewoon_lines(year_result, _lt_lo_y, _lt_hi_y)
             structural = structural + daewoon_life_stage_lines(year_result, _lt_lo_y, _lt_hi_y)
+            # 대운 활동 방향(2026-12-17) — 긴 창이라 대운 줄만 실린다.
+            structural = structural + daewoon_motion_lines(year_result, _lt_lo_y, _lt_hi_y)
             structural = structural + daewoon_turn_lines(year_result, _lt_lo_y, _lt_hi_y)
     # P2a — pairwise(본인+동반자 1명)이고 동반자 birth가 확보되면 대상별 명식 블록을 가산 주입.
     # per_subject/chat_compare는 건드리지 않는다(본인 base 유지). birth 없으면 블록 생략(본인
@@ -9456,6 +9501,19 @@ def chat(
         )
         if _win_block:
             trailing.append(_win_block)
+    # 대운 활동 방향(2026-12-17) — 시점이 있는 질문(달·해·기간)과 대운 질문에 대운 배경을 싣는다.
+    # 구조 블록에 이미 실렸으면(막연한 앞날·평생 창) 다시 싣지 않는다. 세운 줄은 '앞으로 10년'
+    # (올해 포함 11해)까지 싣는다 — 그보다 긴 창은 대운 줄만.
+    if not plan.per_subject and not any(
+        ln.startswith(_STAGE_MOTION_HEADER) for ln in [*(structural or []), *trailing]
+    ):
+        _motion_window = _stage_motion_window(intent.time_range, today, _wants_daewoon_frame)
+        if _motion_window is not None:
+            trailing.extend(
+                daewoon_motion_lines(
+                    result, *_motion_window, max_years=MOTION_BLOCK_DIGEST_YEARS,
+                )
+            )
     # 특정일 질문 — 당일 중심·기간 서술 최소화·데이터 밖 간지 계산 금지(2026-07-22).
     # 과업 점검이 발동했으면 생략 — 질문의 실창은 과업 기간이지 확정일 당일이 아니다.
     if (
