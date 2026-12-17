@@ -14,8 +14,10 @@
   申 +0.3 酉 0 戌 −0.3 亥 −0.8. 필요가 cool 이면 부호를 뒤집는다(더울수록 나쁨).
 - 천간은 보지 않는다(승인 범위: 대운·세운 **지지**의 온도표).
 
-A안(인생 그래프 조후 흐름선)은 설명용 층이고, B안(`luck_cycles.CLIMATE_LUCK_MODE` blend)은 점수
-규칙이라 85사례 재생 적중률로 ON/OFF 를 정한다(기본 off).
+A안(인생 그래프 조후 흐름선)은 2026-12-17 폐지했다 — 데굴님 "계절로 넣었던 운의 가중치는 사실
+대운에서의 12운성의 운동성 에너지였다"(그래프의 선은 `saju_engines.stage_motion` 의 12운성 높이).
+B안(`luck_cycles.CLIMATE_LUCK_MODE` blend)은 점수 규칙이라 85사례 재생 적중률로 ON/OFF 를 정한다
+(기본 off). 이 모듈의 온도표는 B안과 조후 용신 사전 대조에만 쓰인다.
 """
 
 from __future__ import annotations

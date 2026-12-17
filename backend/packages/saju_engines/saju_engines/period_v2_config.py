@@ -287,6 +287,14 @@ LUCK_PHASE_ENABLED: bool = (
     os.environ.get("SAJU_LUCK_PHASE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 대운 활동 방향 블록(2026-12-17 데굴님 결정, doc/v2_2/TWELVE_STAGE_MOTION.md) — 일간 기준 12운성을
+# 활동 방식의 축(밖으로 뻗는 때 / 안으로 다지는 때)으로 읽어 채팅·리포트 기간 섹션·총운 대운별
+# 페이지에 싣는다. 서술 전용 — 점수·사건 선별·용신 판정 불관여. 끄면 그 블록만 빠진다(인생 그래프의
+# 선·띠는 이 플래그와 무관하게 새 규격을 따른다).
+STAGE_MOTION_ENABLED: bool = (
+    os.environ.get("SAJU_STAGE_MOTION_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 ENTRY_TENURE_NOTE_ENABLED: bool = (
     os.environ.get("SAJU_ENTRY_TENURE_NOTE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
@@ -465,6 +473,7 @@ def active_versions() -> dict[str, str | bool]:
         "palace_life_scope_enabled": PALACE_LIFE_SCOPE_ENABLED,
         "counsel_frame_enabled": COUNSEL_FRAME_ENABLED,
         "luck_phase_enabled": LUCK_PHASE_ENABLED,
+        "stage_motion_enabled": STAGE_MOTION_ENABLED,
         # LLM 재호출은 설계상 존재하지 않는다(요청당 1회 고정) — 계측 계약으로 못박는다.
         "llm_retry_policy": "none",
     }

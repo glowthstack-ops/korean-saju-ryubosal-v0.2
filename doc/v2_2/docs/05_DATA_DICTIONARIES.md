@@ -29,6 +29,7 @@ src/dictionaries/
     strength_traits.json      # 신강·신약 쪽별 장면·대하는 법·놀림 소재·대비 한 줄(강약 등급 7단계 → weak/balanced/strong, 2026-11-28 생활 장면 어휘 층)
     contrast_scenes.json      # 같은 상황, 다른 반응 — 상황별 반응(when 문법 group:/god:, 2026-11-28 · element:/polarity:/side: 추가·상황 6종, 2026-11-30) · topics·상황 29종·when 문법을 말맛 사전과 공용으로, 2026-12-01)
     scene_bank.json           # 말맛 사전 — 대상별 직설 장면·놀림·대하는 법·권하는 행동 + 성립 조건(when)·생활 영역(topics), 질문 영역에 맞춰 곁들이는 재료(2026-12-01)
+    stage_motion_text.json    # 대운 활동 방향 — 12운성 높이(−1~+1)·쪽(밖/안)·쪽×흐름 네 칸·직전 대운 대비 변화 문구·블록 머리말(2026-12-17, 서술·그래프 전용)
     luck_phase_text.json      # 운의 단계 문구 — 대운과 나이대(공부·일자리·아이 기르기 × 인성·관성·식상 대운, 나이 구간은 데굴님 지정)·세운 천간이 넘어가는 해 세 쌍(2026-12-02)
     pair_bank.json            # 두 사람 사이 한마디 — 두 명식을 나란히 놓았을 때의 결(두 일간·음양·일지끼리·띠끼리·오행·십성군 조합), 궁합 블록 끝에 곁들이는 재료(2026-12-01 4차)
     element_traits.json       # 오행 5종 많음·표면에 없음 장면·권하는 행동·대하는 법·놀림 + 읽는 법(principle) — 타고난 치우침의 성향 서술(용신 보완 행동과 대상이 다름, 2026-11-30)
@@ -431,6 +432,18 @@ compiled/
 
 - 사전에 신살 이름을 적을 때는 엔진이 내보내는 이름을 쓴다(통용 이름은 `SINSAL_ALIASES` 가 옮기지만 새로 적는 쪽은 엔진 이름으로).
 - 새 조건 종류를 만들면 실제 명식에서 성립하는지 `test_condition_kinds_hold_on_real_charts` 가 확인한다.
+
+### interpretations/stage_motion_text.json — 대운 활동 방향 (2026-12-17 데굴님 결정)
+
+- 근거·측정·결정: doc/v2_2/TWELVE_STAGE_MOTION.md. 엔진 `saju_engines/stage_motion.py`.
+- 구조 `StageMotionTextFile`: `stages`(12운성 12개 — `stage`·`height`(−1~+1)·`side`(out/in)) · `sides`(out·in 각 `label`·`text`) · `quadrants`(out_good·out_hard·in_good·in_hard — 쪽 × 흐름. 흐름 = 용신 운 점수와 12운성 높이의 평균의 부호, v1.1.0) · `shifts`(up·down·flat — 직전 대운 대비 높이 변화) · `blockHeader`(서술 블록 머리말) · `graphHeader`(인생 그래프 해설 블록 머리말).
+- 높이는 데굴님 제공 첫 그림(장생·사가 0, 제왕 꼭대기, 절 바닥)에서 읽은 값. 높이 0인 두 단계는 뜻으로 가른다(장생 out, 사 in). 12운성 이름은 엔진 값(양간 순행·음간 역행)을 그대로 쓴다.
+- 쪽 라벨·네 칸 문구에는 '벌이다·뻗다'처럼 넓혀 간다는 낱말을 쓰지 않는다 — 쇠·병은 밖이지만 기존 12운성 문장은 '확장보다 정리·관리'다. 쪽은 일이 이루어지는 자리만 말하고 방식은 `twelve_stages_text.json` 의 운 유입 문장이 맡는다.
+- 내려가는 쪽을 '소극적'으로 쓰지 않는다(활동이 줄어드는 것이 아니라 방식이 바뀌는 것) — 양쪽 모두 '늘어난다'.
+- lint `_lint_stage_motion_text`: 12운성 정확 커버리지 / 절→제왕 단계마다 오름·제왕→절 단계마다 내림 / `sides`·`quadrants`·`shifts` 키 집합 / 문구에 단정 어휘·'소극'·'움츠러'·자리표시 금지(머리말은 금지 예시를 들므로 제외).
+- 쓰는 곳: 인생 그래프의 굵은 선·대운 칸 배경색(`life_graph._attach_trend` — 운 점수와 높이의 평균)·`[운 흐름과 활동 방향]` 블록, `[대운 활동 방향]` 블록(채팅 시점 질문·대운 질문·십 년 흐름·평생 창, 총운 대운별 페이지, 테마·한해 기간 섹션).
+- 머리말은 본문에서 '띠'라는 낱말을 쓰지 말라고 지시한다(대운 칸 배경색을 가리키는 말로 쓰면 태어난 해의 띠로 읽힌다).
+- 서술·그래프 전용 — 운 점수(`luck_score`)·사건 점수(`twelve_stage_modifier`)·후보 선별·용신 판정 불변. 블록 플래그 `SAJU_STAGE_MOTION_ENABLED`(기본 true). 전 항목 초안(reviewed:false).
 
 ### interpretations/luck_phase_text.json — 운의 단계 문구 (2026-12-02 라이브·전화 상담 대조)
 

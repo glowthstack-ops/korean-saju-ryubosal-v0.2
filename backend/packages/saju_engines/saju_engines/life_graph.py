@@ -21,15 +21,16 @@
   무관하게** 연속 연도로 묶어 가장 가까운 창부터 제공 — 해설·종합·요약 카드가 희망 창을 먼저 쓴다.
 - 위험 엔진(건강·금전 family)은 **섞어 쓰되** 마커를 만들지 않고 같은 해 위기 후보의 우선순위를
   올리고 '위험 신호 동반' 메모를 단다(2026-11-07 결정 3 — 정확도가 오르는 방향으로만).
+- 굵은 선(흐름선) = 구간마다 운 점수와 일간 기준 12운성 높이의 평균, 대운 칸 배경색 = 그 값의 부호
+  (좋은 흐름/힘든 흐름) — 2026-12-17 데굴님 결정(doc/v2_2/TWELVE_STAGE_MOTION.md). 종전에 같은
+  자리에 평균하던 운 지지 사계절 온도 점수를 12운성 높이로 바꿨다. 운 점수(억부·조후 용신
+  판정)는 그대로다.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-from saju_manse_analysis.luck.climate import AXIS_KO
-
-from saju_engines.climate_flow import attach_climate
 from saju_shared_types.events import EventCandidate
 from saju_shared_types.life_graph import (
     LifeGraph,
@@ -44,6 +45,15 @@ from saju_shared_types.luck import LuckPillar
 from saju_shared_types.manse_result import ManseV2Result
 
 from .context_reducer import overview_cluster_key
+from .stage_motion import (
+    FLOW_KO,
+    blend_score,
+    flow_key,
+    graph_header,
+    quadrant_text,
+    side_label,
+    stage_motion,
+)
 from .structural_context import (  # noqa: F401 — 재수출(리포트가 life_graph 경유로 쓴다)
     PARTNER_STAR_DAEWOON_TAG,
     PARTNER_STAR_GODS,
@@ -217,6 +227,7 @@ def build_life_graph(
             end_age=min(d.start_age + 9, hi_year - lo_year),
             start_year=page_lo, end_year=y1, score=round(float(d.luck_score), 3),
             label=d.luck_label, status=status, markers=markers,
+            stage=str(d.twelve_unseong or ""),
             partner_star_daewoon=bool(
                 {str(d.stem_ten_god or ""), str(d.branch_ten_god or "")} & partner_gods
             ),
@@ -239,55 +250,53 @@ def build_life_graph(
             ganji=pre_daewoon.ganji, end_age=daewoons[0].start_age - 1, start_year=lo_year,
             end_year=lo_year + daewoons[0].start_age - 1,
             score=round(float(pre_daewoon.luck_score), 3), label=pre_daewoon.luck_label,
+            stage=str(pre_daewoon.twelve_unseong or ""),
         )
     graph = LifeGraph(
         birth_year=lo_year, end_year=hi_year, today_year=today_year, current_daewoon_index=cur,
         daewoons=daewoons, years=years, markers=all_markers, positive_windows=windows,
         pre_daewoon=pre,
     )
-    if result.pillars is not None:  # 조후(설명용 층, 2026-11-08) — 월지 필요 온도 기준
-        attach_climate(graph, str(result.pillars.month.branch))
-    _attach_trend(graph)  # 추세선 = 억부·조후 평균(설명용 산술, 2026-11-08)
+    _attach_trend(graph)  # 흐름 = 운 점수와 12운성 높이의 평균, 배경색 = 그 부호(2026-12-17)
     return graph
 
 
-#: 대운 추세 라벨 임계 — 추세 점수(억부·조후 평균)의 직전 구간 대비 차이. 척도 −1~+1 이라 0.1.
+#: 대운 추세 라벨 임계 — 직전 구간 대비 흐름 값 차이가 이 값 이하이면 '보합'.
 TREND_EPS = 0.1
 
 
-FLOW_KO: dict[str, str] = {"good": "좋은 흐름", "hard": "힘든 흐름"}
-
-
-def _flow(trend_score: float) -> str:
-    """흐름 두 패턴 — 추세 점수 ≥ 0 좋은 흐름(good) / < 0 힘든 흐름(hard)."""
-    return "good" if trend_score >= 0 else "hard"
-
-
-def _trend_value(score: float, climate: float | None) -> float:
-    """추세 점수 — 조후 축이 있으면 억부 점수와 조후 점수의 평균, 없으면 억부 점수 그대로."""
-    return round((score + climate) / 2.0, 3) if climate is not None else round(score, 3)
-
-
 def _attach_trend(graph: LifeGraph) -> None:
-    """추세선·대운 추세 라벨·요약을 채운다(제자리, docs/10 §3-1 '추세선', 2026-11-08).
+    """흐름선·대운 추세 라벨·흐름 두 패턴·요약을 채운다(제자리, docs/10 §3-1, 2026-12-17).
 
-    데굴님 "누적 운세는 의미가 없어 — 대운별 운세와 조후 운세를 합쳐서 하나의 추세선으로". 구간 =
-    [대운 전 유년(월주)] + 대운들. 추세 라벨 = 직전 구간 대비 차이(TREND_EPS 기준 상승/하강/보합,
-    첫 구간 '시작'). 흐름 = 추세 부호 두 패턴. 설명용 산술이며 명리 판정이 아니다(점수·마커·창
-    불변).
+    데굴님 "계절로 넣었던 운의 가중치는 사실 대운 12운성의 운동성 에너지였다" · "기존 조후+억부는
+    그대로 유지하고, 인생 전체를 4계절로 두고 그 점수를 운 흐름에 반영했던 그걸 12운성으로 바꾸자".
+    구간 = [대운 전 유년(월주)] + 대운들.
+
+    - 흐름 값: `trend_score` = 운 점수(`score`)와 그 구간 12운성 높이의 평균
+      (`stage_motion.blend_score`, 12운성 미상 구간은 운 점수 그대로). 종전(2026-11-08)에는 같은
+      자리에 운 지지 사계절 온도 점수를 평균했다.
+    - 추세 라벨: 직전 구간 대비 흐름 값 차이(TREND_EPS 기준 상승/하강/보합, 첫 구간 '시작').
+    - 흐름 두 패턴: `flow` = 흐름 값의 부호(0 이상 좋은 흐름) — 대운 칸 배경색의 유일한 기준.
+    - 쪽(`side`): 12운성의 활동 방식(밖/안) — 흐름과 따로 서술에만 쓴다.
+
+    설명용 산술이며 운 점수·사건 점수·마커·긍정 창은 불변이다.
     """
     prev: float | None = None
     segments: list[tuple[str, float]] = []
     pre = graph.pre_daewoon
     if pre is not None:
-        pre.trend_score = _trend_value(pre.score, pre.climate)
-        pre.flow = _flow(pre.trend_score)
+        motion = stage_motion(pre.stage)
+        pre.side = motion.side if motion is not None else ""
+        pre.trend_score = blend_score(pre.score, motion.height if motion is not None else None)
+        pre.flow = flow_key(pre.trend_score)
         pre.flow_ko = FLOW_KO[pre.flow]
         prev = pre.trend_score
         segments.append((f"{pre.ganji}(대운 전)", pre.trend_score))
     for d in graph.daewoons:
-        d.trend_score = _trend_value(d.score, d.climate)
-        d.flow = _flow(d.trend_score)
+        motion = stage_motion(d.stage)
+        d.side = motion.side if motion is not None else ""
+        d.trend_score = blend_score(d.score, motion.height if motion is not None else None)
+        d.flow = flow_key(d.trend_score)
         d.flow_ko = FLOW_KO[d.flow]
         if prev is None:
             d.trend, d.trend_delta = "시작", None
@@ -298,68 +307,70 @@ def _attach_trend(graph: LifeGraph) -> None:
         prev = d.trend_score
         segments.append((d.ganji, d.trend_score))
     if segments:
-        graph.trend_peak = max(segments, key=lambda s: s[1])[0]
-        graph.trend_low = min(segments, key=lambda s: s[1])[0]
+        graph.trend_peak = max(segments, key=lambda seg: seg[1])[0]
+        graph.trend_low = min(segments, key=lambda seg: seg[1])[0]
         graph.trend_baseline = next((name for name, v in segments if v >= 0), None)
 
 
+def _flow_parts(stage: str, side: str, score: float, trend: float) -> str:
+    """그래프 해설 한 구간의 몸통 — 운 점수·12운성(쪽·높이)·흐름 값(12운성 미상이면 운 점수만)."""
+    motion = stage_motion(stage)
+    if motion is None or not side:
+        return f"운 점수 {score:+.2f} · 12운성 미상 → 흐름 {trend:+.2f}"
+    return (
+        f"운 점수 {score:+.2f} · 12운성 {stage}({side_label(side)}) {motion.height:+.2f} → "
+        f"흐름 {trend:+.2f}"
+    )
+
+
 def trend_lines(graph: LifeGraph) -> list[str]:
-    """[추세 흐름] 블록 — F-14 해설용. 구간별 억부·조후·추세·흐름, 최고/최저·보통선 도달·앞으로."""
+    """[운 흐름과 활동 방향] 블록 — F-14 해설용.
+
+    구간별 운 점수·12운성(쪽·높이)·흐름 값·추세 라벨·흐름 라벨·쪽×흐름 문구, 최고/최저·보통선 도달·
+    앞으로의 대운.
+    """
     if not graph.daewoons:
         return []
     status_ko = {"past": "지남", "current": "현재", "future": "예정", "unknown": ""}
-    has_climate = bool(graph.climate_axis)
-    out = [
-        "[추세 흐름 — 추세선(굵은 선)은 구간(대운 전 유년 + 대운)마다 억부(용신) 점수와 조후 "
-        "점수를 평균한 값이다(조후 축 없는 명식은 억부 점수 그대로). 대운 전 유년은 통설대로 월주 "
-        "간지를 운처럼 본 값. 띠는 두 패턴뿐 — 추세 0 이상 [좋은 흐름] / 미만 [힘든 흐름]. 설명용 "
-        "산술이며 명리 판정이 아니다 — 아래 수치·추세 라벨·흐름 라벨 밖 판단 금지, '이전보다 "
-        "좋아지는 중/나빠지는 중/비슷'은 추세 라벨 그대로 쓸 것]",
-    ]
-    if has_climate:
-        out.append(
-            f"- 조후 축: 월지 {AXIS_KO.get(graph.climate_axis, graph.climate_axis)} → "
-            f"{graph.climate_need_ko} 필요(운 지지가 그 온도에 가까울수록 +)"
-        )
-
-    def _parts(score: float, climate: float | None, trend: float) -> str:
-        if climate is None:
-            return f"억부 {score:+.2f} → 추세 {trend:+.2f}"
-        return f"억부 {score:+.2f} · 조후 {climate:+.2f} → 추세 {trend:+.2f}"
-
+    out = [graph_header()]
     pre = graph.pre_daewoon
     if pre is not None:
+        tail = f" · {quadrant_text(pre.side, pre.trend_score)}" if pre.side else ""
         out.append(
             f"- 대운 전 {pre.ganji}(월주) {pre.start_age}–{pre.end_age}세"
             f"({pre.start_year}–{pre.end_year}년): "
-            f"{_parts(pre.score, pre.climate, pre.trend_score)} [{pre.flow_ko}]"
+            f"{_flow_parts(pre.stage, pre.side, pre.score, pre.trend_score)} [{pre.flow_ko}]{tail}"
         )
     for d in graph.daewoons:
         tag = status_ko.get(d.status, "")
         delta = "" if d.trend_delta is None else f", 직전 대비 {d.trend_delta:+.2f}"
+        tail = f" · {quadrant_text(d.side, d.trend_score)}" if d.side else ""
         out.append(
             f"- {d.ganji} {d.start_age}–{d.end_age}세({d.start_year}–{d.end_year}년)"
-            f"{' [' + tag + ']' if tag else ''}: {_parts(d.score, d.climate, d.trend_score)}"
-            f"{delta} → {d.trend} [{d.flow_ko}]"
+            f"{' [' + tag + ']' if tag else ''}: "
+            f"{_flow_parts(d.stage, d.side, d.score, d.trend_score)}"
+            f"{delta} → {d.trend} [{d.flow_ko}]{tail}"
         )
     if graph.trend_peak and graph.trend_low:
         base = (
             f" · 보통선(0) 도달: {graph.trend_baseline}" if graph.trend_baseline
             else " · 보통선(0) 미도달"
         )
-        out.append(f"- 추세 최고 {graph.trend_peak} · 최저 {graph.trend_low}{base}")
+        out.append(f"- 흐름 최고 {graph.trend_peak} · 최저 {graph.trend_low}{base}")
     future = [d for d in graph.daewoons if d.status == "future"]
     if future:
         desc = " · ".join(
             f"{d.ganji} {d.start_age}–{d.end_age}세 {d.trend_score:+.2f}({d.trend})" for d in future
         )
-        rising = sum(1 for d in future if d.trend_score > 0)
+        rising = sum(1 for d in future if d.trend_score >= 0)
         if rising == len(future):
-            verdict = "앞으로의 대운 추세가 전부 양(+) — 올라가는 쪽"
+            verdict = "앞으로의 대운이 전부 좋은 흐름"
         elif rising == 0:
-            verdict = "앞으로의 대운 추세가 전부 음(−) — 내려가는 쪽"
+            verdict = "앞으로의 대운이 전부 힘든 흐름"
         else:
-            verdict = f"앞으로의 대운 {len(future)}개 중 {rising}개가 양(+) — 오르내림이 섞인 쪽"
+            verdict = (
+                f"앞으로의 대운 {len(future)}개 중 {rising}개가 좋은 흐름 — 오르내림이 섞인 쪽"
+            )
         out.append(f"- 앞으로: {desc} → {verdict}")
     return out
 
