@@ -287,6 +287,25 @@ LUCK_PHASE_ENABLED: bool = (
     os.environ.get("SAJU_LUCK_PHASE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 부부·이혼 상담 영상 대조층(2026-12-18 데굴님 승인,
+# doc/v2_2/EXTERNAL_TEXT_GAP_DIVORCE_COUNSEL.md) — 이혼 답 2축 계약·배우자 외도 질문의 답 형태·
+# 폭력 언급 시 안전 안내·소통 고민과 돈을 따로 관리하는 고민의 조언 형태·인연 시기의 행동·
+# [부부 운 결](여성 관성 × 운 겁재, 배우자궁 충)·본인 대운 전환·일간 실행 결·만난 해의 운·두 사람
+# 대운 방향과 일간 천간 합·상생 다섯 쌍·태어난 계절. 서술 전용 — 점수·사건 선별·궁합 신호
+# 불관여. 끄면 지시문과 줄이 빠져 종전과 같다(파서의 도메인 교정은 그대로다).
+MARITAL_COUNSEL_ENABLED: bool = (
+    os.environ.get("SAJU_MARITAL_COUNSEL_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 오행 상태별 몸의 신호 층(2026-12-18 데굴님 승인,
+# doc/v2_2/EXTERNAL_TEXT_GAP_HEALTH_ELEMENT_SIGNS.md) — 건강 질문·리포트 건강 섹션에 [오행 상태와
+# 몸의 신호] 블록(장부 대응 / 과다·부족 오행의 몸 신호 / 운에서의 자극)과 '검진은 이상 없는데
+# 불편한' 질문의 답 형태 지시문을 싣는다. 서술 전용 — 점수·사건 선별·위험 등급 불관여. 끄면 그
+# 블록과 지시문만 빠진다(파서의 건강 영역 문형과 병명 정책 문구는 그대로다).
+HEALTH_ELEMENT_SIGNS_ENABLED: bool = (
+    os.environ.get("SAJU_HEALTH_ELEMENT_SIGNS_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 대운 활동 방향 블록(2026-12-17 데굴님 결정, doc/v2_2/TWELVE_STAGE_MOTION.md) — 일간 기준 12운성을
 # 활동 방식의 축(밖으로 뻗는 때 / 안으로 다지는 때)으로 읽어 채팅·리포트 기간 섹션·총운 대운별
 # 페이지에 싣는다. 서술 전용 — 점수·사건 선별·용신 판정 불관여. 끄면 그 블록만 빠진다(인생 그래프의
@@ -474,6 +493,8 @@ def active_versions() -> dict[str, str | bool]:
         "counsel_frame_enabled": COUNSEL_FRAME_ENABLED,
         "luck_phase_enabled": LUCK_PHASE_ENABLED,
         "stage_motion_enabled": STAGE_MOTION_ENABLED,
+        "marital_counsel_enabled": MARITAL_COUNSEL_ENABLED,
+        "health_element_signs_enabled": HEALTH_ELEMENT_SIGNS_ENABLED,
         # LLM 재호출은 설계상 존재하지 않는다(요청당 1회 고정) — 계측 계약으로 못박는다.
         "llm_retry_policy": "none",
     }

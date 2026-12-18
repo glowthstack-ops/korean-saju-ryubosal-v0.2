@@ -111,7 +111,7 @@ def test_health_lines_render_direct_warning_without_life_death_words() -> None:
     # 가드 문구 자체의 금지어 언급은 제외하고, 본문에 금지 어휘가 없어야 한다.
     scrubbed = (
         joined.replace("질병·사망 예측 아님", "")
-        .replace("질병명·수명·사망은 절대", "")
+        .replace("발병·수명·사망은 절대", "")
         .replace("수명·생사 어휘(사망·죽음·생명 위험 등)", "")
     )
     for banned in ("사망", "죽음", "생명", "급변", "수명"):

@@ -29,6 +29,8 @@ src/dictionaries/
     strength_traits.json      # 신강·신약 쪽별 장면·대하는 법·놀림 소재·대비 한 줄(강약 등급 7단계 → weak/balanced/strong, 2026-11-28 생활 장면 어휘 층)
     contrast_scenes.json      # 같은 상황, 다른 반응 — 상황별 반응(when 문법 group:/god:, 2026-11-28 · element:/polarity:/side: 추가·상황 6종, 2026-11-30) · topics·상황 29종·when 문법을 말맛 사전과 공용으로, 2026-12-01)
     scene_bank.json           # 말맛 사전 — 대상별 직설 장면·놀림·대하는 법·권하는 행동 + 성립 조건(when)·생활 영역(topics), 질문 영역에 맞춰 곁들이는 재료(2026-12-01)
+    marital_counsel_text.json # 부부·이혼 상담 영상 대조 — 부부 운 결(관성×겁재·배우자궁 충)·본인 대운 전환·일간 실행 결·만난 해의 운·두 사람 대운 방향·천간 합·일간 상생 다섯 쌍(20항목, 2026-12-18, 서술 전용)
+    health_element_signs_text.json # 오행 상태별 몸의 신호 — 오행 5 × 과다·부족 문구 10 + 오행별 돌봄(음식·습관) 5(2026-12-18, 서술 전용)
     stage_motion_text.json    # 대운 활동 방향 — 12운성 높이(−1~+1)·쪽(밖/안)·쪽×흐름 네 칸·직전 대운 대비 변화 문구·블록 머리말(2026-12-17, 서술·그래프 전용)
     luck_phase_text.json      # 운의 단계 문구 — 대운과 나이대(공부·일자리·아이 기르기 × 인성·관성·식상 대운, 나이 구간은 데굴님 지정)·세운 천간이 넘어가는 해 세 쌍(2026-12-02)
     pair_bank.json            # 두 사람 사이 한마디 — 두 명식을 나란히 놓았을 때의 결(두 일간·음양·일지끼리·띠끼리·오행·십성군 조합), 궁합 블록 끝에 곁들이는 재료(2026-12-01 4차)
@@ -432,6 +434,40 @@ compiled/
 
 - 사전에 신살 이름을 적을 때는 엔진이 내보내는 이름을 쓴다(통용 이름은 `SINSAL_ALIASES` 가 옮기지만 새로 적는 쪽은 엔진 이름으로).
 - 새 조건 종류를 만들면 실제 명식에서 성립하는지 `test_condition_kinds_hold_on_real_charts` 가 확인한다.
+
+### interpretations/marital_counsel_text.json — 부부·이혼 상담 영상 대조층 (2026-12-18 데굴님 승인)
+
+- 대조·결정·불채택 기록: doc/v2_2/EXTERNAL_TEXT_GAP_DIVORCE_COUNSEL.md. 엔진 `saju_engines/marital_counsel.py`.
+- 구조 `MaritalCounselTextFile`(v1.2.0): `items` 20건 정확 커버리지 — `id`·`condition`·`text`·`basis`·`reviewed`.
+  - 부부 운 결 3: `female_officer_jiecai`(여성·원국 관성 × 대운·세운 겁재) · `palace_clash_apart`(대운·세운 지지가 일지와 충) · `palace_clash_month`(월운 지지가 일지와 충, 앞에서 세 달).
+  - 본인 3: `own_daewoon_turn_view`(교운 해가 올해 앞뒤 두 해 안) · `dm_decide_slow`(이혼 질문 × 일간 戊) · `dm_decide_fast`(일간 甲·庚).
+  - 만난 해 2: `met_year_clear`·`met_year_blur`(질문에 적힌 만난 해의 세운 천간 엔진 역할이 용신·기신. 한신은 줄 없음).
+  - 두 사람 12: `pair_daewoon_both_good`·`pair_daewoon_both_bad`·`pair_daewoon_split`·`pair_daewoon_split_long`·`pair_daewoon_shift`(대운 방향) · `pair_stem_hap`(일간 천간 합) · `pair_feed_gui_jia`·`pair_feed_yi_bing`·`pair_feed_ding_wu`·`pair_feed_ji_geng`·`pair_feed_xin_ren`·`pair_feed_advice`(일간 상생 다섯 쌍과 조언).
+- 코드는 조건에 맞는 문구를 고르기만 한다. 대운 방향은 각자의 엔진 대운 역할 코드(`daewoon_turn.GOOD_CODES`·`BAD_CODES`)로만 가르고, 혼합·평운은 '가르지 않음'(읽는 법 문구 없음).
+- 일간 상생 다섯 쌍은 기존 궁합 신호 '일간 오행 관계'(2026-11-18)와 같은 생(生) 관계의 물상 설명이다 — 신호 수를 늘리지 않으며 머리말이 "보완 신호가 하나 더 있는 것처럼 세지 말 것"을 싣는다. 일간 상생 줄은 관계 종류와 무관해 비연애 관계(부모·자녀·친구·직장) 궁합 블록에도 싣는다(`pair_stem_feed_lines`, 대운 방향·천간 합 줄은 로맨스 관계만).
+- 태어난 계절(가을생 × 봄·여름생, 봄생 × 여름생)은 1.2.0 에서 사전에서 빼고 **궁합 신호**로 올렸다(2026-12-18 데굴님 결정) — `compatibility_engine._element_season_signals` 의 '계절 보완'(조화 방향 본 신호, 누구 쪽에서 본 한 방향 관계인지 표기, 한 쌍에 많아야 1건). 여름생 ↔ 겨울생은 종전 '계절(조후) 보완' 그대로다.
+- 외도·이혼 낱말은 돌려 말하지 않고 가능성형으로만 쓴다(2026-12-03 민감 성향 표기 결정). 관성 × 겁재 문구는 "이 글자만으로 외도가 실제로 있었다고 볼 수는 없다"로 맺는다 — 가상 여성 명식 300개에서 2026~2028 세운 가운데 한 해 이상 성립이 41.3%다.
+- lint `_lint_marital_counsel_text`: id 20종 정확 커버리지 / 금지 어휘(반드시·확실히·틀림없이·무조건·100%·헤어진다·이혼한다·바람둥이·바람을 피운다·외도한다·끝난다·팔자).
+- 쓰는 곳: 채팅 — 부부 맥락 관계 질문의 `[부부 운 결]`·`[본인 대운 전환]`·`[이혼 결정 — 일간의 실행 결]`, 만난 해가 적힌 관계 질문의 `[만난 해의 운]`, 로맨스 궁합 블록의 두 사람 줄·비연애 궁합 블록의 일간 상생 줄. 리포트 — 기혼 프로필의 관계 섹션(`ReportData.lecture_block`)·궁합 블록(`compatibility_block`). 폭력이 언급된 질문에는 부부 운 결을 싣지 않는다.
+- 같은 모듈의 답 형태 지시문 7종(이혼 답 2축 계약·배우자 외도 질문·안전 우선·사유와 준비·부부 소통 고민·돈을 따로 관리하는 고민·인연 시기 행동)은 사전이 아니라 코드 상수다(지시문은 LLM 에 주는 규칙이라 문구 사전과 나눈다).
+- 서술 전용 — 사건 후보 점수·선별·궁합 신호·끌림 등급·상담 결론 판정 불변(계절 신호는 이 사전이 아니라 궁합 엔진 쪽 변경이다). 플래그 `SAJU_MARITAL_COUNSEL_ENABLED`(기본 true). 전 항목 초안(reviewed:false, 실답 검수 대상).
+
+### interpretations/health_element_signs_text.json — 오행 상태별 몸의 신호 (2026-12-18 데굴님 승인)
+
+- 대조·결정·불채택 기록: doc/v2_2/EXTERNAL_TEXT_GAP_HEALTH_ELEMENT_SIGNS.md. 엔진 `saju_engines/health_element_signs.py`.
+- 구조 `HealthElementSignsFile`(v1.0.0): `items` 15건 정확 커버리지 — `id`·`element`(木火土金水)·`kind`(excess·lack·care)·`condition`·`text`·`foods`·`ease`·`basis`·`reviewed`. id 는 `{wood|fire|earth|metal|water}_{excess|lack|care}`.
+  - 몸의 신호 10: 오행 5 × 과다·부족 — 그 상태에서 나타나기 쉬운 증상·병명을 가능성형으로 싣는다(불면·부종·비염·알레르기·변비·야간뇨·이명·소화불량 등).
+  - 돌봄 5: `foods`(부족 오행에만 싣는 음식)·`text`(습관·옷 색)·`ease`(과다일 때도 쓰는 풀어 주는 습관 — 강의가 '조화·균형'으로 말한 木·火·土만, 金·水는 null).
+- 판정은 엔진 값이다: 과다 = `five_elements.excessive_elements`(세력 35% 초과), 부족 = `deficient_elements`(9% 미만). 코드는 문구를 고르기만 한다.
+- 블록 `[오행 상태와 몸의 신호]`는 세 가지를 나눠 싣는다(데굴님 해석 기준): ① 오행별 장부 대응(`health_element_organs.json` items) ② 오행 상태(과다·부족 문구) ③ 운에서의 자극 — 지금 대운과 올해부터 세 해 세운의 오행(천간 + 지지 본기)이 과다 오행과 같거나 부족 오행을 극하는 해. 해당 해가 없으면 없다고 적는다. 둘 이상이면 '거듭 드는 구간'이라고 밝힌다.
+- 머리말이 싣는 규칙: 오행이 많거나 적다는 것만으로 그 장부가 나쁘다고 판정하지 말 것 / 같은 구조여도 누구에게나 드러나지는 않는다(자극이 거듭되거나 치우친 식습관이 겹칠 때) / 병명 정책 한 줄(`DISEASE_NAME_POLICY`).
+- 돌봄 음식은 부족 오행에만 싣고 그 오행의 용희기구한 역할을 함께 적는다. 음식 기준은 용신(`yongsin_food`)이므로 부족 오행이 기신·구신이면 '운 보완의 대상은 아니므로 몸 관리 참고로만'을 붙인다.
+- **병명 정책(2026-12-18 데굴님 결정)**: 증상·병명은 가능성형으로 말할 수 있고 확정 어미만 금지한다. 수명·생사 어휘 금지(CLAUDE.md 원칙 3 예외)는 그대로다. [원국 건강 취약 구조] 머리말·강한 주의 시기 줄·코드 근거 지시문의 '질병명 금지' 문구를 이 정책으로 바꿨다. 사용자 건강 사실 저장 금지(위험 엔진 HLT)·말맛 사전의 병명·약물 미사용·구조 패턴 사전 lint 는 별개 결정이라 그대로다.
+- lint `_lint_health_element_signs`: 오행 × 종류 15칸 정확 커버리지 / id 규칙 / 금지 어휘(반드시·확실히·틀림없이·무조건·100%·걸린다·생긴다·앓는다·나빠진다·사망·죽음·죽을·죽는·수명·단명·요절·불치·생명) / 과다·부족 문구에 가능성 어미('수 있'·'쉽') 필수 / 음식·습관은 돌봄 항목에만.
+- 쓰는 곳: 채팅 — 건강 영역 질문(총운에는 싣지 않는다), '검진은 이상 없는데 아파요' 꼴이면 답 형태 지시문 `HEALTH_UNEXPLAINED_DIRECTIVE`(코드 상수)를 함께. 리포트 — 건강 블록(`ReportData.health_vulnerability_block`) 뒤.
+- 파서: 몸의 증상 문형(`health_symptom_position` — '잠을 못 자요'·'허리가 자꾸 아파요'·'검진은 이상 없다는데'·비염·불면 등)은 **다른 영역 낱말이 하나도 없을 때만** 건강 영역으로 잡는다('피곤한데 이직해도 될까요'는 직업 영역 그대로). '머리가 아프다'·'배가 아프다'·'마음이 아프다'는 비유로 흔해 넣지 않았다.
+- 서술 전용 — 사건 후보 점수·선별·건강 위험 창(관리 권장 시기·강한 주의 시기) 불변. 플래그 `SAJU_HEALTH_ELEMENT_SIGNS_ENABLED`(기본 true) — 끄면 블록과 지시문만 빠진다. 전 항목 초안(reviewed:false, 실답 검수 대상).
+- 함께 바뀐 사전: `health_element_organs.json` 1.1.0 — `items` 를 데굴님 제공 대응표로 교체(`organs` = 장부 2개, `body` = 세부 신체 대응 신설. 木의 '신경'·火의 '눈'·水의 '내분비' 제거, 木에 눈·힘줄·손발톱, 火에 혀·얼굴·정신 활동, 土에 입·입술·살, 金에 코·모발·배변, 水에 귀·뼈·골수·치아). `stems`·`branches`·`clash_pairs` 는 그대로. `calendar/food_rules.json` 1.0.1 — 도라지(길경)를 火 → 金(귀경 폐경·선폐·거담 기준).
 
 ### interpretations/stage_motion_text.json — 대운 활동 방향 (2026-12-17 데굴님 결정)
 

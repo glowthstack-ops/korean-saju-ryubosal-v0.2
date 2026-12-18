@@ -626,6 +626,64 @@ class LoveSeparationTextFile(_AliasModel):
     items: list[LoveSeparationTextItem] = Field(min_length=6, max_length=6)
 
 
+class MaritalCounselTextItem(_AliasModel):
+    """부부·이혼 상담 영상 대조 문구 1건 (marital_counsel_text.json, 2026-12-18)."""
+
+    id: Literal[
+        "female_officer_jiecai", "palace_clash_apart", "pair_daewoon_split",
+        "pair_daewoon_split_long", "pair_daewoon_both_good", "pair_daewoon_both_bad",
+        "pair_daewoon_shift", "pair_stem_hap",
+        "palace_clash_month", "own_daewoon_turn_view", "dm_decide_slow", "dm_decide_fast",
+        "pair_feed_gui_jia", "pair_feed_yi_bing", "pair_feed_ding_wu", "pair_feed_ji_geng",
+        "pair_feed_xin_ren", "pair_feed_advice", "met_year_clear", "met_year_blur",
+    ]
+    condition: str
+    text: str = Field(min_length=20)
+    basis: str = Field(min_length=10)
+    reviewed: bool
+
+
+class MaritalCounselTextFile(_AliasModel):
+    """부부·이혼 상담 문구 사전 — 20항목 정확 커버리지.
+
+    부부 운 결 3(관성×겁재·배우자궁 충 대운/세운·월운) + 본인 3(대운 전환 1·일간 실행 결 2) +
+    두 사람 12(대운 방향 5·천간 합 1·일간 상생 다섯 쌍과 조언 6) + 만난 해 2. 태어난 계절은
+    궁합 신호로 올려 사전에 없다(1.2.0).
+    """
+
+    version: str
+    note: str | None = None
+    items: list[MaritalCounselTextItem] = Field(min_length=20, max_length=20)
+
+
+class HealthElementSignItem(_AliasModel):
+    """오행 과다·부족의 몸 신호·돌봄 문구 1건 (health_element_signs_text.json, 2026-12-18)."""
+
+    id: Literal[
+        "wood_excess", "wood_lack", "wood_care", "fire_excess", "fire_lack", "fire_care",
+        "earth_excess", "earth_lack", "earth_care", "metal_excess", "metal_lack", "metal_care",
+        "water_excess", "water_lack", "water_care",
+    ]
+    element: Literal["木", "火", "土", "金", "水"]
+    kind: Literal["excess", "lack", "care"]
+    condition: str
+    text: str = Field(min_length=20)
+    #: 돌봄 음식(care 전용) — 부족 오행에만 싣는다.
+    foods: list[str] = Field(default_factory=list)
+    #: 과다일 때도 쓰는 풀어 주는 습관(care 전용, 강의가 '조화·균형'으로 말한 木·火·土만).
+    ease: str | None = None
+    basis: str = Field(min_length=10)
+    reviewed: bool
+
+
+class HealthElementSignsFile(_AliasModel):
+    """오행 상태별 몸의 신호 사전 — 오행 5 × (과다·부족·돌봄) 15항목 정확 커버리지."""
+
+    version: str
+    note: str | None = None
+    items: list[HealthElementSignItem] = Field(min_length=15, max_length=15)
+
+
 class ClashReliefTextItem(_AliasModel):
     """지지충 완화 글자 1건 (clash_relief_text.json, 2026-11-07 충 강의 대조) — 서술 전용.
 
@@ -3667,6 +3725,8 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/transit_role_event_text.json": RoleEventTextFile,
     "interpretations/career_exit_lecture_text.json": CareerExitTextFile,
     "interpretations/love_separation_lecture_text.json": LoveSeparationTextFile,
+    "interpretations/marital_counsel_text.json": MaritalCounselTextFile,
+    "interpretations/health_element_signs_text.json": HealthElementSignsFile,
     "interpretations/clash_relief_text.json": ClashReliefTextFile,
     "interpretations/wealth_lecture_text.json": WealthLectureTextFile,
     "interpretations/wealth_growth_text.json": WealthGrowthTextFile,
@@ -4235,6 +4295,77 @@ def _lint_love_separation_text(file: LoveSeparationTextFile) -> list[str]:
         for bad in ("반드시", "확실히", "틀림없이", "무조건", "헤어진다", "이혼한다"):
             if bad in it.text:
                 errors.append(f"{head}: {it.id} 문구에 단정 어휘 '{bad}'")
+    return errors
+
+
+_MARITAL_COUNSEL_TEXT_IDS = (
+    "female_officer_jiecai", "palace_clash_apart", "pair_daewoon_split",
+    "pair_daewoon_split_long", "pair_daewoon_both_good", "pair_daewoon_both_bad",
+    "pair_daewoon_shift", "pair_stem_hap",
+    "palace_clash_month", "own_daewoon_turn_view", "dm_decide_slow", "dm_decide_fast",
+    "pair_feed_gui_jia", "pair_feed_yi_bing", "pair_feed_ding_wu", "pair_feed_ji_geng",
+    "pair_feed_xin_ren", "pair_feed_advice", "met_year_clear", "met_year_blur",
+)
+#: 결과 확정·낙인·겁주는 어휘 — 외도·이혼 낱말 자체는 허용한다(주의형, 2026-12-03 데굴님 결정).
+_MARITAL_COUNSEL_BANNED = (
+    "반드시", "확실히", "틀림없이", "무조건", "100%", "헤어진다", "이혼한다", "바람둥이",
+    "바람을 피운다", "외도한다", "끝난다", "팔자",
+)
+
+
+def _lint_marital_counsel_text(file: MaritalCounselTextFile) -> list[str]:
+    """marital_counsel_text.json — 20 id 정확 커버리지·결과 확정/낙인 어휘 금지."""
+    head = "interpretations/marital_counsel_text.json"
+    errors: list[str] = []
+    ids = [it.id for it in file.items]
+    if sorted(ids) != sorted(_MARITAL_COUNSEL_TEXT_IDS):
+        errors.append(f"{head}: id 집합이 20종과 다름 — {ids}")
+    for it in file.items:
+        for bad in _MARITAL_COUNSEL_BANNED:
+            if bad in it.text:
+                errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
+    return errors
+
+
+_HEALTH_SIGN_ELEMENT_KEYS = {
+    "木": "wood", "火": "fire", "土": "earth", "金": "metal", "水": "water",
+}
+#: 확정 어미·수명/생사 어휘 — 증상·병명 낱말 자체는 허용한다(가능성형, 2026-12-18 데굴님 결정).
+_HEALTH_SIGN_BANNED = (
+    "반드시", "확실히", "틀림없이", "무조건", "100%", "걸린다", "생긴다", "앓는다", "나빠진다",
+    "사망", "죽음", "죽을", "죽는", "수명", "단명", "요절", "불치", "생명",
+)
+
+
+def _lint_health_element_signs(file: HealthElementSignsFile) -> list[str]:
+    """health_element_signs_text.json — 오행 × 종류 15칸 정확 커버리지·id 규칙·확정/생사 어휘 금지.
+
+    과다·부족 문구는 가능성 어미('~수 있다'·'~쉽다')를 한 번 이상 써야 하고, 음식은 돌봄(care)
+    항목에만 있어야 한다.
+    """
+    head = "interpretations/health_element_signs_text.json"
+    errors: list[str] = []
+    cells = sorted((it.element, it.kind) for it in file.items)
+    want = sorted(
+        (el, kind) for el in _HEALTH_SIGN_ELEMENT_KEYS for kind in ("excess", "lack", "care")
+    )
+    if cells != want:
+        errors.append(f"{head}: 오행 × 종류 15칸과 다름 — {cells}")
+    for it in file.items:
+        if it.id != f"{_HEALTH_SIGN_ELEMENT_KEYS[it.element]}_{it.kind}":
+            errors.append(f"{head}: {it.id} 가 오행·종류({it.element}·{it.kind})와 맞지 않음")
+        texts = [it.text, it.ease or "", *it.foods]
+        for bad in _HEALTH_SIGN_BANNED:
+            if any(bad in t for t in texts):
+                errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
+        if it.kind == "care":
+            if not it.foods:
+                errors.append(f"{head}: {it.id} 돌봄 항목에 음식이 없음")
+        else:
+            if it.foods or it.ease:
+                errors.append(f"{head}: {it.id} 몸의 신호 항목에는 음식·습관을 두지 않음")
+            if "수 있" not in it.text and "쉽" not in it.text:
+                errors.append(f"{head}: {it.id} 문구에 가능성 어미가 없음")
     return errors
 
 
@@ -6237,6 +6368,10 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_career_exit_text(parsed))
         elif isinstance(parsed, LoveSeparationTextFile):
             errors.extend(_lint_love_separation_text(parsed))
+        elif isinstance(parsed, MaritalCounselTextFile):
+            errors.extend(_lint_marital_counsel_text(parsed))
+        elif isinstance(parsed, HealthElementSignsFile):
+            errors.extend(_lint_health_element_signs(parsed))
         elif isinstance(parsed, ClashReliefTextFile):
             errors.extend(_lint_clash_relief_text(parsed))
         elif isinstance(parsed, WealthLectureTextFile):

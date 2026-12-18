@@ -89,6 +89,7 @@ from saju_engines.folk_direction import (
 )
 from saju_engines.gongmang_state import same_xun_line, transit_state, transit_suffix
 from saju_engines.hap_lines import luck_hap_mode_lines
+from saju_engines.health_element_signs import element_sign_lines
 from saju_engines.health_vulnerability import analyze_health_vulnerability
 from saju_engines.hidden_latent_activation import hidden_latent_block
 from saju_engines.horizon import ENTRY_WINDOW_DIRECTIVE
@@ -119,6 +120,12 @@ from saju_engines.love_separation import love_separation_block, love_separation_
 from saju_engines.love_type import age_from_result
 from saju_engines.luck_phase import daewoon_life_stage_lines
 from saju_engines.manifestation_branch import branch_summary
+from saju_engines.marital_counsel import (
+    marital_strain_block,
+    own_turn_lines,
+    pair_marital_lines,
+    pair_stem_feed_lines,
+)
 from saju_engines.marriage_resource import analyze_marriage_resource
 from saju_engines.marriage_windows import marriage_window_lines
 from saju_engines.mobility_agency import (
@@ -1300,6 +1307,8 @@ class _ReportData:
         # 직업/관계 상태 분기(공직자 등)·특수직군 충형 길화(자료 9-6) — 채팅과 동일 신호를
         # 테마사주(리포트)에도 반영. 프로필 미설정·무DB면 None(게이트 미적용 — 규칙11).
         _form, occ_status, rel_status, occ_category = profile_event_signals(subject_id)
+        #: 혼인 상태(프로필, 미입력 None) — 관계 섹션의 부부 운 결 줄은 기혼일 때만 싣는다.
+        self.relationship_status: str | None = rel_status
         #: 직업 상태(프로필 미설정이면 None) — 토픽 요약 줄의 사건명 전환에 쓴다(2026-11-19).
         self.occupation_status: str | None = occ_status
         # 사용자가 지정한 '상대와의 관계'(RP 풀이 방향 — 2026-07-03). 테마 14종이 아니라 등록
@@ -1714,6 +1723,19 @@ class _ReportData:
         _pair = pair_aside_block(self.result, self.partner_result, seed=self.today.toordinal())
         if _pair:
             lines += ["", *_pair]
+        # 두 사람 대운 방향·일간 천간 합(2026-12-18) — 채팅 궁합 블록과 같은 함수, 로맨스 관계에만.
+        # 일간 상생 다섯 쌍은 관계 종류와 무관하게 싣는다(데굴님 결정).
+        if period_v2_config.MARITAL_COUNSEL_ENABLED and self.partner_result is not None:
+            _partner_label = getattr(self, "partner_label", "상대")
+            _pair_luck = (
+                pair_stem_feed_lines(self.result, self.partner_result, "본인", _partner_label)
+                if getattr(self, "non_romantic_pair", False)
+                else pair_marital_lines(
+                    self.result, self.partner_result, self.today, "본인", _partner_label,
+                )
+            )
+            if _pair_luck:
+                lines += ["", *_pair_luck]
         if self.hour_unknown or (
             self.partner_result is not None and self.partner_result.pillars is not None
             and self.partner_result.pillars.hour is None
@@ -2135,8 +2157,28 @@ class _ReportData:
             ]
         _child = [c.period for c in cands if str(c.event_key) == CHILDBIRTH_EVENT_KEY]
         _child_lens = children_lens(self.birth.gender)
+        # 부부 운 결(2026-12-18 부부 상담 영상 대조) — 기혼 프로필의 관계 섹션에만(채팅은 질문
+        # 표지로도 붙지만 리포트에는 질문이 없다). 섹션 후보 기간의 해와 그 해가 속한 대운, 후보
+        # 기간의 달(배우자궁 충), 본인 대운 전환 무렵의 읽는 법.
+        _marital: list[str] = []
+        if (
+            period_v2_config.MARITAL_COUNSEL_ENABLED
+            and getattr(self, "relationship_status", None) == "married"
+            and not getattr(self, "non_romantic_pair", False)
+        ):
+            from saju_engines.pattern_transit import daewoon_ganji_by_year
+
+            _marital = [
+                *marital_strain_block(
+                    self.result, wealth_storage_years(c.period for c in cands),
+                    daewoon_ganji_by_year(self.result),
+                    month_periods=[(lb, gj) for lb, gj in periods if len(lb) == 7],
+                ),
+                *own_turn_lines(self.result, self.today),
+            ]
         return [
-            *love_separation_block(self.result, periods), RELATIONSHIP_DIFFERENCE_PERSPECTIVE,
+            *love_separation_block(self.result, periods), *_marital,
+            RELATIONSHIP_DIFFERENCE_PERSPECTIVE,
             *(self.axis_lens_lines(_child, _child_lens) if _child_lens is not None else []),
             *relief,
         ]
@@ -2820,7 +2862,11 @@ class _ReportData:
 
     def health_vulnerability_block(self) -> list[str]:
         """[원국 건강 취약 구조 + 관리 권장 시기] — structural_context 위임(의료 면책)."""
-        return health_lines(self.result, self.health_vulnerability, self.today.year)
+        lines = health_lines(self.result, self.health_vulnerability, self.today.year)
+        # 오행 상태별 몸의 신호(2026-12-18) — 장부 대응 / 과다·부족 오행의 몸 신호 / 운에서의 자극.
+        if period_v2_config.HEALTH_ELEMENT_SIGNS_ENABLED:
+            lines += element_sign_lines(self.result, self.today, getattr(self, "fav_map", None))
+        return lines
 
     def wealth_status_block(self) -> list[str]:
         """[부/귀 지향] — structural_context 위임(영문·점수 비노출)."""

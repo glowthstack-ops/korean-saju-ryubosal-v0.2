@@ -260,7 +260,10 @@ def _element_season_signals(
     self_result: ManseV2Result, partner_result: ManseV2Result,
 ) -> list[CompatSignal]:
     """결핍 오행 보완·계절(조후) 보완(2026-10-15, 외부 교재 기타절 — '없는 오행을 가진 상대',
-    '여름생은 겨울생과'). 설명층 신호 — 점수는 보완 카운트·끌림 가중만."""
+    '여름생은 겨울생과'). 설명층 신호 — 점수는 보완 카운트·끌림 가중만.
+
+    2026-12-18: 가을생 × 봄·여름생, 봄생 × 여름생을 한 방향 보완 신호로 더했다(데굴님 결정).
+    """
     out: list[CompatSignal] = []
     pairs = [
         (self_result, partner_result, "본인", "상대"),
@@ -300,6 +303,27 @@ def _element_season_signals(
             detail=f"둘 다 {s_season}생 — 같은 한난에 치우쳐 조후 보완은 약한 편(참고)",
             direction=CompatDirection.NEUTRAL, auxiliary=True,
         ))
+    else:
+        # 가을생 × 봄·여름생, 봄생 × 여름생(2026-12-18 데굴님 결정 — 배우자 덕 강의의 경험칙을
+        # 궁합 신호로). 강의가 한쪽에서만 말한 관계라 누구 쪽에서 본 것인지 밝힌다. 한 쌍에
+        # 많아야 1건이다(두 방향이 함께 성립하는 계절 조합이 없다).
+        sides = (("본인", s_season, "상대", p_season), ("상대", p_season, "본인", s_season))
+        for taker_lb, taker_season, giver_lb, giver_season in sides:
+            if taker_season == "가을" and giver_season in ("봄", "여름"):
+                why = "서늘한 기운을 타고난 가을생 쪽에 따뜻한 기운을 채워 주는 결"
+            elif taker_season == "봄" and giver_season == "여름":
+                why = "봄생 쪽의 모자란 부분을 여름생이 돕는 결"
+            else:
+                continue
+            out.append(CompatSignal(
+                kind=CompatSignalKind.SEASON_COMPLEMENT, label="계절 보완",
+                detail=(
+                    f"{taker_lb} {taker_season}생 ↔ {giver_lb} {giver_season}생 — {why}"
+                    f"({taker_lb} 쪽에서 본 한 방향 관계, 경험칙)"
+                ),
+                direction=CompatDirection.HARMONY,
+            ))
+            break
     return out
 
 

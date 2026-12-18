@@ -41,8 +41,15 @@ from saju_shared_types.intent import (
 
 from .challenge_detect import is_challenge
 from .counsel_frame import has_field_cue, is_capability_question, is_choice_question
+from .health_element_signs import health_symptom_position
 from .job_change_report import asks_new_job_change, is_job_change_report, strip_job_change_report
 from .job_separation import is_job_separation
+from .marital_counsel import (
+    PARTNER_VIOLENCE_RE,
+    marital_life_position,
+    marriage_keep_position,
+    spouse_infidelity_position,
+)
 from .overseas_work import JOB_KEYS_BY_KIND, PRIMARY_EVENT, detect_overseas_work
 from .ten_god_slang import has_slang
 from .time_parser import (
@@ -139,6 +146,10 @@ _DOMAIN_WORDS: dict[Domain, list[str]] = {
     ],
     Domain.RELATIONSHIP: [
         "연애", "결혼", "재혼", "이혼", "별거", "파혼", "이별", "궁합", "재회", "배우자", "인연",
+        # 졸혼·장거리(2026-12-18 부부 상담 영상 대조 — '아이 크면 졸혼하고 싶은데'가
+        # general→too_broad). 외도 낱말은 여기 넣지 않는다 — 상대를 가리키는 말이 함께 있는
+        # 배우자 외도 질문만 `_detect_domains` 가 관계 영역으로 센다(본인 바람기 질문은 원국 성향).
+        "졸혼", "롱디",
         # '관계·사이'도 관계 도메인으로 감지(2026-07-01: 'ㄱㄱ과 나는 어떤 관계일까?'가 도메인
         # 미감지로 직전 이사 스레드를 과승계하던 결함). query_type 감지가 이미 쓰는 신호와 일치.
         "관계", "사이",
@@ -673,15 +684,45 @@ def _domain_word_position(text: str, word: str) -> int:
     return text.find(word)
 
 
+#: 합가 표지 — 떨어져 지내는 관계를 이어 가도 되는지·평생 함께 사는지 묻는 질문에서는 거주
+#: 이동 어휘로 세지 않는다(2026-12-18: '주말부부로 지내고 있는데 계속 이렇게 살아도 될까요?'·
+#: '남편과 평생 같이 살 수 있을까요?'가 이사 질문으로 갔다). 다시 합치려는 뜻이 있으면 종전대로다.
+_REUNION_DOMAIN_WORDS = frozenset({"주말부부", "주말 부부", "함께 살 수", "같이 살 수"})
+
+
 def _detect_domains(text: str) -> list[Domain]:
     """본문에서 등장 순서대로 도메인 추출(B5 다중 도메인 결합)."""
     found: list[tuple[int, Domain]] = []
+    keep_pos = marriage_keep_position(text)
     for domain, words in _DOMAIN_WORDS.items():
+        if keep_pos >= 0 and domain is Domain.RELOCATION:
+            words = [w for w in words if w not in _REUNION_DOMAIN_WORDS]
         positions = [p for w in words if (p := _domain_word_position(text, w)) >= 0]
         if domain is Domain.EDUCATION and (m := _ADMISSION_WAITLIST_RE.search(text)):
             positions.append(m.start())  # 추합·예비 번호 — 학업 도메인 어휘로 본다
+        if domain is Domain.RELATIONSHIP:
+            if keep_pos >= 0:
+                positions.append(keep_pos)  # 떨어져 지내는 관계 유지·해로 질문
+            if m := PARTNER_VIOLENCE_RE.search(text):
+                positions.append(m.start())  # 배우자·연인 사이 폭력 언급 — 반려하지 않는다
+            if (life_pos := marital_life_position(text)) >= 0:
+                positions.append(life_pos)  # 부부 소통 고민·돈을 따로 관리하는 고민
+            # 배우자·연인의 외도를 묻는 질문 — 본인 성향('제가 바람기가 있나요')과 남의 성향
+            # ('남편이 바람을 피울 사주인가요')은 성향 질문 분류(2026-12-03)가 맡으므로
+            # 건드리지 않는다.
+            if (
+                (inf_pos := spouse_infidelity_position(text)) >= 0
+                and not is_other_person_trait_question(text)
+                and not is_self_trait_question(text)
+            ):
+                positions.append(inf_pos)
         if positions:
             found.append((min(positions), domain))
+    # 몸의 증상 문형('잠을 못 자요'·'검진은 이상 없는데 아파요', 2026-12-18) — 다른 영역 낱말이
+    # 하나도 없을 때만 건강 영역으로 잡는다. '피곤한데 이직해도 될까요'·'잠을 못 자요, 시험
+    # 붙을까요'의 증상은 사정 설명이고 질문은 그 영역 것이다.
+    if not found and (sym_pos := health_symptom_position(text)) >= 0:
+        found.append((sym_pos, Domain.HEALTH))
     return [d for _pos, d in sorted(found)]
 
 
