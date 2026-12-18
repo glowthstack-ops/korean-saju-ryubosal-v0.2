@@ -1109,6 +1109,9 @@ def parse_time(
     # '7일생·1980년 10월 8일생'(출생일 접미)의 '일생'은 생애가 아니다(2026-09-11 실로그 #1791:
     # 즉석 출생일 2건이 '평생' 창(출생~100세)으로 잡혀 궁합 비교가 생애 지평으로 풀리던 결함).
     stage_text = re.sub(r"\d\s*일생", "", text)
+    # '평생 같이 살 수 있을까'의 '평생'은 앞으로 오래라는 뜻이지 출생~100세 창이 아니다(2026-12-18:
+    # '남편과 평생 같이 살 수 있을까요?'가 출생부터 훑는 생애 스캔으로 풀렸다).
+    stage_text = re.sub(r"(?:평생|일생)(?=\s*(?:동안\s*)?(?:같이|함께))", "", stage_text)
     stage_hit = next((s for w, s in _LIFE_STAGES.items() if w in stage_text), None)
     if stage_hit is None and _YOUTH_STAGE_RE.search(text):
         stage_hit = "청년"

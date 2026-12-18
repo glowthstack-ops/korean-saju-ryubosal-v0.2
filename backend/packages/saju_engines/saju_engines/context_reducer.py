@@ -127,6 +127,7 @@ from .layer_evidence_scope import (
 from .llm_guard import CALL_LIMITS, LLMCallGuard, TokenBudgetExceeded, estimate_tokens
 from .love_period_notes import LOVE_NOTE_EVENT_KEYS, love_period_note_items, love_period_notes
 from .manifestation_branch import branch_summary
+from .marital_counsel import is_marital_issue_question
 from .marriage_output_guard import (
     compute_marriage_output_guard,
     has_stability_risk,
@@ -3802,7 +3803,12 @@ def serialize_llm_input(payload: LlmInput) -> str:
                     candidates=payload.event_candidates,
                 )
             )
-            if _rel_focus:
+            # 부부 문제 질문(이혼·별거·졸혼, 배우자 외도·폭력, 떨어져 지냄·해로)은 결혼 성사를 묻지
+            # 않는다 — '결혼 논의·상견례 단정 금지' 가드가 이혼 답에 붙던 것을 뗀다(2026-12-18).
+            if _rel_focus and not (
+                period_v2_config.MARITAL_COUNSEL_ENABLED
+                and is_marital_issue_question(payload.user_question)
+            ):
                 _stages = {c.marriage_stage for c in _mt_cands}
                 _top = "relationship" if "relationship" in _stages else "awareness"
                 # B2 — stage_reason(MT 전용) 판정 + 빌드 시 full evidence_path로 계산한

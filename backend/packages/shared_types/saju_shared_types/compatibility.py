@@ -28,7 +28,8 @@ class CompatSignalKind(StrEnum):
     TEN_GOD_COMPLEMENT = "ten_god_complement"  # 내게 약한 십성군을 상대가 채워줌(보완 끌림)
     YONGSIN_SUPPORT = "yongsin_support"        # 상대 오행이 본인 용·희신 보완
     ELEMENT_COMPLEMENT = "element_complement"  # 내게 결핍된 오행을 상대가 강하게 가짐(2026-10-15)
-    SEASON_COMPLEMENT = "season_complement"    # 여름생↔겨울생 조후 보완 / 같은 극계절 쏠림(보조)
+    # 여름생↔겨울생 조후 보완 / 같은 극계절 쏠림(보조) / 가을생×봄·여름생, 봄생×여름생(한 방향)
+    SEASON_COMPLEMENT = "season_complement"
     # 신약한 쪽에게 상대 일간이 인성(나를 생함)일 때 — 기운을 받쳐 주는 결(2026-10-27, 끌림 가중 1).
     WEAK_RESOURCE_PARTNER = "weak_resource_partner"
     # 상대 일간의 식상 오행이 내 용·희신일 때 — 상대가 내어놓는 기운이 나를 채움

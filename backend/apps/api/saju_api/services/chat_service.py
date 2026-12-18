@@ -171,6 +171,22 @@ from saju_engines.luck_hierarchy_render import (
     render_v2_slot_status,
 )
 from saju_engines.luck_phase import daewoon_life_stage_lines
+from saju_engines.marital_counsel import (
+    DIVORCE_WORDS,
+    MEETING_ACTIVE_DIRECTIVE,
+    decision_style_lines,
+    is_marital_context,
+    is_marital_issue_question,
+    is_meeting_when_question,
+    is_partner_violence,
+    is_spouse_infidelity_question,
+    marital_directives,
+    marital_strain_block,
+    met_year_lines,
+    own_turn_lines,
+    pair_marital_lines,
+    pair_stem_feed_lines,
+)
 from saju_engines.marriage_marker_shadow import detect_marriage_marker_shadow
 from saju_engines.mobility_agency import (
     AGENCY_CLAIM_RES,
@@ -4893,7 +4909,8 @@ _SEVERE_CODE_EVIDENCE_TAIL = (
     "[원국 건강 취약 구조] 블록의 해당 연도 강한 주의 줄에 적힌 [근거](어느 운 글자·오행이 취약 "
     "장기·일간을 어떻게 건드리는지, 대운·세운 중첩, 본인 생애 분포 상위 비율)만으로 구성할 것. "
     "그 해의 총운·직업·재물·관계 서술과, 다른 블록의 충·형·합·원진·공망·신살을 근거로 끌어오는 "
-    "것은 금지. 의료 진단이 아니며 특정 질병명을 지어내지 말고, 일어난다고 확정하지 말 것"
+    "것은 금지. 의료 진단이 아니며 병명을 예로 들 때는 [근거]에 적힌 장기 계열 안에서 "
+    "가능성형으로만 말하고, 일어난다고 확정하지 말 것"
     "(가능성형). 수명·생사 어휘(사망·죽음·생명 위험 등)는 쓰지 말 것. 해당 연도에 강한 주의 줄이 "
     "없으면 그 해에는 강한 주의 표지가 없다고만 답할 것."
 )
@@ -5147,7 +5164,8 @@ _MEETING_TIMING_DIRECTIVE = (
 
 
 # 이혼 상담 — 사유 severity 분기(궁합 자료: 외도·폭력=회복 어려움 / 성격·건강=극복 가능).
-_DIVORCE_KEYS = ("이혼", "별거", "파혼")
+#: 표지는 `marital_counsel.DIVORCE_WORDS`(이혼·별거·파혼·졸혼, 2026-12-18 졸혼 추가).
+_DIVORCE_KEYS = DIVORCE_WORDS
 _DIVORCE_SEVERITY_DIRECTIVE = (
     "[이혼 상담 — 사유별 결]\n"
     "이혼 고민이면 사유의 결을 구분해 설명하라: 외도·폭력처럼 신뢰·안전이 깨지는 문제는 "
@@ -5159,7 +5177,7 @@ _DIVORCE_SEVERITY_DIRECTIVE = (
 
 
 def _is_divorce_question(question: str) -> bool:
-    """이혼·별거·파혼 상담 질문 여부."""
+    """이혼·별거·파혼·졸혼 상담 질문 여부."""
     return any(k in question for k in _DIVORCE_KEYS)
 
 
@@ -5642,6 +5660,17 @@ def _compat_prompt_block(
     _pair = pair_aside_block(result, partner_result, seed=today.toordinal())
     if _pair:
         lines += ["", *_pair]
+    # 두 사람 대운 방향·일간 천간 합(2026-12-18 부부 상담·배우자 덕 영상 대조) — 로맨스 관계에만.
+    # 각자의 엔진 대운 역할을 나란히 적는다(서술 전용, 궁합 신호 불변).
+    # 일간 상생 다섯 쌍은 관계 종류와 무관하게 싣는다(데굴님 결정 — 부모 자녀·친구·직장 포함).
+    if period_v2_config.MARITAL_COUNSEL_ENABLED:
+        _pair_luck = (
+            pair_marital_lines(result, partner_result, today, "본인", partner_label)
+            if romantic
+            else pair_stem_feed_lines(result, partner_result, "본인", partner_label)
+        )
+        if _pair_luck:
+            lines += ["", *_pair_luck]
     # 상대 결혼·인연 신호 창(2026-11-07 데굴님 "동반자 궁합에 결혼 인연 신호") — 로맨스 관계에만,
     # 상대 세운만 점수화(연 단위, 개인화 없음). 실패해도 궁합 블록을 막지 않는다.
     if romantic:
@@ -6033,6 +6062,18 @@ def _structural_context(
     if (general or domain is Domain.HEALTH) and not _direction_remedy and not _food_remedy:
         hv = analyze_health_vulnerability(result, favorability_map(result))
         out += health_lines(result, hv, today.year)
+        # 오행 상태별 몸의 신호(2026-12-18 건강운 강의 대조) — 건강 질문에만 싣는다(총운에는
+        # 싣지 않는다). 장부 대응 / 과다·부족 오행의 몸 신호 / 운에서의 자극을 나눠 준다.
+        if period_v2_config.HEALTH_ELEMENT_SIGNS_ENABLED and domain is Domain.HEALTH:
+            from saju_engines.health_element_signs import (
+                HEALTH_UNEXPLAINED_DIRECTIVE,
+                element_sign_lines,
+                is_unexplained_symptom_question,
+            )
+
+            out += element_sign_lines(result, today, favorability_map(result))
+            if is_unexplained_symptom_question(question):
+                out.append(HEALTH_UNEXPLAINED_DIRECTIVE)
     # 외적 인상·매력 신호 — 자체 allowlist·gender·band 게이트(미해당 시 무언급). 외모 직접질문은
     # suppress 도메인에서도 예외 노출하므로 도메인 분기 밖에서 항상 호출한다.
     # 단 질문의 지시 대상이 '상대'(직전 턴의 만날 사람·배우자)면 본인 인상 블록 대신 배우자상
@@ -8942,6 +8983,40 @@ def chat(
         trailing.extend(love_separation_block(
             result, [(c.period, c.ganji) for c in payload.event_candidates],
         ))
+    # 부부 운 결(2026-12-18 부부 상담 영상 대조) — 부부 맥락(기혼 프로필·질문의 배우자/이혼/외도
+    # 표지)에서만. 후보 기간의 해와 그 해가 속한 대운, 후보 기간의 달(배우자궁 충만)을 본다. 배우자
+    # 외도 질문은 '언제부터였나'를 묻는 일이 많아 지난 다섯 해를 함께 본다. 폭력이 언급된 질문에는
+    # 싣지 않는다 — '지나가는 시기'라는 문구가 견디라는 말로 읽힐 수 있다.
+    _mc_scope = (
+        period_v2_config.MARITAL_COUNSEL_ENABLED
+        and result is not None and not non_romantic_frame
+        and (intent.domain is Domain.RELATIONSHIP or is_marital_issue_question(question))
+        and not is_partner_violence(question)
+    )
+    if _mc_scope and result is not None and is_marital_context(question, relationship_status):
+        from saju_engines.ipchun_boundary import sewoon_year_of_day as _mc_year_of
+        from saju_engines.pattern_transit import daewoon_ganji_by_year as _mc_daewoon
+
+        _mc_now = _mc_year_of(today)
+        _mc_years = set(wealth_storage_years(c.period for c in payload.event_candidates))
+        _mc_years.add(_mc_now)
+        _mc_past = is_spouse_infidelity_question(question)
+        if _mc_past:
+            _mc_years.update(range(_mc_now - 5, _mc_now))
+        trailing.extend(marital_strain_block(
+            result, sorted(_mc_years), _mc_daewoon(result), max_years=12 if _mc_past else None,
+            month_periods=[
+                (c.period, c.ganji) for c in payload.event_candidates if len(c.period) == 7
+            ],
+        ))
+        # 본인 대운 전환 무렵의 마음 변화(결혼운 모음집 1·4편) — 교운 해가 올해 앞뒤 두 해 안일 때.
+        trailing.extend(own_turn_lines(result, today))
+        # 이혼 질문의 일간 실행 결(결혼운 모음집 1편 — 戊·甲·庚만).
+        if _is_divorce_question(question):
+            trailing.extend(decision_style_lines(result))
+    # 만난 해의 운(결혼운 모음집 3편) — 질문에 두 사람이 만난 해가 적혀 있을 때만(연인 포함).
+    if _mc_scope and result is not None:
+        trailing.extend(met_year_lines(result, question, today))
     # 운 역마(2026-10-29 역마살 강의 후속) — 이사·직업 질문의 후보 기간에 역마가 들어오면 글자별 결·
     # 조언과 함께 싣는다(사건 후보 경로에는 운 신살 줄이 없던 공백).
     if intent.domain in (Domain.RELOCATION, Domain.CAREER) and result is not None:
@@ -9661,10 +9736,26 @@ def chat(
     # 가장 유리한 시기 하나(연·반기·계절)로. 만날 장소·경로는 사주로 단정 불가(과도한 구체화 금지).
     # 단 사용자가 '달'을 명시하면 '연·계절로 제시' 지시가 질문 입도와 충돌하므로(실사례 오답의
     # 한 축, 2026-07-03) 월 단위 변형을 쓴다 — 비택일·장소 단정 금지 원칙은 유지.
-    if _is_relationship_context(intent, question) and not non_romantic_frame:
+    # 부부 문제 질문(이혼·배우자 외도·폭력·떨어져 지냄·소통 고민)은 만남 시기를 묻지 않는다 —
+    # '가장 유리한 시기 하나만'·'불리한 시기는 언급하지 않는다'가 이혼 시기 답과
+    # 부딪친다(2026-12-18 dry-run 실측).
+    _marital_issue = (
+        period_v2_config.MARITAL_COUNSEL_ENABLED and is_marital_issue_question(question)
+    )
+    if (
+        _is_relationship_context(intent, question) and not non_romantic_frame
+        and not _marital_issue
+    ):
         trailing.append(
             _MEETING_TIMING_MONTH_DIRECTIVE if timing_gran == "month" else _MEETING_TIMING_DIRECTIVE
         )
+        # 인연 시기 질문 — 때가 와도 움직여야 결과가 붙는다(결혼운 모음집 4편). 기혼 프로필에는
+        # 붙이지 않는다(밖의 인연을 권하는 말이 된다).
+        if (
+            period_v2_config.MARITAL_COUNSEL_ENABLED
+            and relationship_status != "married" and is_meeting_when_question(question)
+        ):
+            trailing.append(MEETING_ACTIVE_DIRECTIVE)
     # 비연애 관계 프레임 지시(2026-10-14) — pairwise 는 구조 블록이 생략되므로 여기서 붙인다.
     # 등록 관계가 어머니면 "박여사와의 관계"처럼 호칭으로 물어도 부모·자식 프레임이다(데굴님 지시).
     if non_romantic_frame and _relation_frame is not None:
@@ -9683,6 +9774,10 @@ def chat(
         )
     if _is_divorce_question(question):
         trailing.append(_DIVORCE_SEVERITY_DIRECTIVE)
+    # 부부·이혼 상담 영상 대조층(2026-12-18) — 폭력 언급 시 안전 안내 우선·이혼 답 2축 계약·사유와
+    # 준비·배우자 외도 질문의 답 형태. 질문 문자열 표지로 붙는다(분류 결과에 기대지 않는다).
+    if period_v2_config.MARITAL_COUNSEL_ENABLED and not non_romantic_frame:
+        trailing.extend(marital_directives(question, retro=bool(is_retro)))
     # 궁합(pairwise) — 상대가 첨부되면 엔진 계산 궁합 신호 블록을 입력에 덧붙인다.
     if partner_birth is not None:
         # 상대 결혼·인연 창은 로맨스 관계(연인·배우자·미등록 상대)에만 — 부모·자녀·친구·직장 제외.
