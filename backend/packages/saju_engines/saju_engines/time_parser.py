@@ -947,6 +947,25 @@ def _wrapped_month_list(
     return first, last
 
 
+#: C11 일정 낱말이 앞에 오는 어순 — "발표는 6월 4일". 이 식이 맞아야 C11 로 읽는다.
+_ANCHOR_FWD_RE = re.compile(
+    r"(투표일|개표|발표|시험일?|면접)[은는이]?\s*(\d{1,2})월\s*(\d{1,2})일"
+)
+#: C11 로 읽기로 한 질문에서 함께 모으는 시험 날 낱말("수능은 11월 14일이고 발표는 …") — 이 식만
+#: 맞는 질문("수능 11월 14일인데")은 C11 로 읽지 않는다(종전처럼 그 날짜 질문).
+_EXAM_DAY_FWD_RE = re.compile(
+    r"(수능|필기|실기|논술)[은는이]?\s*(\d{1,2})월\s*(\d{1,2})일"
+)
+#: C11 날짜가 앞에 오는 시험 날 어순 — "11월 14일이 수능이고"(2026-12-19).
+_EXAM_DAY_REV_RE = re.compile(
+    r"(\d{1,2})월\s*(\d{1,2})일(?:이|은|는|에)?\s*(수능|시험|면접|필기|실기|논술)"
+)
+#: 시험을 치르는 날을 가리키는 앵커 라벨 — 발표·개표 날보다 앞에 둔다.
+EXAM_DAY_WORDS: frozenset[str] = frozenset(
+    {"수능", "시험", "시험일", "면접", "필기", "실기", "논술"}
+)
+
+
 def parse_time(
     text: str,
     today: date,
@@ -1008,22 +1027,43 @@ def parse_time(
         ), TimeScope.LONG_TERM
 
     # C11 외부 일정 앵커 — "투표일이 6월 3일", "발표는 6월 4일".
-    m = re.search(r"(투표일|개표|발표|시험일?|면접)[은는이]?\s*(\d{1,2})월\s*(\d{1,2})일", text)
+    # 2026-12-19(합격운 영상 대조): 시험 날과 발표 날이 함께 있으면 시험 날이 첫 앵커다 — 날짜가
+    # 앞에 오는 어순("11월 14일이 수능이고 발표는 12월 6일")에서 발표 날만 앵커로 잡히던 결함.
+    # 날짜가 앞에 오는 어순은 다른 일정 앵커가 함께 있을 때만 읽는다(날짜 하나뿐인 질문은 종전
+    # 경로 그대로).
+    m = _ANCHOR_FWD_RE.search(text)
     if m:
-        label, month, day = m.group(1), int(m.group(2)), int(m.group(3))
-        # 연도 미지정 날짜의 해는 C5b 와 같은 규칙(2026-12-03 — 종전엔 지난 날짜면 무조건 내년).
-        try:
-            when = _roll_future(
-                date(today.year + (1 if "내년" in text else 0), month, day),
-                today, False, text, m.start(),
-            )
-        except ValueError:  # 2월 30일 등 — 종전처럼 문자열로 둔다
-            when = None
-        year = when.year if when else today.year
-        anchor = AnchorDate(label=label, date=f"{year}-{month:02d}-{day:02d}")
+        found: list[tuple[int, str, int, int]] = [
+            (fm.start(), fm.group(1), int(fm.group(2)), int(fm.group(3)))
+            for fm in _ANCHOR_FWD_RE.finditer(text)
+        ]
+        found += [
+            (fm.start(), fm.group(1), int(fm.group(2)), int(fm.group(3)))
+            for fm in _EXAM_DAY_FWD_RE.finditer(text)
+        ]
+        found += [
+            (rm.start(), rm.group(3), int(rm.group(1)), int(rm.group(2)))
+            for rm in _EXAM_DAY_REV_RE.finditer(text)
+        ]
+        # 시험 날 낱말이 먼저, 그 안에서는 질문에 나온 순서.
+        found.sort(key=lambda f: (f[1] not in EXAM_DAY_WORDS, f[0]))
+        anchors: list[AnchorDate] = []
+        for pos, label, month, day in found:
+            # 연도 미지정 날짜의 해는 C5b 와 같은 규칙(2026-12-03 — 종전엔 지난 날짜면 무조건 내년).
+            try:
+                when = _roll_future(
+                    date(today.year + (1 if "내년" in text else 0), month, day),
+                    today, False, text, pos,
+                )
+            except ValueError:  # 2월 30일 등 — 종전처럼 문자열로 둔다
+                when = None
+            year = when.year if when else today.year
+            iso = f"{year}-{month:02d}-{day:02d}"
+            if all(a.date != iso for a in anchors):
+                anchors.append(AnchorDate(label=label, date=iso))
         return TimeRange(
             type="anchor_based", granularity=Granularity.DAY,
-            anchor_dates=[anchor], urgency=urgency,
+            anchor_dates=anchors, urgency=urgency,
         ), TimeScope.DATE_LEVEL
 
     # C12 나이 기반(2026-07-23 확장 — 사용자 제시 나이대를 기준 창으로 풀이).
@@ -1948,6 +1988,35 @@ _TODAY_DATE_STATEMENT_RE = re.compile(
 )
 
 
+# 안 되고 있는 형편을 말한 배경 절의 시점어(2026-12-19 부동산 매매운 대조 dry-run: "올해 집이 안
+# 팔리는데 언제 팔릴까요?"의 질문 기간이 올해로 고정돼, '언제'를 올해 안에서만 찾았다). '올해'는
+# 지금까지 안 된 기간을 말한 것이고 묻는 때는 그 뒤다. 조건: 시점어(올해·이번 달) + 부정(안·못)
+# 용언 + 이어 주는 어미(는데·서·지만·네·면) + 뒤에 '언제'. '올해 안에 언제'(안=범위)·'올해
+# 이직하려는데 언제가 좋을까요'(부정 없음)는 해당하지 않는다. 붙여 쓴 부정('안되는데')은 흔한
+# 용언 머리만 받는다('안정되는데'를 부정으로 읽지 않기 위해).
+_BACKGROUND_NEG_TIME_RE = re.compile(
+    r"(?P<t>올해|금년|이번\s*해|이번\s*달|이달)(?:에는|에도|는|은|도|엔|에)?(?=\s)"
+    r"(?P<body>[^.?!\n,]{0,24}?(?<![가-힣])"
+    r"(?:(?:안|못)\s+(?!에\b)[가-힣]|안(?=팔|되|돼|나가|구해|풀리|잡히|생기|들어)|못(?=팔|구하|찾|하고|했))"
+    r"[가-힣 ]{0,12}?(?:는데|은데|인데|서|지만|네요|네|면))"
+    r"(?=[^.?!\n]{0,30}언제)"
+)
+
+
+def strip_background_negative_time(text: str) -> str:
+    """안 되고 있는 형편을 말한 배경 절에서 시점어만 지운 본문(자릿수 보존).
+
+    "올해 집이 안 팔리는데 언제 팔릴까요?" → "   집이 안 팔리는데 언제 팔릴까요?". 조건에 맞지
+    않으면 원문을 그대로 돌려준다.
+    """
+    def _blank(m: re.Match[str]) -> str:
+        whole = m.group(0)
+        head_len = m.start("body") - m.start()
+        return " " * head_len + whole[head_len:]
+
+    return _BACKGROUND_NEG_TIME_RE.sub(_blank, text)
+
+
 # 명절 앵커(2026-09-17 실로그: "추석 전에 들어올까 아니면 추석 후에" — 추석이 시점으로 파싱되지
 # 않아 월운으로만 답했다). 음력 명절은 음력→양력 변환(캘린더 규칙, 명리 계산 아님). '설'은
 # '설명·설득' 오탐을 막기 위해 명절 문맥 접미가 있을 때만 잡는다.
@@ -2038,6 +2107,9 @@ def parse_time_with_constraints(
         _r_tr, _ = parse_time(_residual, today, birth_year, current_month_label, sunday_week)
         if _r_tr is not None or holiday_anchor(_residual, today) is not None:
             text = _residual
+    # 배경 절의 시점어('올해 집이 안 팔리는데 언제 …')는 묻는 때가 아니다 — 지우고 읽는다. 다른
+    # 시점이 없으면 시점 미확정(개방형 '언제')이 된다.
+    text = strip_background_negative_time(text)
     tr, scope = parse_time(text, today, birth_year, current_month_label, sunday_week)
     tr, scope = _attach_holiday_anchor(text, today, tr, scope)
     items = extract_time_constraints(text, today)

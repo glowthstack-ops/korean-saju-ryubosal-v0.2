@@ -6,7 +6,11 @@
 식신 대운"을 좋은 순서로 읽었다. 나이 구간은 데굴님 지정(2026-12-02): "공부할 나이는 대운 시작
 나이부터 30세까지고(대학원 때문에), 취직나이는 20세부터 65세까지, 아이키울 나이는 빠르면 20세부터
 긴한데 요샌 많이들 늦어서 30대 중반부터 시작되기도 해." 아이 기르기 구간의 끝과 겹침 하한(5년)은
-사전에 적은 구현 값이다.
+사전에 적은 구현 값이다. 2026-12-19(합격운 영상 대조, doc/v2_2/EXTERNAL_TEXT_GAP_EXAM_LUCK_VIDEO.md,
+데굴님 "8은 넣는게 나을 것 같아"): 공부할 나이 × 식상·재성·비겁 대운 줄(`study_outside`)을 더했다 —
+대운이 '공부 판인지 다른 데로 마음이 가는 판인지'를 말한다. 한 항목이 세 십성군을 함께 보며
+(`extraGroups`), 같은 대운에 인성이 함께 있으면 내지 않는다(`unlessGroup` — 공부 줄과 엇갈린 말을
+한 대운에 싣지 않는다).
 
 ② 세운 천간이 넘어가는 해 — 세운 천간은 두 해씩 같은 오행이고(甲乙·丙丁·戊己·庚辛·壬癸), 일간
 기준 십성군은 비겁→식상→재성→관성→인성 순으로 넘어간다. 상담자가 그 넘어감을 마음의 변화로 푼 세
@@ -57,16 +61,21 @@ def _group_absent(result: ManseV2Result, group: str) -> bool:
     return group_visible_counts(result).get(group, 0) == 0
 
 
-def daewoon_life_stage_lines(result: ManseV2Result, start_year: int, end_year: int) -> list[str]:
+def daewoon_life_stage_lines(
+    result: ManseV2Result, start_year: int, end_year: int,
+    *, only: frozenset[str] | None = None,
+) -> list[str]:
     """[start_year, end_year] 와 겹치는 대운 가운데 나이대와 십성군이 맞물리는 대운마다 1줄.
 
-    공부할 나이 × 인성 대운, 일할 나이 × 관성 대운, 아이 기를 나이 × 식상 대운. 대운의 천간 또는
-    지지 본기 십성이 그 군이고, 대운 10년 가운데 사전의 겹침 하한(년) 이상이 나이 구간 안에 들 때만
-    줄을 낸다. 맞물리지 않는 대운에 대해서는 아무 줄도 내지 않는다(어긋남을 말하지 않는다).
+    공부할 나이 × 인성 대운, 공부할 나이 × 식상·재성·비겁 대운(인성이 함께 없을 때), 일할 나이 ×
+    관성 대운, 아이 기를 나이 × 식상 대운. 대운의 천간 또는 지지 본기 십성이 그 군이고, 대운 10년
+    가운데 사전의 겹침 하한(년) 이상이 나이 구간 안에 들 때만 줄을 낸다. 맞물리지 않는 대운에
+    대해서는 아무 줄도 내지 않는다(어긋남을 말하지 않는다).
 
     Args:
         result: 대운표가 있는 만세 결과.
         start_year, end_year: 질문·페이지 창(연, 양끝 포함).
+        only: 이 id 의 항목만 본다(None 이면 전부) — 시험·공부 질문은 공부 항목만 싣는다.
 
     Returns:
         머리말 + 나이대 항목마다 1줄(해당 대운이 없거나 플래그가 꺼져 있으면 빈 목록).
@@ -94,8 +103,14 @@ def daewoon_life_stage_lines(result: ManseV2Result, start_year: int, end_year: i
             if god
         ]
         for item in stage["items"]:
-            hit = [f"{side} {god}" for side, god in sides if _GROUP_OF.get(god) == item["group"]]
+            if only is not None and item["id"] not in only:
+                continue
+            groups = {item["group"], *item.get("extraGroups", [])}
+            hit = [f"{side} {god}" for side, god in sides if _GROUP_OF.get(god) in groups]
             if not hit:
+                continue
+            unless = item.get("unlessGroup")
+            if unless and any(_GROUP_OF.get(god) == unless for _side, god in sides):
                 continue
             lo = first_age if item.get("ageFrom") is None else int(item["ageFrom"])
             ov_lo, ov_hi = max(a0, lo), min(a1, int(item["ageTo"]))
@@ -158,4 +173,7 @@ def year_stem_shift_line(day_master: str, year: int, *, scope: str = CHAT_YEAR_S
     return str(shift["ahead"]).format(next_year=year + 1, cur=cur, next=nxt, body=pair["ahead"])
 
 
-__all__ = ["daewoon_life_stage_lines", "year_stem_shift_line"]
+#: 공부할 나이의 대운 항목 — 시험·공부 질문에 싣는 묶음.
+STUDY_STAGE_IDS: frozenset[str] = frozenset({"study", "study_outside"})
+
+__all__ = ["STUDY_STAGE_IDS", "daewoon_life_stage_lines", "year_stem_shift_line"]

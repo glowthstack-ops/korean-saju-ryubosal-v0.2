@@ -363,6 +363,11 @@ class IntentJson(BaseModel):
     # 키. 채팅은 [해외 근무 신호](이동×직업 동시 활성화) 블록과 해석 규칙을 붙인다.
     # SSOT = overseas_work.
     overseas_work: str | None = None
+    # 부동산 거래 방향(2026-12-19 부동산 매매운 영상 대조) — 'sell'(매도·양도)|'buy'(매수·장만)|
+    # 'both'(둘 다 말했거나 '매매'만 말함). 부동산·점포 거래 질문이 아니면 None. 채팅은 이 칸으로
+    # 같은 영역 후보에서 직업 사건(이직·승진 등)을 빼고, [부동산 매매 결] 블록 머리에 방향을 적는다.
+    # 점수·판정에는 쓰지 않는다. 판정 SSOT = query_parser.real_estate_deal_side.
+    real_estate_deal: str | None = None
 
     constraints: Constraints = Field(default_factory=Constraints)
     output: OutputStyle = Field(default_factory=OutputStyle)

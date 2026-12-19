@@ -32,6 +32,9 @@ src/dictionaries/
     marital_counsel_text.json # 부부·이혼 상담 영상 대조 — 부부 운 결(관성×겁재·배우자궁 충)·본인 대운 전환·일간 실행 결·만난 해의 운·두 사람 대운 방향·천간 합·일간 상생 다섯 쌍(20항목, 2026-12-18, 서술 전용)
     health_element_signs_text.json # 오행 상태별 몸의 신호 — 오행 5 × 과다·부족 문구 10 + 오행별 돌봄(음식·습관) 5(2026-12-18, 서술 전용)
     stage_motion_text.json    # 대운 활동 방향 — 12운성 높이(−1~+1)·쪽(밖/안)·쪽×흐름 네 칸·직전 대운 대비 변화 문구·블록 머리말(2026-12-17, 서술·그래프 전용)
+    exam_caution_lens.json    # 시험운 주의 신호 — 세운 십성(상관·편재·비견)·12운성(목욕·병·절)·원국 지지와의 형·충·파 3항목 + 공통 문장(2026-12-19, 서술 전용)
+    real_estate_deal_lens.json # 부동산 매매 결 — 인성 운 바탕 2·그 안에 드는 운 7·원국 쪽 4·원국 자리와의 만남 5·충 2, 20항목 + 명의자 안내·읽는 법·섞임 안내(2026-12-19, 서술 전용)
+    study_structure.json      # 원국 공부 구조 — 월지 4(인성 투간·인성 미투간·편재/상관·비견)·연주 2(인성·약한 자리) 6항목(2026-12-19, 서술 전용)
     luck_phase_text.json      # 운의 단계 문구 — 대운과 나이대(공부·일자리·아이 기르기 × 인성·관성·식상 대운, 나이 구간은 데굴님 지정)·세운 천간이 넘어가는 해 세 쌍(2026-12-02)
     pair_bank.json            # 두 사람 사이 한마디 — 두 명식을 나란히 놓았을 때의 결(두 일간·음양·일지끼리·띠끼리·오행·십성군 조합), 궁합 블록 끝에 곁들이는 재료(2026-12-01 4차)
     element_traits.json       # 오행 5종 많음·표면에 없음 장면·권하는 행동·대하는 법·놀림 + 읽는 법(principle) — 타고난 치우침의 성향 서술(용신 보완 행동과 대상이 다름, 2026-11-30)
@@ -537,6 +540,32 @@ compiled/
 - lint: 5 id 정확 커버리지(순서 포함), 당락·단정·부재 선언 어휘 금지(`_AXIS_LENS_BANNED` 공용). 전부 reviewed:false.
 - 함께 바뀐 사전: `event_engine/exam_outcome_patterns.json` — 식신+편재 합격 쌍(`EXAM_PASS_식신생재_편`) 삭제(불합격 패턴으로 옮기지 않음) · 편관+편인 쌍(`EXAM_PASS_살인상생_편`) 0.15 → 0.25. 결과 유불리·'합격 기류 있음' 표지에만 닿고 사건 점수·순위는 불변.
 - 검증 픽스처: 1980-11-22 09:40 남(己 일간 — 2027 관대지) · 1993-08-01 14:30 여(甲 일간 — 상관+정재·천을귀인) · 1981-02-12 06:30 남(辛 일간 — 편관+편인) · 1969-12-13 02:30 남(壬 일간 — 형태 없음). 테스트 `test_exam_year_lecture_20261205`.
+- 2026-12-19(EXTERNAL_TEXT_GAP_EXAM_LUCK_VIDEO.md): 1.1.0 — 5 → 6항목. `natal_insashin`(일지가 寅·巳·申이고 세운 지지가 寅·巳·申 — 국가고시처럼 문턱이 높은 시험) 추가. `judge_year(..., day_branch=)` 가 일지를 받을 때만 본다.
+- 2026-12-19 후속(데굴님 "3번의 유리 12운성은 검토후 채택하는게 맞을 것 같네"): 1.2.0 — 6 → 7항목. `stage_strong`(세운 지지가 일간의 건록·제왕·장생이고 세운 천간·지지 본기에 상관·편재·비견이 없음) 추가. 검토 결과(연 단위 확정 22·미발생 51: 관대·건록·제왕·장생 32% vs 31%로 가르는 힘 없음, 건록지는 열 일간 중 여덟에서 지지 본기 비견 — 불리 십성과 겹침)에 따라 표지·점수에는 쓰지 않고 서술 줄로만 싣는다. 항목 순서: `officer_seal_jeong` · `officer_seal_pyeon` · `output_wealth` · `stage_gwandae` · `stage_strong` · `noble_cheoneul` · `natal_insashin`.
+- 2026-12-19 두 번째 합격운 강의 대조(`EXTERNAL_TEXT_GAP_EXAM_GEOK_LECTURE.md`, 데굴님 "그래 진행해"): 1.3.0 — 7 → 10항목. `natal_seal_hurt`(원국에 정인·정관이 모두 드러남 × 세운 상관) · `natal_killseal_food`(원국에 편인·편관이 모두 드러남 × 세운 식신) · `root_weak`(편관 계열 줄 `officer_seal_pyeon`·`natal_killseal_food` 가 선 해 + 일간의 뿌리 없음 — 붙은 뒤의 부담). `judge_year(..., natal_gods=, rooted=)` · `natal_visible_gods`(천간 + 지지 본기, 일간 제외) · `day_master_rooted`(기존 통근 판정 — 원국 지지 본기·중기에 일간과 같은 오행). 발화율: 5.1% · 4.5% · 1.7%(뿌리 없는 명식 17.0%). 격별 상신 운·원국 글자 + 운 글자 짝은 측정에서 가르는 힘이 없어 표지·점수 미반영.
+
+### interpretations/real_estate_deal_lens.json — 부동산 매매 결 층 (2026-12-19 데굴님 결정)
+
+- 대조 문서 `doc/v2_2/EXTERNAL_TEXT_GAP_REAL_ESTATE_DEAL_VIDEO.md`. 결정: "그래 제안대로 진행할께". 서술 전용(점수·순위·시기·사건 후보 선별 불변).
+- `RealEstateDealLensFile`: `ownerNote`(명의자 기준 안내) · `readingNote`(운은 끌림이지 결과가 정해진 때가 아님) · `mixedNote`(천간·지지가 다르면 지지에 비중) + 20항목(id 정확 커버리지·순서 포함 — `dictionaries.REAL_ESTATE_DEAL_LENS_IDS`): 바탕 `base_daewoon_seal` · `base_sewoon_seal` / 그 안에 드는 운 `unit_seal` · `unit_wealth` · `unit_food` · `unit_hurt` · `unit_officer` · `unit_peer_ok` · `unit_peer_hold` / 원국 쪽 `peer_excess` · `seal_excess` · `seal_role_good` · `seal_role_bad` / 원국 자리와의 만남 `palace_month` · `palace_day` · `palace_year` · `palace_hour` · `palace_hyeong` / 충 `wealth_clash` · `seal_clash`.
+- 항목 필드: `id` · `condition` · `text` · `basis` · `reviewed`.
+- `saju_engines.real_estate_deal_lens`: `deal_years`(해마다 바탕·세운 결·원국 자리와의 만남·월운) · `real_estate_deal_block`(채팅 말미) · `real_estate_deal_directive`(거래 방향·명의자 안내·읽는 법 — `owner_mention` 이 '○○ 명의'를 읽음) · `branch_meet_kind`(충 → 형 → 육합). 바탕(인성 대운·인성 세운)이 없는 해는 싣지 않고, 세운 해가 10개를 넘거나 바탕 있는 해가 없으면 블록 없음. 월운 줄은 질문이 한두 해일 때만(달·날을 짚었으면 그 달만). 형 주의 줄은 월지·일지에서만. 플래그 `SAJU_REAL_ESTATE_DEAL_LENS_ENABLED`(기본 true).
+- 입력 칸: `IntentJson.real_estate_deal`('sell'·'buy'·'both'·None — `query_parser.real_estate_deal_side`, 후속 턴 승계). 같은 칸으로 `context_reducer` 가 같은 영역 후보에서 직업 사건(계약·문서 제외)을 뺀다.
+- lint(`_lint_real_estate_deal_lens`): 20 id 정확 커버리지(순서 포함), 성사·시세 확정 어휘 금지(`_REAL_ESTATE_DEAL_BANNED` — 반드시·팔린다·안 팔린다·오른다·떨어진다·하지 마·절대·투기 …), `ownerNote` 에 '명의자', `readingNote` 에 '결과가 정해진 때가 아니'. 전부 reviewed:false.
+- 발화율(무작위 명식 400개 × 12해): 바탕 있는 해 59.5% · 그 가운데 원국 자리와 만나는 해 68.3% · 형 주의 줄 18.8% · 인성 충 10.0% · 재성 충 3.7%.
+- 리포트 미배선(부동산 거래 주제 섹션 없음). 테스트 `test_real_estate_deal_video_20261219`.
+- 1.0.1(같은 날): `base_sewoon_seal` 문구를 "대운과 상관없이 그 해에 문서 쪽 운이 드는 해"로 — 인성 대운 안의 인성 세운 해에도 '인성 대운이 아니어도'가 나오던 문장 교정.
+
+### interpretations/exam_caution_lens.json · study_structure.json — 시험운 주의 신호·원국 공부 구조 (2026-12-19 데굴님 결정)
+
+- 대조 문서 `doc/v2_2/EXTERNAL_TEXT_GAP_EXAM_LUCK_VIDEO.md`. 결정: "해당 위험을 고지하는게 맞을 것 같아. 위험하니 더 노력이 필요하다 식으로"·"나머지는 제안대로 진행할께". 둘 다 서술 전용(점수·합격 기류 표지·판정 불변).
+- `exam_caution_lens.json` — `ExamCautionLensFile`: `common`(불리 ≠ 떨어짐을 밝히는 공통 문장) + 3항목(id 정확 커버리지·순서 포함 — `dictionaries.EXAM_CAUTION_LENS_IDS`): `scatter_gods`(세운 천간·지지 본기에 상관·편재·비견) · `stage_low`(세운 지지 12운성 목욕·병·절, `textByeong` 덧말) · `branch_hit`(세운 지지 × 원국 지지 충·형·파 — 육합 쌍의 파 제외). 운의 공망은 싣지 않는다(공망 의미론과 충돌 — 데굴님 결정 2026-12-19). 1.0.2 — 상관은 원국에 정인이 드러나 있거나 같은 세운 기둥에 정인이 함께 들면 세지 않는다(두 번째 합격운 강의 대조, 엔진의 상관패인 패턴과 같은 조합).
+- `saju_engines.exam_caution_lens`: `branch_hit_kind` · `judge_year`(세운 한 기둥 → 성립한 id) · `exam_caution_years` · `exam_caution_block`(채팅 말미 — 학업 영역·`education_admission` + 학업 리포트 기간 섹션). 블록에는 **신호가 둘 이상 겹친 해만** 싣는다(`MIN_FACTORS = 2`, 데굴님 결정 2026-12-19 — 신호가 하나라도 선 해가 87.5%라 가르는 힘이 없다: 하나 39.7% · 둘 40.0% · 셋 7.8%, 둘 이상 47.8% — 상관 예외를 넣은 뒤에는 둘 이상 43.0%). 세운 해가 6개를 넘거나 그런 해가 없으면 블록 없음. 플래그 `SAJU_EXAM_CAUTION_LENS_ENABLED`(기본 true). 표기 조사는 지지의 읽는 소리를 따른다(`with_particle` — 申과·午와).
+- `study_structure.json` — `StudyStructureFile` 6항목(`dictionaries.STUDY_STRUCTURE_IDS`): `month_seal_tougan` · `month_seal_plain` · `month_wealth_output` · `month_peer` · `year_seal` · `year_weak`(`textByeong` 덧말). 투간은 격국 관례(월지 지장간 글자가 연·월·시 천간에 있음, 일간 제외).
+- `saju_engines.study_structure`: `judge` · `study_structure_block`(채팅 구조 블록 — 학업 영역·`education_admission` + 학업 리포트 C-02). 플래그 `SAJU_STUDY_STRUCTURE_ENABLED`(기본 true).
+- lint(`_lint_exam_caution_lens`·`_lint_study_structure`): id 정확 커버리지(순서 포함), 당락 확정·낙인 어휘 금지(`_EXAM_RISK_BANNED` — 반드시·불합격·탈락·떨어질 것·당락·공부를 못 …), 주의 신호 공통 문장이 "뜻이 아니다"를 밝히는지. 전부 reviewed:false.
+- 함께 바뀐 사전: `event_engine/exam_outcome_patterns.json` — `EXAM_PASS_식신제살`(식신+편관, +0.15) 추가 · `EXAM_FAIL_도식` 에 `exclude_events: ["education_admission"]`(패턴별 제외 사건 필드 신설 — 입학·시험 사건에서만 쓰지 않음) / `interpretations/luck_phase_text.json` 1.1.0 — `daewoonLifeStage` 3 → 4항목(`study_outside`: 공부할 나이 8~30세 × 식상·재성·비겁 대운, `extraGroups`·`unlessGroup` 필드 신설).
+- 검증 픽스처: 2004-05-17 10:30 남(甲申·己巳·丙申·癸巳 — 영상 사례). 테스트 `test_exam_luck_video_20261219`.
 
 ### interpretations/year_sinsal_text.json — 세운 12신살 결 층 (2026-11-21 데굴님 결정)
 

@@ -1,7 +1,7 @@
 {
   "schema": "exam_outcome_patterns.v1",
   "reviewed": false,
-  "purpose": "시험·합격·취업에 '합격 기류'가 있는지를 정하는 십성 구조 패턴(career_mobility 자료 9-3·9-4). 사건 형성도(activation)는 바꾸지 않고 favorability 채널(fav_adj)만 반영한다 — '합격 신호가 떠도 결과는 별개'(자료 0·16장, 절대원칙 3·4). 그 시점 운 십성(transit present_gods)에 패턴 쌍이 모두 있으면 성립. 2026-11-11 데굴님 결정: 합격 기류는 '있다'만 말한다 — 합·불 패턴의 합이 양수일 때만 가산·표지하고, 0 이하이면 아무것도 하지 않는다('관련 신호 없음'이지 불합격 위험이 아님). fail_patterns 는 pass_patterns 를 상쇄하는 데만 쓰인다. 2026-11-20 데굴님 결정: 승진(promotion)을 대상 사건에 넣는다 — 승진 후보에도 같은 패턴으로 '합격 기류 있음' 표지와 favorability 가산을 붙인다(사건 형성도·순위 불변). 승진 이력 표본은 원장 확정 1건·미발생 31칸뿐이라 변별력은 확인되지 않았다(doc/v2_2/EXTERNAL_TEXT_GAP_POSITION_SEAL_VIDEO.md §8). 2026-12-05 데굴님 결정(일간×세운 합격운 강의 대조, doc/v2_2/EXTERNAL_TEXT_GAP_EXAM_YEAR_LECTURE.md): ① 식신+편재 쌍(EXAM_PASS_식신생재_편)을 합격 패턴에서 뺐다 — 식신+편재는 시험으로 붙는 합격에 불리하게 읽는다(작품·공모형은 서술층 exam_form_lens 가 맡는다). 불합격 패턴으로 옮기지는 않았다. ② 편관+편인 쌍을 0.15 → 0.25 로 올렸다 — 정인+정관과 함께 가장 위로 읽는 살인상생이다.",
+  "purpose": "시험·합격·취업에 '합격 기류'가 있는지를 정하는 십성 구조 패턴(career_mobility 자료 9-3·9-4). 사건 형성도(activation)는 바꾸지 않고 favorability 채널(fav_adj)만 반영한다 — '합격 신호가 떠도 결과는 별개'(자료 0·16장, 절대원칙 3·4). 그 시점 운 십성(transit present_gods)에 패턴 쌍이 모두 있으면 성립. 2026-11-11 데굴님 결정: 합격 기류는 '있다'만 말한다 — 합·불 패턴의 합이 양수일 때만 가산·표지하고, 0 이하이면 아무것도 하지 않는다('관련 신호 없음'이지 불합격 위험이 아님). fail_patterns 는 pass_patterns 를 상쇄하는 데만 쓰인다. 2026-11-20 데굴님 결정: 승진(promotion)을 대상 사건에 넣는다 — 승진 후보에도 같은 패턴으로 '합격 기류 있음' 표지와 favorability 가산을 붙인다(사건 형성도·순위 불변). 승진 이력 표본은 원장 확정 1건·미발생 31칸뿐이라 변별력은 확인되지 않았다(doc/v2_2/EXTERNAL_TEXT_GAP_POSITION_SEAL_VIDEO.md §8). 2026-12-05 데굴님 결정(일간×세운 합격운 강의 대조, doc/v2_2/EXTERNAL_TEXT_GAP_EXAM_YEAR_LECTURE.md): ① 식신+편재 쌍(EXAM_PASS_식신생재_편)을 합격 패턴에서 뺐다 — 식신+편재는 시험으로 붙는 합격에 불리하게 읽는다(작품·공모형은 서술층 exam_form_lens 가 맡는다). 불합격 패턴으로 옮기지는 않았다. ② 편관+편인 쌍을 0.15 → 0.25 로 올렸다 — 정인+정관과 함께 가장 위로 읽는 살인상생이다. 2026-12-19 데굴님 결정(합격운 영상 대조, doc/v2_2/EXTERNAL_TEXT_GAP_EXAM_LUCK_VIDEO.md): ① 식신+편관 쌍(EXAM_PASS_식신제살)을 합격 패턴에 넣었다 — 강의가 시험운에 유리한 조합으로 꼽은 네 번째 쌍이다(식신+정재와 같은 값). ② 편인+식신(EXAM_FAIL_도식)은 입학·시험 합격 후보(education_admission)에는 상쇄로 쓰지 않는다(exclude_events) — 수험생에게는 편인이 식신을 잡는 모양을 집중에 유리하게 읽는다. 취업·승진 후보에는 종전대로 상쇄한다.",
   "target_events": ["education_admission", "job_gain", "promotion"],
   "fav_adj_cap": 0.5,
   "pass_patterns": [
@@ -10,7 +10,8 @@
     {"id": "EXAM_PASS_살인상생_편", "pattern": "편관편인", "ten_gods": ["QISHA", "PIANYIN"], "fav_delta": 0.25, "note": "편관을 편인이 받아 합격으로 잇는 살인상생 — 특수 직렬·전문 분야에 더 맞음(2026-12-05: 0.15 → 0.25, 편관+정인과 같은 값)"},
     {"id": "EXAM_PASS_재생관", "pattern": "재생관", "ten_gods": ["ZHENGCAI", "ZHENGGUAN"], "fav_delta": 0.2, "note": "재성이 관성을 생해 직책·합격이 공식화"},
     {"id": "EXAM_PASS_상관패인", "pattern": "상관패인", "ten_gods": ["SHANGGUAN", "ZHENGYIN"], "fav_delta": 0.2, "note": "정인이 상관의 일탈을 다스려 합격으로 수렴"},
-    {"id": "EXAM_PASS_식신생재", "pattern": "식신생재정", "ten_gods": ["SHISHEN", "ZHENGCAI"], "fav_delta": 0.15, "note": "준비된 실력(식신)이 성과(재성)로 연결"}
+    {"id": "EXAM_PASS_식신생재", "pattern": "식신생재정", "ten_gods": ["SHISHEN", "ZHENGCAI"], "fav_delta": 0.15, "note": "준비된 실력(식신)이 성과(재성)로 연결"},
+    {"id": "EXAM_PASS_식신제살", "pattern": "식신제살", "ten_gods": ["SHISHEN", "QISHA"], "fav_delta": 0.15, "note": "준비된 실력(식신)으로 시험의 압박(편관)을 다스리는 모양 — 시험운에 유리한 조합(2026-12-19 추가, 식신+정재와 같은 값)"}
   ],
   "fail_patterns": [
     {"id": "EXAM_FAIL_상관견관", "pattern": "상관견관", "ten_gods": ["SHANGGUAN", "ZHENGGUAN"], "fav_delta": -0.3, "note": "상관이 정관(합격 자리)을 깨 불합격·탈락 위험"},
@@ -18,7 +19,7 @@
     {"id": "EXAM_FAIL_재극인_편", "pattern": "재극인편", "ten_gods": ["PIANCAI", "ZHENGYIN"], "fav_delta": -0.25, "note": "편재가 정인을 극해 합격 문서·인정 기운 약화"},
     {"id": "EXAM_FAIL_비겁쟁재_겁", "pattern": "비겁쟁재겁", "ten_gods": ["JIECAI", "ZHENGCAI"], "fav_delta": -0.22, "note": "겁재가 결과(재성)를 다투어 경쟁자에게 자리를 뺏김"},
     {"id": "EXAM_FAIL_비겁쟁재_비", "pattern": "비겁쟁재비", "ten_gods": ["BIJIAN", "ZHENGCAI"], "fav_delta": -0.2, "note": "비견 경쟁 가중으로 결과 확보가 어려움"},
-    {"id": "EXAM_FAIL_도식", "pattern": "도식", "ten_gods": ["PIANYIN", "SHISHEN"], "fav_delta": -0.2, "note": "편인이 식신을 도식(효신탈식)해 실력 발휘·결과가 막힘"},
+    {"id": "EXAM_FAIL_도식", "pattern": "도식", "ten_gods": ["PIANYIN", "SHISHEN"], "fav_delta": -0.2, "exclude_events": ["education_admission"], "note": "편인이 식신을 도식(효신탈식)해 실력 발휘·결과가 막힘 — 입학·시험 합격 후보에는 쓰지 않는다(2026-12-19: 수험생에게는 딴 데로 새는 마음을 잡아 집중에 유리하게 읽는다)"},
     {"id": "EXAM_FAIL_재자약살", "pattern": "재자약살", "ten_gods": ["PIANCAI", "QISHA"], "fav_delta": -0.15, "note": "재가 편관을 키워 압박만 가중, 합격 안정성 저하"}
   ]
 }

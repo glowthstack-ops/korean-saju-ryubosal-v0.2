@@ -252,6 +252,7 @@ from saju_engines.structure_patterns import (
     detect_structure_patterns,
     select_llm_patterns,
 )
+from saju_engines.study_structure import study_structure_block
 from saju_engines.task_procedures import TASK_PACKS, procedure_reference_block
 from saju_engines.ten_god_label_audit import audit_ten_god_labels, facts_from_pillars
 from saju_engines.topic_builder import MODULES as _TOPIC_MODULES
@@ -2011,6 +2012,20 @@ class _ReportData:
             return []
         periods = [(lb, self._ganji_by_label.get(lb, "")) for lb in sorted(set(labels))]
         return exam_form_block(self.result, periods)
+
+    def exam_caution_lines(self, labels: list[str]) -> list[str]:
+        """시험운 주의 신호 블록 — 채팅 말미와 같은 엔진 함수(2026-12-19 합격운 영상 대조).
+
+        섹션 후보 기간의 세운 글자가 시험운에 불리하게 읽히는 해(십성 상관·편재·비견, 12운성
+        목욕·병·절, 원국 지지와의 형·충·파)를 알리고 더 챙길 것을 말한다. 플래그 OFF·라벨 없음·
+        선 신호 없음이면 빈 목록. 서술 전용(점수·합격 기류 표지·판정 불변).
+        """
+        from saju_engines.exam_caution_lens import exam_caution_block
+
+        if not period_v2_config.EXAM_CAUTION_LENS_ENABLED or not labels:
+            return []
+        periods = [(lb, self._ganji_by_label.get(lb, "")) for lb in sorted(set(labels))]
+        return exam_caution_block(self.result, periods)
 
     def season_fortune_lines(self, labels: list[str]) -> list[str]:
         """계절 길흉 구간 참고 줄 — 채팅 창 블록과 같은 엔진 함수(2026-11-18).
@@ -4990,6 +5005,11 @@ def build_section_context(
         _exam_stage = exam_stage_trait_lines(data.result)
         if _exam_stage:
             lines += ["", *_exam_stage]
+        # 원국 공부 구조(2026-12-19 합격운 영상 대조, 채팅과 같은 블록) — 월지·연주로 보는 공부와의
+        # 거리. 플래그 OFF·성립 항목 없음이면 미주입.
+        _study = study_structure_block(data.result)
+        if _study:
+            lines += ["", *_study]
     # 합격 기류 표지 읽는 법(2026-11-11 데굴님) — 학업 주제의 요약·기간 섹션(후보 줄이 실리는 곳).
     # '합격 기류 있음' 표지가 없는 기간은 관련 신호 없음이지 불합격 위험이 아니다.
     if spec.topic == "education" and sid in _EXAM_CURRENT_RULE_SECTIONS:
@@ -5334,6 +5354,10 @@ def build_section_context(
             _exam_form = data.exam_form_lines(_role_labels)
             if _exam_form:
                 lines += ["", *_exam_form]
+            # 시험운 주의 신호(2026-12-19) — 같은 기간의 세운 글자가 불리하게 읽히는 해.
+            _exam_caution = data.exam_caution_lines(_role_labels)
+            if _exam_caution:
+                lines += ["", *_exam_caution]
         # 재물 섹션 — 원국 횡재 그릇(운 분리 잠재구조) 표면화(Phase 1).
         if sid in _WEALTH_CAPACITY_SECTIONS:
             # 재물 창고 갖춤 줄이 위 블록에 이미 실렸으면 되풀이하지 않는다.

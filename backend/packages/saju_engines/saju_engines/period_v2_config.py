@@ -196,6 +196,30 @@ EXAM_FORM_LENS_ENABLED: bool = (
     os.environ.get("SAJU_EXAM_FORM_LENS_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 시험운 주의 신호 층(2026-12-19 데굴님 "해당 위험을 고지하는게 맞을 것 같아. 위험하니 더 노력이
+# 필요하다 식으로" — 합격운 영상 대조) — 그 해 세운의 십성(상관·편재·비견)·지지 12운성(목욕·병·
+# 절)·원국 지지와의 형·충·파로 시험운에 불리하게 읽는 해를 알리고 더 챙길 것을 말한다. 시험·학업
+# 질문과 학업 리포트 기간 섹션에 싣는다. 서술 전용(점수·합격 기류 표지·판정 불변), 기본 ON.
+# 'false'면 미노출.
+EXAM_CAUTION_LENS_ENABLED: bool = (
+    os.environ.get("SAJU_EXAM_CAUTION_LENS_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 원국 공부 구조 층(2026-12-19 데굴님 "제안대로 진행" — 합격운 영상 대조) — 월지(본기 십성·지장간
+# 투간)와 연주(인성·연지 12운성·공망)로 '공부라는 길로 풀리는 구조인가'를 시험·학업 질문과 학업
+# 리포트 원국 섹션에 싣는다. 서술 전용(점수·판정 불변), 기본 ON. 'false'면 미노출.
+STUDY_STRUCTURE_ENABLED: bool = (
+    os.environ.get("SAJU_STUDY_STRUCTURE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 부동산 매매 결 층(2026-12-19 데굴님 "그래 제안대로 진행할께" — 부동산 매매운 영상 대조) — 부동산
+# 거래 질문에 거래 방향·명의자 안내 지시문과, 인성 운을 바탕으로 그 안에 드는 운의 십성·원국
+# 자리와의 만남으로 본 [부동산 매매 결] 블록을 싣는다. 서술 전용(점수·사건 후보 선별 불변), 기본 ON.
+# 'false'면 미노출.
+REAL_ESTATE_DEAL_LENS_ENABLED: bool = (
+    os.environ.get("SAJU_REAL_ESTATE_DEAL_LENS_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 세운 12신살 결 층(2026-11-21 데굴님 "권고대로 진행") — 그 해 세운 지지가 띠(연지)·일지 삼합국에서
 # 놓인 12신살의 결(장면·태도)을 연 총운·연 단위 질문·한해 리포트 세운 블록에 싣는다. 서술 전용
 # (점수·판정 불변), 기본 ON(문구·기능층은 노출해야 감수 가능). 'false'면 미노출.
@@ -479,6 +503,9 @@ def active_versions() -> dict[str, str | bool]:
         "natal_luck_role_block_enabled": NATAL_LUCK_ROLE_BLOCK_ENABLED,
         "axis_lens_block_enabled": AXIS_LENS_BLOCK_ENABLED,
         "exam_form_lens_enabled": EXAM_FORM_LENS_ENABLED,
+        "exam_caution_lens_enabled": EXAM_CAUTION_LENS_ENABLED,
+        "study_structure_enabled": STUDY_STRUCTURE_ENABLED,
+        "real_estate_deal_lens_enabled": REAL_ESTATE_DEAL_LENS_ENABLED,
         "year_sinsal_flow_enabled": YEAR_SINSAL_FLOW_ENABLED,
         "entry_tenure_note_enabled": ENTRY_TENURE_NOTE_ENABLED,
         "invest_month_advice_enabled": INVEST_MONTH_ADVICE_ENABLED,

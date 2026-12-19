@@ -1365,6 +1365,16 @@ def domain_family_keys(graph_scope: Iterable[object]) -> set[str]:
     return family
 
 
+def real_estate_unrelated_keys() -> frozenset[str]:
+    """부동산 거래 질문에서 '같은 영역'으로 치지 않는 직업 사건 키.
+
+    계약·문서(contract_document)가 분류상 직업 영역이라, 부동산 매매 질문에 이직·승진·창업 후보가
+    '같은 영역 다른 사건'으로 실렸다(2026-12-19 dry-run: "내년에 집 팔 수 있을까요?" → 이직·직업
+    변화). 부동산 거래에서 계약·문서는 직업 사건이 아니므로 직업 계열에서 계약·문서만 남기고 뺀다.
+    """
+    return frozenset(_DOMAIN_EVENT_KEYS["career"] - {"contract_document"})
+
+
 #: 같은 영역 관계 후보 해석 틀 — 교제 상태별(2026-10-27 데굴님 '권장대로 진행'). 새 인연 자체
 #: 점수는 일지 궁위 가산이 없어 관계 진전 신호보다 낮게 잡히는 사각이 있어(부록 A-3 #2, 미측정),
 #: 새 인연 점수 하나로 첫 판정을 내리지 않게 관계 진전 신호를 교제 상태에 맞춰 읽게 한다.
@@ -1561,6 +1571,8 @@ def family_extra_candidates(
     period_end: str | None,
     month_bounds: dict[str, tuple[str, str]] | None = None,
     cap: int = PERIOD_OTHER_SIGNAL_CAP,
+    *,
+    real_estate_deal: bool = False,
 ) -> list[EventCandidate]:
     """같은 영역 다른 사건 후보(2026-10-27 데굴님 "일정 점수가 넘는 모든 사건을 표시").
 
@@ -1569,6 +1581,10 @@ def family_extra_candidates(
     두고, 같은 영역 계열의 다른 사건 중 '가능성이 높습니다'(70) 이상을 별도 목록으로 고른다 —
     진입 시기 두 칸·상담 결론 판정이 질문 사건 후보만 읽는 계약을 지키기 위해 섞지 않는다.
 
+    Args:
+        real_estate_deal: 부동산 거래 질문이면 True — 직업 사건 키(이직·승진·창업 등)를 같은 영역
+            후보에서 뺀다(`real_estate_unrelated_keys`).
+
     Returns:
         점수순 상위 `cap`건(사건 키·기간 조합 중복 없음). 계열 확장이 없으면 빈 목록.
     """
@@ -1576,6 +1592,8 @@ def family_extra_candidates(
         return []
     asked = {_key_value(k) for k in graph_scope}
     extra_keys = domain_family_keys(graph_scope) - asked
+    if real_estate_deal:
+        extra_keys -= real_estate_unrelated_keys()
     if not extra_keys:
         return []
     best: dict[tuple[str, str], EventCandidate] = {}
@@ -1606,10 +1624,16 @@ def period_other_signal_lines(
     period_end: str | None,
     ganji: dict[str, str],
     month_bounds: dict[str, tuple[str, str]] | None = None,
+    *,
+    real_estate_deal: bool = False,
 ) -> list[str]:
     """같은 기간 다른 영역 강신호 줄(2026-10-27) — 질문 영역 밖 '가능성이 높습니다' 이상.
 
     사건 키별 최고 1건만 남긴다.
+
+    Args:
+        real_estate_deal: 부동산 거래 질문이면 True — 직업 사건을 '같은 영역'이 아니라 '다른 영역'
+            으로 다룬다(계약·문서가 분류상 직업 영역이라 생기던 혼선, 2026-12-19).
 
     Returns:
         '취업·합격 @ 2027-02(壬寅) — 신호가 매우 강합니다' 형태,
@@ -1621,6 +1645,13 @@ def period_other_signal_lines(
     asked_domains = {
         d for k in graph_scope if (d := _EVENT_DOMAIN_BY_KEY.get(_key_value(k)))
     }
+    if real_estate_deal:
+        family -= real_estate_unrelated_keys()
+        asked_domains = {
+            d for k in graph_scope
+            if _key_value(k) != "contract_document"
+            and (d := _EVENT_DOMAIN_BY_KEY.get(_key_value(k)))
+        }
     best: dict[str, EventCandidate] = {}
     for c in candidates:
         key = _key_value(c.event_key)
@@ -2212,11 +2243,17 @@ def build_reference_frame(
     # 대운 단위 질문(start/end 없음)은 chat_service 가 채운 라벨로 창을 밝힌다(2026-10-30 점검:
     # '지금 대운은 어때요?'가 '시점이 명시되지 않았다'로 표기되던 결함).
     _label = intent.time_range.label_ko if intent.time_range is not None else None
+    # 일정 앵커 질문("11월 14일이 수능이고 발표는 12월 6일")은 말한 날을 그대로 밝힌다(2026-12-19 —
+    # 날짜를 말했는데 '시점이 명시되지 않았다'로 표기되던 결함). 첫 앵커가 기준 날이다.
+    _anchors = intent.time_range.anchor_dates if intent.time_range is not None else []
     note = (
         f"질문의 시점 표현은 {period} 구간으로 해석되었다."
         if period
         else f"질문의 시점 표현은 {_label} 구간으로 해석되었다."
         if _label
+        else "질문이 말한 일정: " + " · ".join(f"{a.label} {a.date}" for a in _anchors)
+        + f" — 기준 날은 {_anchors[0].label} {_anchors[0].date}이다."
+        if _anchors
         else "질문에 시점이 명시되지 않았다 — 오늘 기준 흐름으로 안내."
     )
     # P3(2026-06-14): 의도(event)·기간 유형을 명시해 LLM이 기간/사건을 재해석하지 않게 한다.
@@ -2785,6 +2822,7 @@ def build_llm_input(
                               domain=str(intent.domain.value), career_lecture=False)
             for c in family_extra_candidates(
                 candidates, graph_scope, period_start, period_end, month_bounds,
+                real_estate_deal=bool(intent.real_estate_deal),
             )
         ]
     # 두 칸 엔진 배정의 입력(2026-11-20) — 상위 N개가 아니라 선별 전 모집단(질문 사건 계열·점수
@@ -2809,6 +2847,7 @@ def build_llm_input(
     if _specific and period_v2_config.PERIOD_OTHER_SIGNALS_ENABLED:
         period_other = period_other_signal_lines(
             candidates, graph_scope, period_start, period_end, ganji, month_bounds,
+            real_estate_deal=bool(intent.real_estate_deal),
         )
 
     # Scoring 1c-β near-tie demotion — 게이트 충족 시 LLM 노출 순서만 제한적 재배열.

@@ -132,6 +132,7 @@ from saju_engines.entry_slots import (
 )
 from saju_engines.event_engine_config import build_event_engine_v2
 from saju_engines.event_lexicon import event_narration_directive
+from saju_engines.exam_caution_lens import exam_caution_block
 from saju_engines.exam_form_lens import exam_form_block
 from saju_engines.exam_stage_traits import exam_stage_trait_lines
 from saju_engines.gender_kin_audit import audit_gender_kin_claims
@@ -170,7 +171,7 @@ from saju_engines.luck_hierarchy_render import (
     render_period_role_summary,
     render_v2_slot_status,
 )
-from saju_engines.luck_phase import daewoon_life_stage_lines
+from saju_engines.luck_phase import STUDY_STAGE_IDS, daewoon_life_stage_lines
 from saju_engines.marital_counsel import (
     DIVORCE_WORDS,
     MEETING_ACTIVE_DIRECTIVE,
@@ -238,6 +239,10 @@ from saju_engines.query_parser import (
     report_sentences,
 )
 from saju_engines.question_frame import ACTIVITY_JUDGMENT_DIRECTIVE
+from saju_engines.real_estate_deal_lens import (
+    real_estate_deal_block,
+    real_estate_deal_directive,
+)
 from saju_engines.relation_claim_audit import (
     audit_relation_claims,
     dedupe_canonical_claims,
@@ -311,6 +316,7 @@ from saju_engines.structural_context import (
     spouse_star_directive,
 )
 from saju_engines.structure_patterns import detect_structure_patterns
+from saju_engines.study_structure import study_structure_block
 from saju_engines.task_procedures import (
     build_capability_answer,
     detect_task_pack,
@@ -324,6 +330,7 @@ from saju_engines.ten_god_slang import (
     slang_check_lines,
 )
 from saju_engines.time_parser import DAY_WORD_OFFSETS as _TP_DAY_WORDS
+from saju_engines.time_parser import EXAM_DAY_WORDS as _TP_EXAM_DAY_WORDS
 from saju_engines.time_parser import (
     LIFE_STAGE_AGE_RANGES,
     WEEK_FRAME_SUN_SAT,
@@ -796,13 +803,62 @@ def _approx_date_note(birth: BirthInput, anchor: AnchorDate, timezone: str) -> s
     )
 
 
-def _date_day_fortune_note(birth: BirthInput, dates: list[date], timezone: str) -> str:
+#: 시험을 치르는 날의 일정 이름(파서 C11 의 시험 날 낱말과 같은 묶음).
+_EXAM_DAY_ANCHOR_LABELS: frozenset[str] = _TP_EXAM_DAY_WORDS
+#: 합격을 묻는 낱말 — 시험·전형 날짜가 함께 있으면 그 날 일진이 아니라 합격 흐름을 묻는 질문이다.
+_PASS_ASK_RE = re.compile(r"합격|붙을|붙겠|붙나|통과|떨어지|떨어질|낙방|당락|될까|되겠")
+#: 시험 날·발표 날 일운 블록의 맺음 지시(2026-12-19 합격운 영상 대조 — 데굴님 "제안대로 진행").
+_PASS_DATE_DIRECTIVE = (
+    "이 질문은 시험·전형의 합격 흐름을 묻는다 — 합격 쪽 흐름은 대운과 그 해 세운에서 먼저 읽고 "
+    "월운이 그 다음이다. 위 일운은 시험 당일의 컨디션과 실수 주의를 한두 문장으로 덧붙이는 보조 "
+    "참고로만 쓸 것. 시험 날과 발표 날이 함께 있으면 시험 날을 기준으로 하고, 발표 날의 일진으로 "
+    "합격 여부를 말하지 말 것. 월간지로 그 날의 운을 대신하지 말고, 절기월은 위 값을 그대로 쓸 것."
+)
+
+
+def _pass_date_labels(intent: IntentJson, question: str) -> dict[date, str] | None:
+    """합격 흐름을 묻는 날짜 질문이면 {날짜: 일정 이름}(시험 날이 먼저), 아니면 None.
+
+    시험·입학·취업 합격 사건(또는 시험·면접 날을 일정으로 말한 질문)이고, 질문이 합격을 묻거나
+    (합격·붙을까 …) 발표 날을 함께 말할 때다. 일정 이름은 파서의 일정 앵커(C11)에서 온다 — 앵커가
+    없으면 빈 dict(지시문만 바뀐다).
+    """
+    tr = intent.time_range
+    anchors = tr.anchor_dates if tr is not None else []
+    exam_event = (
+        intent.event_key in _EXAM_STAGE_EVENT_KEYS or intent.domain is Domain.EDUCATION
+        # 사건 키 없이 직업 영역으로 온 면접 질문('3월 5일 면접 보고 발표는 12일인데 붙을까요').
+        or any(a.label in _EXAM_DAY_ANCHOR_LABELS for a in anchors)
+    )
+    if not exam_event:
+        return None
+    if not _PASS_ASK_RE.search(question) and not any(a.label == "발표" for a in anchors):
+        return None
+    out: dict[date, str] = {}
+    for a in anchors:
+        try:
+            out[date.fromisoformat(a.date)] = a.label
+        except ValueError:
+            continue
+    return out
+
+
+def _date_day_fortune_note(
+    birth: BirthInput, dates: list[date], timezone: str,
+    *, pass_labels: dict[date, str] | None = None,
+) -> str:
     """특정 날짜 질문 — 그 날(들)의 일운(日運) 간지·십성·길흉 + 절기월을 '엔진 확정 사실'로 주입.
 
     날짜를 물으면 월운(절기월)으로 뭉뚱그리지 말고 그 날의 일운을 중심으로 답하게 한다(2026-06-23
     데굴님 지적: '8/31·9/30 운' 질문에 丙申월·丁酉월만 답함). 월운은 절입 기준이라 양력 달과
     다르므로 함께 못박는다. 최대 4개 날짜.
+
+    ``pass_labels`` 가 None 이 아니면 합격 흐름을 묻는 질문이다(2026-12-19) — 일정 이름이 붙은
+    날(시험 날)을 앞에 싣고, 맺음 지시를 '대운·세운이 큰 흐름, 그 날 일운은 보조'로 바꾼다.
     """
+    if pass_labels is not None:
+        order = list(pass_labels)
+        dates = sorted(dates, key=lambda d: order.index(d) if d in pass_labels else len(order))
     segs: list[str] = []
     for tgt in dates[:4]:
         try:
@@ -833,9 +889,16 @@ def _date_day_fortune_note(birth: BirthInput, dates: list[date], timezone: str) 
                 seg = f"{tgt.isoformat()}: {body} / 그 날의 절기월 {mp.ganji}"
         else:
             seg = f"{tgt.isoformat()}: {body}"
+        if pass_labels and tgt in pass_labels:
+            seg = f"({pass_labels[tgt]} 날) {seg}"
         segs.append(seg)
     if not segs:
         return ""
+    if pass_labels is not None:
+        return (
+            "[질문한 날짜의 일운 — 엔진 확정 사실] " + " ; ".join(segs) + ". "
+            + _PASS_DATE_DIRECTIVE
+        )
     return (
         "[질문한 날짜의 일운 — 엔진 확정 사실] " + " ; ".join(segs) + ". 특정 날짜를 물었으므로 "
         "그 날의 일운(日干支)을 중심으로 그 날의 길흉·기운·행동을 풀고, 월운·세운·대운은 배경 "
@@ -2039,6 +2102,45 @@ def _luck_sinsal_groups(pillar) -> str:
         if any(s.polarity == pol for s in pillar.luck_sinsal)
     ]
     return " / ".join(groups) or "해당 없음"
+
+
+def _re_sewoon_year(label: str) -> int | None:
+    """기간 라벨('YYYY'·'YYYY-MM'·'YYYY-MM-DD')이 속한 세운 해(절기년) — 읽지 못하면 None."""
+    from saju_manse_analysis.luck.luck_calendar import sewoon_year_of
+
+    from saju_engines.employment_history import luck_month_label
+
+    if len(label) == 10:  # 일 라벨은 양력 날짜 — 그 날이 드는 절기월 라벨로 바꿔서 넘긴다
+        try:
+            label = luck_month_label(date.fromisoformat(label))
+        except ValueError:
+            return None
+    elif len(label) not in (4, 7):  # 대운 창('YYYY~YYYY') 등은 세운 해가 아니다
+        return None
+    return sewoon_year_of(label)
+
+
+def _real_estate_month_labels(tr: TimeRange | None, tz: str) -> list[str]:
+    """부동산 매매 결 블록의 월운 한정 라벨 — 질문이 달·날을 짚었을 때만(아니면 빈 목록).
+
+    달 단위 질문은 시작 달~끝 달의 라벨을, 날 단위 질문은 그 날이 드는 절기월 라벨을 돌려준다.
+    """
+    if tr is None or not tr.start:
+        return []
+    if tr.granularity is Granularity.DAY and len(tr.start) == 10:
+        try:
+            return [_current_luck_month(date.fromisoformat(tr.start), tz)]
+        except ValueError:
+            return []
+    if tr.granularity is Granularity.MONTH and len(tr.start) >= 7:
+        end = tr.end if tr.end and len(tr.end) >= 7 else tr.start
+        try:
+            y1, m1, y2, m2 = int(tr.start[:4]), int(tr.start[5:7]), int(end[:4]), int(end[5:7])
+        except ValueError:
+            return []
+        count = (y2 - y1) * 12 + (m2 - m1) + 1
+        return _rolling_months(y1, m1, count) if 1 <= count <= 24 else []
+    return []
 
 
 _INVEST_ADVICE_HEADER = "[투자 매수 시점 참고"
@@ -6016,6 +6118,10 @@ def _structural_context(
         # 합격 준비 성향(2026-11-11 외부 '합격운' 글 5·6번) — 원국 식상·재성 다자일 때만 준비 방식
         # 해설 한 줄. 당락·시기와 무관한 서술 전용 재료(점수·판정 불변).
         out += exam_stage_trait_lines(result)
+        if domain is Domain.EDUCATION or intent.event_key is EventKey.EDUCATION_ADMISSION:
+            # 원국 공부 구조(2026-12-19 합격운 영상 대조) — 월지·연주로 보는 공부와의 거리. 취업
+            # 면접 질문에는 싣지 않는다(공부 이야기가 아니다). 서술 전용(점수·판정 불변).
+            out += study_structure_block(result)
         # 합격 기류 표지 읽는 법(2026-11-11 데굴님) — '있음' 표지가 없는 기간은 관련 신호 없음이지
         # 불합격 위험이 아니다.
         out.append(EXAM_CURRENT_RULE)
@@ -8718,7 +8824,11 @@ def chat(
     # 문서·계약 주의점/대비(2026-08-10 P2·P3) — 문서·계약이 걸리는 도메인(직업/이사/학업)
     # 질문에서만: 인성 과다/약세 성립 시 주의점, 인성 용신/희신+적정 세력이면 대비 관점
     # (상호 배타). 미성립·타 도메인은 None/미주입 → 기존 프롬프트 byte 불변. 서술 전용(inert).
-    if {Domain.CAREER, Domain.RELOCATION, Domain.EDUCATION} & {intent.domain, *intent.domains}:
+    # 부동산 거래 질문(재물 영역으로 앵커됨)도 계약·문서가 걸리는 질문이다(2026-12-19 부동산
+    # 매매운 영상 대조 — dry-run 에서 문서 블록이 한 건도 실리지 않았다).
+    if intent.real_estate_deal or (
+        {Domain.CAREER, Domain.RELOCATION, Domain.EDUCATION} & {intent.domain, *intent.domains}
+    ):
         _doc_block = document_caution_block(result) or document_contrast_block(result)
         if _doc_block:
             trailing.append(_doc_block)
@@ -9094,6 +9204,79 @@ def chat(
                 "exam_form_lens lines=%d periods=%d thread=%s",
                 len(_ef_lines), len(_ef_periods), thread_id,
             )
+    # 시험운 주의 신호 + 공부할 나이의 대운(2026-12-19 합격운 영상 대조 — 데굴님 "해당 위험을
+    # 고지하는게 맞을 것 같아. 위험하니 더 노력이 필요하다 식으로") — 시험·학업 질문에 그 해 세운의
+    # 불리 신호(십성·12운성·형충파)와, 질문 기간이 지나는 대운이 공부 판인지를 싣는다. 취업·승진
+    # 질문에는 싣지 않는다. 서술 전용(점수·합격 기류 표지 불변).
+    if result is not None and (
+        intent.domain is Domain.EDUCATION or intent.event_key is EventKey.EDUCATION_ADMISSION
+    ):
+        _ec_periods = [(c.period, c.ganji) for c in payload.event_candidates]
+        _ec_span = tr_year_span(intent.time_range)
+        if _ec_span is not None:
+            _ec_periods += [(str(y), "") for y in range(_ec_span[0], _ec_span[1] + 1)]
+        # 시험 날을 말한 질문('11월 14일이 수능')은 그 날이 든 해(절기년)만 본다 — 후보 기간(향후
+        # 12개월)이 다음 해로 넘어가도 다음 해 세운의 주의 신호를 이 시험에 붙이지 않는다. 기준은
+        # 첫 일정(시험 날)이다.
+        _ec_anchors = intent.time_range.anchor_dates if intent.time_range is not None else []
+        if _ec_anchors:
+            try:
+                _ec_periods = [(
+                    _current_luck_month(
+                        date.fromisoformat(_ec_anchors[0].date),
+                        result.time_correction.timezone
+                        if result.time_correction else "Asia/Seoul",
+                    ),
+                    "",
+                )]
+            except ValueError:
+                pass
+        _ec_lines = (
+            exam_caution_block(result, _ec_periods)
+            if period_v2_config.EXAM_CAUTION_LENS_ENABLED else []
+        )
+        trailing.extend(_ec_lines)
+        _ec_years = sorted(
+            {int(lb[:4]) for lb, _gz in _ec_periods if lb[:4].isdigit()} or {today.year}
+        )
+        # 대운 나이대 줄이 구조 블록에 이미 실렸으면(막연한 시점·평생 창) 되풀이하지 않는다.
+        _ec_stage = [
+            ln for ln in daewoon_life_stage_lines(
+                result, _ec_years[0], _ec_years[-1], only=STUDY_STAGE_IDS,
+            )
+            if not any(ln in blk for blk in (structural or []))
+        ]
+        if len(_ec_stage) > 1:  # 머리말만 남으면 싣지 않는다
+            trailing.extend(_ec_stage)
+        _logger.info(
+            "exam_caution_lens lines=%d stage=%d periods=%d thread=%s",
+            len(_ec_lines), len(_ec_stage), len(_ec_periods), thread_id,
+        )
+    # 부동산 거래 질문(2026-12-19 부동산 매매운 영상 대조 — 데굴님 "그래 제안대로 진행할께") —
+    # 거래 방향·명의자 안내 지시문과, 인성 운을 바탕으로 본 [부동산 매매 결] 블록을 싣는다. 해는
+    # 후보 기간과 질문 기간에서 모으고, 질문이 달·날을 짚었으면 월운 줄을 그 달로 한정한다.
+    # 서술 전용(점수·사건 후보 선별 불변). 플래그 OFF 면 둘 다 없다.
+    if result is not None and intent.real_estate_deal:
+        _re_dir = real_estate_deal_directive(intent.real_estate_deal, question)
+        if _re_dir:
+            trailing.append(_re_dir)
+        _re_labels = [c.period for c in payload.event_candidates]
+        _re_span = tr_year_span(intent.time_range)
+        if _re_span is not None:
+            _re_labels += [str(y) for y in range(_re_span[0], _re_span[1] + 1)]
+        _re_years = sorted({y for lb in _re_labels if (y := _re_sewoon_year(lb)) is not None})
+        _re_lines = real_estate_deal_block(
+            result, _re_years,
+            month_labels=_real_estate_month_labels(
+                intent.time_range,
+                result.time_correction.timezone if result.time_correction else "Asia/Seoul",
+            ),
+        )
+        trailing.extend(_re_lines)
+        _logger.info(
+            "real_estate_deal_lens side=%s lines=%d years=%s thread=%s",
+            intent.real_estate_deal, len(_re_lines), _re_years, thread_id,
+        )
     # 충 완화 글자(2026-11-07 충 강의 대조) — 후보 기간 운 지지가 원국 용·희신 글자를 충하면
     # 묶어 주는 글자·시기를 서술 전용으로 싣는다(도메인 무관, 조건 없으면 블록 없음).
     if result is not None:
@@ -9391,7 +9574,9 @@ def chat(
         if _ap_note:
             trailing.append(_ap_note)
     elif _date_targets:
-        _df_note = _date_day_fortune_note(birth, _date_targets, _tz)
+        _df_note = _date_day_fortune_note(
+            birth, _date_targets, _tz, pass_labels=_pass_date_labels(intent, question),
+        )
         if _df_note:
             trailing.append(_df_note)
     elif (

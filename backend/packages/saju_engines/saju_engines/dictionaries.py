@@ -836,8 +836,12 @@ class LuckPhaseLifeStageItem(_AliasModel):
     age_from 이 없으면 첫 대운의 시작 나이를 쓴다(공부할 나이).
     """
 
-    id: Literal["study", "job", "child"]
+    id: Literal["study", "study_outside", "job", "child"]
     group: Literal["인성", "관성", "식상"]
+    #: 같은 문장을 쓰는 다른 십성군(2026-12-19 — 공부할 나이의 식상·재성·비겁 대운).
+    extra_groups: list[Literal["재성", "비겁"]] = Field(default_factory=list, alias="extraGroups")
+    #: 대운에 이 십성군이 함께 있으면 줄을 내지 않는다(공부 밖 줄 × 인성 대운).
+    unless_group: Literal["인성"] | None = Field(default=None, alias="unlessGroup")
     age_from: int | None = Field(default=None, alias="ageFrom", ge=0, le=100)
     age_to: int = Field(alias="ageTo", ge=1, le=100)
     label: str = Field(min_length=5)
@@ -847,11 +851,11 @@ class LuckPhaseLifeStageItem(_AliasModel):
 
 
 class LuckPhaseLifeStage(_AliasModel):
-    """대운과 나이대 묶음 — 머리말·겹침 하한(년)·3항목."""
+    """대운과 나이대 묶음 — 머리말·겹침 하한(년)·4항목(공부 밖 대운 2026-12-19 추가)."""
 
     header: str = Field(min_length=20)
     min_overlap_years: int = Field(alias="minOverlapYears", ge=1, le=10)
-    items: list[LuckPhaseLifeStageItem] = Field(min_length=3, max_length=3)
+    items: list[LuckPhaseLifeStageItem] = Field(min_length=4, max_length=4)
 
 
 class LuckPhaseStemShiftPair(_AliasModel):
@@ -1054,7 +1058,8 @@ class ExamStageTraitsFile(_AliasModel):
 #: exam_form_lens.json id 정확 커버리지(2026-12-05 합격 형태 층) — 블록에 싣는 순서이기도 하다.
 EXAM_FORM_LENS_IDS: tuple[str, ...] = (
     "officer_seal_jeong", "officer_seal_pyeon", "output_wealth", "stage_gwandae",
-    "noble_cheoneul",
+    "stage_strong", "noble_cheoneul", "natal_insashin",
+    "natal_seal_hurt", "natal_killseal_food", "root_weak",
 )
 
 
@@ -1069,11 +1074,98 @@ class ExamFormLensItem(_AliasModel):
 
 
 class ExamFormLensFile(_AliasModel):
-    """합격 형태 사전 — 세운 한 기둥의 십성 쌍 3·관대지·천을귀인 5항목 정확 커버리지."""
+    """합격 형태 사전 — 세운 한 기둥의 십성 쌍 3·관대지·건록/제왕/장생·천을귀인·일지 寅巳申·원국
+    글자와 세운 글자의 만남 2·일간 뿌리 덧말, 10항목 정확 커버리지(건록/제왕/장생·寅巳申·원국 만남·
+    뿌리 덧말 2026-12-19 추가)."""
 
     version: str
     note: str | None = None
-    items: list[ExamFormLensItem] = Field(min_length=5, max_length=5)
+    items: list[ExamFormLensItem] = Field(min_length=10, max_length=10)
+
+
+#: exam_caution_lens.json id 정확 커버리지(2026-12-19 시험운 주의 신호 층) — 블록에 싣는 순서다.
+EXAM_CAUTION_LENS_IDS: tuple[str, ...] = ("scatter_gods", "stage_low", "branch_hit")
+
+
+class ExamCautionLensItem(_AliasModel):
+    """시험운 주의 신호 문구 1건 (exam_caution_lens.json, 2026-12-19) — 서술 전용."""
+
+    id: str
+    condition: str = Field(min_length=10)
+    text: str = Field(min_length=20)
+    text_byeong: str | None = Field(default=None, alias="textByeong", min_length=20)
+    basis: str = Field(min_length=10)
+    reviewed: bool
+
+
+class ExamCautionLensFile(_AliasModel):
+    """시험운 주의 신호 사전 — 세운 십성(상관·편재·비견)·12운성(목욕·병·절)·원국 지지와의 형·충·파
+    3항목 정확 커버리지 + 공통 문장."""
+
+    version: str
+    note: str | None = None
+    common: str = Field(min_length=20)
+    items: list[ExamCautionLensItem] = Field(min_length=3, max_length=3)
+
+
+#: study_structure.json id 정확 커버리지(2026-12-19 원국 공부 구조 층) — 블록에 싣는 순서다.
+STUDY_STRUCTURE_IDS: tuple[str, ...] = (
+    "month_seal_tougan", "month_seal_plain", "month_wealth_output", "month_peer",
+    "year_seal", "year_weak",
+)
+
+
+class StudyStructureItem(_AliasModel):
+    """원국 공부 구조 문구 1건 (study_structure.json, 2026-12-19) — 서술 전용."""
+
+    id: str
+    condition: str = Field(min_length=10)
+    text: str = Field(min_length=20)
+    text_byeong: str | None = Field(default=None, alias="textByeong", min_length=20)
+    basis: str = Field(min_length=10)
+    reviewed: bool
+
+
+class StudyStructureFile(_AliasModel):
+    """원국 공부 구조 사전 — 월지 4(인성 투간·인성 미투간·편재/상관·비견)·연주 2(인성·약한 자리)
+    6항목 정확 커버리지."""
+
+    version: str
+    note: str | None = None
+    items: list[StudyStructureItem] = Field(min_length=6, max_length=6)
+
+
+#: real_estate_deal_lens.json id 정확 커버리지(2026-12-19 부동산 매매 결 층) — 사전 순서다.
+REAL_ESTATE_DEAL_LENS_IDS: tuple[str, ...] = (
+    "base_daewoon_seal", "base_sewoon_seal",
+    "unit_seal", "unit_wealth", "unit_food", "unit_hurt", "unit_officer",
+    "unit_peer_ok", "unit_peer_hold", "peer_excess", "seal_excess",
+    "seal_role_good", "seal_role_bad",
+    "palace_month", "palace_day", "palace_year", "palace_hour", "palace_hyeong",
+    "wealth_clash", "seal_clash",
+)
+
+
+class RealEstateDealLensItem(_AliasModel):
+    """부동산 매매 결 문구 1건 (real_estate_deal_lens.json, 2026-12-19) — 서술 전용."""
+
+    id: str
+    condition: str = Field(min_length=10)
+    text: str = Field(min_length=20)
+    basis: str = Field(min_length=10)
+    reviewed: bool
+
+
+class RealEstateDealLensFile(_AliasModel):
+    """부동산 매매 결 사전 — 바탕 2(인성 대운·인성 세운)·그 안에 드는 운 7·원국 쪽 4·원국 자리와의
+    만남 5·충 2, 20항목 정확 커버리지 + 명의자 안내·읽는 법·섞임 안내 문장."""
+
+    version: str
+    note: str | None = None
+    owner_note: str = Field(alias="ownerNote", min_length=20)
+    reading_note: str = Field(alias="readingNote", min_length=20)
+    mixed_note: str = Field(alias="mixedNote", min_length=20)
+    items: list[RealEstateDealLensItem] = Field(min_length=20, max_length=20)
 
 
 #: axis_arrival_lens.json 렌즈 키 정확 커버리지(2026-11-20 축 글자 도래 층).
@@ -3737,6 +3829,9 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/wealth_storage_text.json": WealthStorageTextFile,
     "interpretations/exam_stage_traits.json": ExamStageTraitsFile,
     "interpretations/exam_form_lens.json": ExamFormLensFile,
+    "interpretations/exam_caution_lens.json": ExamCautionLensFile,
+    "interpretations/real_estate_deal_lens.json": RealEstateDealLensFile,
+    "interpretations/study_structure.json": StudyStructureFile,
     "interpretations/axis_arrival_lens.json": AxisArrivalLensFile,
     "interpretations/year_sinsal_text.json": YearSinsalTextFile,
     "interpretations/relationship_tendency_text.json": RelationshipTendencyTextFile,
@@ -4694,7 +4789,7 @@ def _lint_exam_stage_traits(file: ExamStageTraitsFile) -> list[str]:
 
 
 def _lint_exam_form_lens(file: ExamFormLensFile) -> list[str]:
-    """exam_form_lens.json — 5 id 정확 커버리지(순서 포함), 당락·단정·부재 선언 어휘 금지."""
+    """exam_form_lens.json — 10 id 정확 커버리지(순서 포함), 당락·단정·부재 선언 어휘 금지."""
     head = "interpretations/exam_form_lens.json"
     errors: list[str] = []
     got = tuple(it.id for it in file.items)
@@ -4703,6 +4798,77 @@ def _lint_exam_form_lens(file: ExamFormLensFile) -> list[str]:
     for it in file.items:
         for bad in _AXIS_LENS_BANNED:
             if bad in it.text:
+                errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
+    return errors
+
+
+#: 시험운 주의·원국 공부 구조 문구에 싣지 않는 낱말 — 당락을 확정하거나 사람을 낙인찍는 말.
+#: '불리'·'어렵다'는 위험을 알리는 말이라 허용한다(2026-12-19 데굴님: 위험은 고지한다).
+_EXAM_RISK_BANNED = (
+    "반드시", "확실히", "틀림없이", "무조건", "합격한다", "합격합니다", "불합격", "탈락",
+    "떨어질 것", "당락", "머리가 나쁘", "공부를 못", "인연이 없",
+)
+
+
+def _lint_exam_caution_lens(file: ExamCautionLensFile) -> list[str]:
+    """exam_caution_lens.json — 3 id 정확 커버리지(순서 포함), 당락 확정·낙인 어휘 금지, 공통 문장이
+    '불리 ≠ 떨어짐'을 밝히는지."""
+    head = "interpretations/exam_caution_lens.json"
+    errors: list[str] = []
+    got = tuple(it.id for it in file.items)
+    if got != EXAM_CAUTION_LENS_IDS:
+        errors.append(f"{head}: id 가 정의와 다름 — {got}")
+    for name, text in (
+        ("common", file.common),
+        *((it.id, f"{it.text} {it.text_byeong or ''}") for it in file.items),
+    ):
+        for bad in _EXAM_RISK_BANNED:
+            if bad in text:
+                errors.append(f"{head}: {name} 문구에 금지 어휘 '{bad}'")
+    if "뜻이 아니다" not in file.common:
+        errors.append(f"{head}: common 은 불리가 떨어진다는 뜻이 아님을 밝혀야 함")
+    return errors
+
+
+#: 부동산 매매 결 문구 금지 어휘 — 성사·불발·시세를 확정하는 말, 투자 권유.
+_REAL_ESTATE_DEAL_BANNED = (
+    "반드시", "확실히", "틀림없이", "무조건", "팔린다", "팔립니다", "안 팔린다", "팔리지 않는다",
+    "오른다", "떨어진다", "하지 마", "절대", "투기",
+)
+
+
+def _lint_real_estate_deal_lens(file: RealEstateDealLensFile) -> list[str]:
+    """real_estate_deal_lens.json — 20 id 정확 커버리지(순서 포함), 성사·시세 확정 어휘 금지,
+    명의자 안내가 '명의자'를, 읽는 법이 '결과가 정해진 때가 아니'를 밝히는지."""
+    head = "interpretations/real_estate_deal_lens.json"
+    errors: list[str] = []
+    got = tuple(it.id for it in file.items)
+    if got != REAL_ESTATE_DEAL_LENS_IDS:
+        errors.append(f"{head}: id 가 정의와 다름 — {got}")
+    for name, text in (
+        ("ownerNote", file.owner_note), ("readingNote", file.reading_note),
+        ("mixedNote", file.mixed_note), *((it.id, it.text) for it in file.items),
+    ):
+        for bad in _REAL_ESTATE_DEAL_BANNED:
+            if bad in text:
+                errors.append(f"{head}: {name} 문구에 금지 어휘 '{bad}'")
+    if "명의자" not in file.owner_note:
+        errors.append(f"{head}: ownerNote 는 명의자 기준임을 밝혀야 함")
+    if "결과가 정해진 때가 아니" not in file.reading_note:
+        errors.append(f"{head}: readingNote 는 운이 결과가 정해진 때가 아님을 밝혀야 함")
+    return errors
+
+
+def _lint_study_structure(file: StudyStructureFile) -> list[str]:
+    """study_structure.json — 6 id 정확 커버리지(순서 포함), 당락 확정·낙인 어휘 금지."""
+    head = "interpretations/study_structure.json"
+    errors: list[str] = []
+    got = tuple(it.id for it in file.items)
+    if got != STUDY_STRUCTURE_IDS:
+        errors.append(f"{head}: id 가 정의와 다름 — {got}")
+    for it in file.items:
+        for bad in _EXAM_RISK_BANNED:
+            if bad in f"{it.text} {it.text_byeong or ''}":
                 errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
     return errors
 
@@ -4734,19 +4900,26 @@ _LUCK_PHASE_NEXT_GROUP: dict[str, str] = {
 
 
 def _lint_luck_phase_text(file: LuckPhaseTextFile) -> list[str]:
-    """luck_phase_text.json — 항목 3종 정확 커버리지·나이 구간 정합·쌍이 상생 순서의 이웃인지·
+    """luck_phase_text.json — 항목 4종 정확 커버리지·나이 구간 정합·쌍이 상생 순서의 이웃인지·
     틀의 자리표시자·단정 어휘 금지."""
     head = "interpretations/luck_phase_text.json"
     errors: list[str] = []
     banned = ("반드시", "확실히", "틀림없이", "무조건", "합격한다", "취업한다", "임신")
     stage = file.daewoon_life_stage
     ids = sorted(it.id for it in stage.items)
-    if ids != ["child", "job", "study"]:
-        errors.append(f"{head}: daewoonLifeStage id 는 study·job·child 3종이어야 함 — {ids}")
-    expected_group = {"study": "인성", "job": "관성", "child": "식상"}
+    if ids != ["child", "job", "study", "study_outside"]:
+        errors.append(
+            f"{head}: daewoonLifeStage id 는 study·study_outside·job·child 4종이어야 함 — {ids}"
+        )
+    expected_group = {"study": "인성", "study_outside": "식상", "job": "관성", "child": "식상"}
     for it in stage.items:
         if expected_group.get(it.id) != it.group:
             errors.append(f"{head}: {it.id} 의 group 이 {expected_group.get(it.id)} 가 아님")
+        outside = it.id == "study_outside"
+        if sorted(it.extra_groups) != (["비겁", "재성"] if outside else []):
+            errors.append(f"{head}: {it.id} 의 extraGroups 가 정의와 다름 — {it.extra_groups}")
+        if it.unless_group != ("인성" if outside else None):
+            errors.append(f"{head}: {it.id} 의 unlessGroup 이 정의와 다름 — {it.unless_group}")
         if it.age_from is not None and it.age_from >= it.age_to:
             errors.append(f"{head}: {it.id} 나이 구간이 뒤집힘({it.age_from}~{it.age_to})")
         for field, text in (("text", it.text), ("textAbsent", it.text_absent)):
@@ -6388,6 +6561,12 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_exam_stage_traits(parsed))
         elif isinstance(parsed, ExamFormLensFile):
             errors.extend(_lint_exam_form_lens(parsed))
+        elif isinstance(parsed, ExamCautionLensFile):
+            errors.extend(_lint_exam_caution_lens(parsed))
+        elif isinstance(parsed, StudyStructureFile):
+            errors.extend(_lint_study_structure(parsed))
+        elif isinstance(parsed, RealEstateDealLensFile):
+            errors.extend(_lint_real_estate_deal_lens(parsed))
         elif isinstance(parsed, AxisArrivalLensFile):
             errors.extend(_lint_axis_arrival_lens(parsed, _structure_pattern_ids(directory)))
         elif isinstance(parsed, SinsalTextFile):
