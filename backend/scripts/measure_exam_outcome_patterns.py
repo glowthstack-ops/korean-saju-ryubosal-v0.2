@@ -34,6 +34,18 @@ doc/v2_2/EXTERNAL_TEXT_GAP_EXAM_YEAR_LECTURE.md) — 사전 패턴이 아니라 
                  없어 성립하지 않는다)
 - lec전부@세운∨월운 : 둘 중 하나라도 성립
 
+층 규칙 변형(2026-12-19 합격운 영상 대조, doc/v2_2/EXTERNAL_TEXT_GAP_EXAM_LUCK_VIDEO.md) — "대운·
+세운이 불리한데 월운만 유리하면 합격운이라고 하지 않는다"를 현행 사전 위에서 두 가지로 옮긴 것.
+- 상위운관여   : 합격 쌍은 쌍의 십성 가운데 하나 이상이 **대운·세운**에 있을 때만 성립(월운 한
+                 기둥만으로 선 합격 쌍은 뺀다). 상쇄 쌍은 현행대로.
+- 상위운∧월운  : 대운·세운만으로 계산한 합이 양수일 때만 그 달의 합격 기류를 인정(상위 운의 합이
+                 0 이하이면 그 달은 표지 없음).
+연 단위에는 월운이 없어 두 변형 모두 current 와 같다.
+
+패턴의 `exclude_events`(2026-12-19 — 편인+식신 상쇄는 입학·시험 합격 후보에 쓰지 않는다)는 사건
+키를 아는 자리(월 단위 = job_gain, 연 단위 = 원장 행의 사건, 사례집 = education_admission)에서
+엔진과 같게 적용한다.
+
 표지: 변형별 보정 합(상한 적용)이 양수면 '합격 기류', 음수면 '불합격 위험'.
 
 측정 중심(데굴님 2026-11-11): **예측 안에 실제가 얼마나 들어오는가(포함률)**. 합격 발표 → 처우
@@ -99,9 +111,12 @@ LECTURE_PARTS: dict[str, frozenset[str]] = {
 }
 #: 층을 바꿔 보는 강의 변형 — 규칙은 lec전부.
 LECTURE_LAYERED: tuple[str, ...] = ("lec전부@세운", "lec전부@세운∧월운", "lec전부@세운∨월운")
+#: 층 규칙 변형(2026-12-19) — 현행 사전 위에서 월운만으로 선 합격 기류를 빼는 두 방식.
+UPPER_LAYER: tuple[str, ...] = ("상위운관여", "상위운∧월운")
+_UPPER_LAYERS: tuple[LuckLayer, ...] = (LuckLayer.DAEWOON, LuckLayer.SEWOON)
 VARIANTS: tuple[str, ...] = (
     "current", "+jg_py", "target", "target+jg_py", "pillar+jg_py", "group_pillar",
-    *LECTURE_PARTS, *LECTURE_LAYERED,
+    *UPPER_LAYER, *LECTURE_PARTS, *LECTURE_LAYERED,
 )
 #: 정관·편인 합격 쌍의 가정 보정값 — 살인상생(+0.25)과 편관·편인(+0.15) 사이.
 JG_PY_DELTA = 0.2
@@ -136,18 +151,22 @@ def _load_env() -> None:
 
 @dataclass(frozen=True)
 class Rule:
-    """패턴 1건 — 십성 쌍과 보정값."""
+    """패턴 1건 — 십성 쌍과 보정값, 이 패턴을 쓰지 않는 사건(사전 `exclude_events`)."""
 
     id: str
     gods: frozenset[TenGod]
     delta: float
+    exclude: frozenset[str] = frozenset()
 
 
 def load_rules() -> tuple[list[Rule], float]:
     """현행 사전의 합·불 패턴과 누적 상한."""
     data = json.loads(_DICT.read_text(encoding="utf-8"))
     rules = [
-        Rule(p["id"], frozenset(TenGod(g) for g in p["ten_gods"]), float(p["fav_delta"]))
+        Rule(
+            p["id"], frozenset(TenGod(g) for g in p["ten_gods"]), float(p["fav_delta"]),
+            frozenset(p.get("exclude_events", ())),
+        )
         for p in (*data["pass_patterns"], *data["fail_patterns"])
     ]
     return rules, abs(float(data["fav_adj_cap"]))
@@ -224,10 +243,12 @@ def variant_delta(
     *,
     stages: dict[LuckLayer, str] | None = None,
     natal: frozenset[TenGod] = frozenset(),
+    event_key: str = "",
 ) -> tuple[float, list[str]]:
     """변형별 보정 합(상한 적용)과 성립 패턴 id.
 
     stages·natal 은 강의 규칙 변형(`lec…`)에만 쓰인다(층별 12운성, 원국에 드러난 십성).
+    event_key 는 패턴의 `exclude` 판정에 쓴다(빈 값이면 어떤 패턴도 빼지 않는다).
     """
     present = frozenset().union(*by_layer.values()) if by_layer else frozenset()
     tgt = by_layer.get(target, frozenset())
@@ -256,17 +277,26 @@ def variant_delta(
         hit = bool(tgt & _OFFICER) and bool(tgt & _RESOURCE)
         return (JG_PY_DELTA if hit else 0.0), (["GROUP_관인_한기둥"] if hit else [])
     pool = [*rules, _JG_PY_RULE] if variant.endswith("jg_py") else rules
+    pool = [r for r in pool if event_key not in r.exclude]
+    upper = frozenset().union(*(by_layer.get(layer, frozenset()) for layer in _UPPER_LAYERS))
     hits: list[Rule] = []
     for r in pool:
         if variant.startswith("pillar"):
             ok = r.gods <= tgt
         elif variant.startswith("target"):
             ok = r.gods <= present and bool(r.gods & tgt)
+        elif variant == "상위운관여":
+            # 합격 쌍은 상위 운(대운·세운)에 한 글자 이상 — 월운 한 기둥만으로 선 쌍은 뺀다.
+            ok = r.gods <= present and (r.delta < 0 or bool(r.gods & upper))
         else:
             ok = r.gods <= present
         if ok:
             hits.append(r)
     total = sum(r.delta for r in hits)
+    if variant == "상위운∧월운" and total > 0:
+        # 상위 운만의 합이 양수일 때만 그 달의 합격 기류를 인정한다.
+        if sum(r.delta for r in pool if r.gods <= upper) <= 0:
+            return 0.0, []
     return max(-cap, min(cap, total)), [r.id for r in hits]
 
 
@@ -396,6 +426,7 @@ def measure_months(
                 for v in VARIANTS:
                     delta, ids = variant_delta(
                         v, by_layer, LuckLayer.WOLWOON, rules, cap, stages=stages, natal=natal,
+                        event_key="job_gain",
                     )
                     if delta > 0:
                         acc[v].pos.add(key)
@@ -489,7 +520,7 @@ def measure_years(dsn: str, rules: list[Rule], cap: float) -> dict[str, Any]:
     table = {v: {"confirmed": [0, 0, 0], "not_happened": [0, 0, 0]} for v in VARIANTS}
     used = 0
     subjects: set[str] = set()
-    for (sid, _ek, year), confirmed in cells.items():
+    for (sid, ek, year), confirmed in cells.items():
         if (sid, year) not in charts:
             rec = store.get(sid)
             charts[(sid, year)] = (
@@ -512,6 +543,7 @@ def measure_years(dsn: str, rules: list[Rule], cap: float) -> dict[str, Any]:
         for v in VARIANTS:
             delta, _ = variant_delta(
                 v, by_layer, LuckLayer.SEWOON, rules, cap, stages=stages, natal=natal,
+                event_key=ek,
             )
             cell = table[v]["confirmed" if confirmed else "not_happened"]
             cell[0] += 1
@@ -549,6 +581,7 @@ def measure_casebook(rules: list[Rule], cap: float) -> list[dict[str, Any]]:
                     "deltas": {
                         v: variant_delta(
                             v, by_layer, LuckLayer.SEWOON, rules, cap, stages=stages, natal=natal,
+                            event_key="education_admission",
                         )[0]
                         for v in VARIANTS
                     },

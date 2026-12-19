@@ -321,8 +321,13 @@ def test_daewoon_life_stage_lines_use_given_age_windows() -> None:
     assert "식상 대운 — 대운 丙子(" in body and "천간 식신" in body
     # 일자리(20~65세) × 관성 대운 — 61세 대운은 65세까지 5년이 겹쳐 들어간다.
     assert "대운 癸酉(" in body and "겹치는 나이 61–65세" in body
+    # 공부할 나이(8~30세) × 식상·재성·비겁 대운(2026-12-19) — 인성이 함께 든 丙子 대운과 취학 전
+    # 戊寅 대운(1–10세)은 빠지고 丁丑 대운만 실린다.
+    outside = next(ln for ln in lines if "식상·재성·비겁 대운" in ln)
+    assert "대운 丁丑(" in outside and "천간 상관·지지 정재" in outside
+    assert "丙子" not in outside and "戊寅" not in outside
     # 같은 문장을 대운마다 되풀이하지 않는다(항목마다 한 줄).
-    assert len(lines) == 4
+    assert len(lines) == 5
 
 
 def test_daewoon_life_stage_respects_window_overlap_and_flag(monkeypatch) -> None:

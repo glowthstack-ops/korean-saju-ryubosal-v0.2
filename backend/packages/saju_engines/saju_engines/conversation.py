@@ -501,6 +501,9 @@ class ConversationEngine:
                     # 해외 근무 유형도 같은 주제의 시점·사실 보완 후속에 이어진다(2026-10-28).
                     if intent.overseas_work is None:
                         intent.overseas_work = prev.overseas_work
+                    # 부동산 거래 방향도 같은 주제 후속에 이어진다(2026-12-19).
+                    if intent.real_estate_deal is None:
+                        intent.real_estate_deal = prev.real_estate_deal
                 # 되물음 답(2026-10-28 데굴님 승인) — 직전 '언제쯤 안정될까'(시점 탐색) 답 말미의
                 # 되물음("업무량 때문인지 관계 때문인지?")에 사용자가 상황을 서술해 답하면, 그
                 # 서술은 새 분석 질문이 아니라 직전 시점 탐색의 재료다. 분야 어휘('업무')가 있어도
@@ -1203,6 +1206,7 @@ class ConversationEngine:
             intent.event_key = intent.event_key or prev.event_key
             intent.event_keys = intent.event_keys or list(prev.event_keys)
             intent.overseas_work = intent.overseas_work or prev.overseas_work
+            intent.real_estate_deal = intent.real_estate_deal or prev.real_estate_deal
         return True
 
     @staticmethod
@@ -1283,6 +1287,7 @@ class ConversationEngine:
             intent.event_key = prev.event_key
             intent.event_keys = list(prev.event_keys)
             intent.relocation_kind = prev.relocation_kind
+            intent.real_estate_deal = prev.real_estate_deal
             intent.time_range = prev.time_range
             intent.time_scope = prev.time_scope
             intent.constraints = prev.constraints.model_copy(deep=True)

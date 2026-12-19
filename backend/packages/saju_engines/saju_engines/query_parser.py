@@ -823,8 +823,11 @@ _REAL_ESTATE_NOUN = (
     r"(?:부동산|아파트|주택|빌라|오피스텔|상가|건물|토지|땅|매물|점포|사업체|집(?=[이은을도\s])"
     r"|가게(?=[를을는은도]|\s+(?:넘|팔|정리|처분|매)))"
 )
+# '파는 게·파는 쪽'(팔다의 ㄹ 탈락 꼴, 2026-12-19 — '집을 사는 게 좋을까요 파는 게 좋을까요'가
+# 매수로만 읽혔다). 꼬리를 한정해 '집 앞에서 파는 떡볶이'·'땅을 파는 꿈'을 받지 않는다.
+_SELL_VERB = r"팔|파는\s*(?:게|것|건|쪽|편)|매도|매각|처분|넘기|정리"
 _REAL_ESTATE_SALE_RE = re.compile(
-    _REAL_ESTATE_NOUN + r"[^.?!\n]{0,12}?(?:팔|매도|매각|처분|매매|넘기|정리)"
+    _REAL_ESTATE_NOUN + rf"[^.?!\n]{{0,12}}?(?:{_SELL_VERB}|매매)"
 )
 _REAL_ESTATE_PURCHASE_RE = re.compile(
     _REAL_ESTATE_NOUN
@@ -846,6 +849,36 @@ def is_real_estate_purchase(text: str) -> bool:
 def is_real_estate_trade(text: str) -> bool:
     """부동산 거래(매도·양도·매수) 질문인가 — 계약·문서 사건 앵커 대상."""
     return is_real_estate_sale(text) or is_real_estate_purchase(text)
+
+
+# 매도 쪽만 가리키는 동사 — '매매'는 사고파는 일을 함께 이르는 말이라 방향을 정하지 못한다.
+_REAL_ESTATE_SELL_ONLY_RE = re.compile(
+    _REAL_ESTATE_NOUN + rf"[^.?!\n]{{0,12}}?(?:{_SELL_VERB})"
+)
+#: 매물 명사 없이 뒤따르는 매도 표현 — '집을 사는 게 좋을까요 파는 게 좋을까요'의 뒤 절.
+_SELL_FOLLOW_RE = re.compile(r"(?:파는\s*(?:게|것|건|쪽|편)|팔(?:까|지|아야|면)|매도)")
+
+
+def real_estate_deal_side(text: str) -> str | None:
+    """부동산 거래 질문의 방향 — 'sell'·'buy'·'both', 거래 질문이 아니면 None.
+
+    매도 동사(팔다·매도·매각·처분·넘기다·정리)만 있으면 'sell', 매수 동사(사다·구입·장만·분양 등)만
+    있으면 'buy', 둘 다 있거나 '매매'만 말했으면 'both'다. 방향은 서술(블록 머리·같은 영역 후보
+    선별)에만 쓰고 점수·판정에는 쓰지 않는다(2026-12-19).
+    """
+    if not is_real_estate_trade(text):
+        return None
+    buy = is_real_estate_purchase(text)
+    # 매수 절 뒤에 명사 없이 이어지는 매도 표현('… 사는 게 좋을까요 파는 게 좋을까요')도
+    # 매도로 센다.
+    sell = bool(_REAL_ESTATE_SELL_ONLY_RE.search(text or "")) or (
+        buy and bool(_SELL_FOLLOW_RE.search(text or ""))
+    )
+    if sell and not buy:
+        return "sell"
+    if buy and not sell:
+        return "buy"
+    return "both"
 
 
 # 진행 중 사업·동업 발화(2026-11-03 데굴님 승인 — 실사례 '언니랑 같이 작은 사업을 하고 있는데
@@ -1054,6 +1087,30 @@ def _carry_samjae(prev: IntentJson, text: str) -> bool:
     return bool(
         prev.samjae_question and prev.event_key is None
         and prev.query_type is QueryType.CHART_ANALYSIS
+    )
+
+
+#: 공부 구조 질문(2026-12-19) — 타고난 공부 구조를 묻는 꼴. '공부 사주/팔자/체질/머리', '공부로
+#: 풀릴까·성공할까·가야 할까', '공부와 인연·맞나', '공부 운·복을 타고났나'.
+_STUDY_STRUCTURE_ASK_RE = re.compile(
+    r"공부(?:를|가|에)?\s*(?:잘\s*)?(?:할|하는|맞는|되는|소질\s*있는)?\s*(?:사주|팔자|체질|머리|재능|소질)"
+    r"|공부\s*(?:로|쪽으로)\s*[^.?!\n]{0,8}?(?:풀릴|풀리|성공|될까|되나|가야|가도|가는\s*게|먹고\s*살)"
+    r"|공부\s*(?:와|랑|하고)\s*(?:인연|잘\s*맞|맞는|맞나|맞을)"
+    r"|공부\s*(?:운|복)(?:이|은|을)?\s*(?:타고|있는\s*사주|있는\s*편)"
+    r"|학업\s*운(?:이|은|을)?\s*타고"
+)
+
+
+def is_study_structure_question(text: str) -> bool:
+    """시점·사건 없이 타고난 공부 구조를 묻는 말인가(평서문·앞 답을 가리키는 말이면 False).
+
+    '저는 공부 사주인가요? 공부로 풀릴까요?'·'우리 아이는 공부 머리가 있나요?'. 분야가 학업이고
+    시점·사건이 없는지는 호출부가 본다. 대상(본인·동반자)은 여기서 가르지 않는다 — 대상 확정은
+    종전 경로가 맡는다.
+    """
+    return bool(
+        _STUDY_STRUCTURE_ASK_RE.search(text) and _QUESTION_FORM_RE.search(text)
+        and not _ANSWER_REF_RE.search(text)
     )
 
 
@@ -1956,6 +2013,9 @@ def parse_message(
         # 분야는 원국 십성 기능이 답의 축 — 자체 시점은 남기되 승계 대상에서 뺀다(conversation).
         _last = intents[-1]
         _last.job_changed_reported = _job_changed
+        # 부동산 거래 방향(2026-12-19) — 부동산 앵커가 선 질문에만 채운다.
+        if real_estate_trade:
+            _last.real_estate_deal = real_estate_deal_side(piece or text)
         # 새 문맥 표지(일터로서의 병원·직종 바꾸기·퇴직·지역 이동)로 분야가 정해졌으면 '이직'·'이사'
         # 낱말이 있는 질문과 같은 분야 분석(Q2)으로 맞춘다 — 낱말만 다른 같은 질문이다.
         if _last.query_type is QueryType.FORTUNE_OVERVIEW and (
@@ -2121,6 +2181,16 @@ def parse_message(
                 and _last.time_range is None and _last.event_key is None
             ):
                 _last.query_type = QueryType.CHART_ANALYSIS
+        # 공부 구조 질문(2026-12-19 합격운 영상 대조) — '저는 공부 사주인가요? 공부로 풀릴까요?'는
+        # 시점·사건 없이 타고난 구조를 묻는 말인데 '공부' 때문에 학업 분야 운(향후 12개월 사건
+        # 흐름)으로 갔다. 시점·사건이 없을 때만 원국 풀이(Q8)로 본다 — 분야는 학업 그대로 두어
+        # [원국 공부 구조] 블록이 실린다. '올해 공부운 어때요'·'내년에 시험 붙을까요'는 종전 그대로.
+        if (
+            _last.query_type is QueryType.DOMAIN_ANALYSIS and _last.domain is Domain.EDUCATION
+            and _last.time_range is None and _last.event_key is None
+            and is_study_structure_question(piece)
+        ):
+            _last.query_type = QueryType.CHART_ANALYSIS
         _q1_bare = (
             _last.query_type is QueryType.FORTUNE_OVERVIEW and _last.domain is Domain.GENERAL
             and _last.time_range is None and _last.event_key is None
