@@ -1,0 +1,195 @@
+{
+  "version": "1.0.0",
+  "note": "횡재 조건 대조 서술층 문구(2026-12-20 데굴님 승인). 통설이 드는 횡재 조건 — 일간의 감당·원국 편재·원국 편인·운의 편재/식신·재성의 합(계기)과 충·형(주의) — 을 이 명식이 갖췄는지와 그 조건이 서는 대운·세운을 적는다. 갖추지 않은 조건은 사실만 적고 '횡재운이 없다'로 쓰지 않는다(부재 선언 금지). 점수·택일·후보 선별과 무관하다. 코드: saju_engines.windfall_condition. SSOT: doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md.",
+  "items": [
+    {
+      "id": "header",
+      "condition": "블록 머리말",
+      "text": "[횡재 조건 대조 — 엔진 판정(서술 전용, 점수·길흉 판정 아님)] 횡재를 볼 때 통설이 드는 조건을 이 명식이 얼마나 갖췄는지, 그 조건이 서는 대운·세운이 언제인지를 엔진이 판정한 결과다. 조건은 다섯이다 — ① 한꺼번에 들어온 재물을 감당하는 일간의 힘(신강 쪽, 신약 쪽이면 인성·비겁이 드는 대운) ② 원국의 편재(위험을 안고 얻는 재물 — 정재는 꾸준히 쌓는 재물) ③ 원국의 편인(문서·증빙으로 내 몫이 확인되는 뜻밖의 재수) ④ 운에서 드는 편재·식신(식신은 원국 편재로 이어지는 징검다리) ⑤ 재성의 합은 계기, 재성의 충·형은 주의. [원국 횡재 그릇] 블록의 구조 판정은 그대로이며, 여기서는 재성 가운데 편재를 따로 본다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "rule",
+      "condition": "서술 규칙",
+      "text": "횡재 조건 이야기는 아래 줄에 있는 것만 쓴다 — 여기 없는 조건·해·합·충을 지어내지 말 것. 조건을 갖췄다는 것은 횡재를 논할 바탕이 있다는 뜻이지 당첨·수익의 확정이 아니다(가능성으로만 말하고 금액·번호는 말하지 말 것). 갖추지 않은 조건은 그 사실을 한 번만 짚고, '횡재운이 없다'·'복권은 안 된다'처럼 기회가 없다는 말로 쓰지 말 것 — 갖춘 조건과 그 조건이 서는 시기를 중심으로 말한다. 주의가 적힌 대운·해는 재성이 흔들리는 때이니 금액을 키우지 말고 가볍게만 권할 것. 편재·식신이 드는 해가 여러 해여도 해마다 사라고 권하지 말고 소액·재미의 범위로 말할 것. 십성 이름만으로 여기 없는 유불리를 덧붙이지 말 것.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "body_strong",
+      "condition": "① 일간의 감당 — 신강 쪽",
+      "text": "한꺼번에 들어온 재물을 쥘 힘이 있다(갖춤).",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "body_weak",
+      "condition": "① 일간의 감당 — 신약 쪽",
+      "text": "한꺼번에 들어온 재물은 옆으로 새거나 내 몫으로 남기 어려울 수 있다 — 인성·비겁이 드는 대운에 감당할 힘이 선다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "body_neutral",
+      "condition": "① 일간의 감당 — 중화",
+      "text": "감당하는 힘이 한쪽으로 치우치지 않는다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "pj_surface",
+      "condition": "② 편재 — 천간·지지 본기에 있음",
+      "text": "원국에 편재가 드러나 있다(갖춤) — 위험을 안고 얻는 재물, 한 번에 들어오는 몫을 받는 자리가 있다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "pj_hidden",
+      "condition": "② 편재 — 지장간에만 있음",
+      "text": "편재가 지장간에 있다(갖춤) — 겉으로 드러나지 않은 자리다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "pj_jeongjae_only",
+      "condition": "② 편재 — 없고 정재만 있음",
+      "text": "원국에 편재는 없고 정재가 있다 — 정재는 월급·적금처럼 한 푼 두 푼 쌓는 재물이라, 한 번에 들어오는 몫보다 꾸준히 모으는 쪽에 맞는 구성이다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "pj_none",
+      "condition": "② 편재 — 재성 글자 없음",
+      "text": "원국에 편재·정재 글자가 없다 — 편재는 운에서 드는 때로 본다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "role_good",
+      "condition": "편재가 있고 재성 오행이 용신·희신",
+      "text": "이 명식에서 재성은 도움이 되는 오행이라 들어온 재물이 유리한 방향으로 쓰이기 쉽다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "role_bad",
+      "condition": "편재가 있고 재성 오행이 기신·구신",
+      "text": "이 명식에서 재성은 부담이 되는 오행이라 투기 충동·예상 밖 지출 쪽 부담을 함께 본다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "pi_surface",
+      "condition": "③ 편인 — 천간·지지 본기에 있음",
+      "text": "원국에 편인이 드러나 있다(갖춤) — 문서·증빙으로 내 몫이 확인되는 뜻밖의 재수를 받는 자리가 있다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "pi_hidden",
+      "condition": "③ 편인 — 지장간에만 있음",
+      "text": "편인이 지장간에 있다(갖춤) — 겉으로 드러나지 않은 자리다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "pi_none_jeongin",
+      "condition": "③ 편인 — 없고 정인만 있음",
+      "text": "원국에 편인은 없고 정인이 있다 — 통설이 드는 것은 편인이라 이 조건은 갖추지 않았다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "pi_none",
+      "condition": "③ 편인 — 인성 글자 없음",
+      "text": "원국에 편인은 없다 — 이 조건은 갖추지 않았다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "natal_clash",
+      "condition": "원국 안에서 재성 글자가 충·형",
+      "text": "타고난 재성이 흔들리는 구성이라 횡재 쪽은 금액을 키우지 않는 편이 맞다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "dw_support_both",
+      "condition": "신약 쪽 — 대운 천간·지지 모두 인성·비겁",
+      "text": "천간·지지 모두 일간을 받치는 글자다 — 감당할 힘이 서는 대운이다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "dw_support_stem",
+      "condition": "신약 쪽 — 대운 천간만 인성·비겁",
+      "text": "천간에 일간을 받치는 글자가 든다 — 감당할 힘이 얼마간 서는 대운이다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "dw_support_branch",
+      "condition": "신약 쪽 — 대운 지지만 인성·비겁",
+      "text": "지지에 일간을 받치는 글자가 든다 — 감당할 힘이 얼마간 서는 대운이다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "dw_support_none",
+      "condition": "신약 쪽 — 대운에 인성·비겁 없음",
+      "text": "일간을 받치는 글자(인성·비겁)가 들지 않는 대운이다 — 금액을 키우기보다 가볍게 즐기는 쪽이 맞다.",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "dw_next",
+      "condition": "신약 쪽 — 받침이 드는 다음 대운 머리말",
+      "text": "일간을 받치는 글자가 드는 다음 대운",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "inflow_pyeonjae",
+      "condition": "④ 운에 편재가 듦",
+      "text": "횡재 유입 표지",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "inflow_siksin",
+      "condition": "④ 운에 식신이 듦(원국에 편재가 있을 때)",
+      "text": "원국 편재로 이어지는 징검다리",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "trigger_trine",
+      "condition": "⑤ 계기 — 재성국 삼합이 운의 참여로 완성",
+      "text": "재성국 삼합이 운에서 완성된다 — 재성이 한데 모이는 계기",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "trigger_resource_hap",
+      "condition": "⑤ 계기 — 인성 세운 천간이 원국 재성 천간과 천간합",
+      "text": "인성 운 천간이 원국 재성 천간과 합한다 — 재성이 움직이는 계기(일하지 않고 얻는 이득 쪽으로 마음이 쏠리기 쉽다)",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "caution",
+      "condition": "⑤ 주의 — 재성 글자의 충·형",
+      "text": "재성이 흔들리는 때라 횡재 쪽은 가볍게만 본다",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    },
+    {
+      "id": "caution_earth",
+      "condition": "⑤ 주의 — 재성이 土인 명식의 辰戌·丑未 충",
+      "text": "재성이 土라 이 충은 창고가 열리는 계기이기도 하다 — 열리는 동시에 안의 재성이 흔들릴 수 있다",
+      "basis": "2026-12-20 외부 강의('로또 사주') 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md. 편재는 여럿의 재물이며 일간이 왕해야 감당한다(三命通會 論偏財), 재다신약은 비겁 운에 발한다는 다수설(doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §2).",
+      "reviewed": false
+    }
+  ]
+}

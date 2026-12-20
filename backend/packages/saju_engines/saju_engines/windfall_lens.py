@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 from .pattern_conditions import WEAK_BANDS
+from .wealth_capacity import _is_strong
 
 _WEALTH_WINDFALL = "편재"
 _OUTPUT_GODS = frozenset({"식신", "상관"})
@@ -39,9 +40,10 @@ BODY_NEUTRAL = "neutral"
 def body_side(band: str, gate_passed: bool) -> str:
     """신강약 밴드 → 횡재 관점 일간 쪽(strong / weak / neutral).
 
-    신강 판정은 재물 그릇 분류(`wealth_capacity._is_strong`)와 같은 기준이고, 신약 판정은 구조
+    신강 판정은 재물 그릇 분류(`wealth_capacity._is_strong`)를 그대로 부르고, 신약 판정은 구조
     패턴의 일간 감당 조건(`pattern_conditions.WEAK_BANDS`)과 같다 — 같은 프롬프트에 실리는
-    [원국 횡재 그릇]·구조 블록과 말이 어긋나지 않게 한다.
+    [원국 횡재 그릇]·구조 블록과 말이 어긋나지 않게 한다. 신약 계열 밴드는 강신 게이트를
+    통과해도 신강으로 보지 않는다(게이트는 최소 조건 — 2026-12-20 교정).
 
     Args:
         band: 신강약 7단계 밴드(`force_analysis.strength.band`).
@@ -50,7 +52,7 @@ def body_side(band: str, gate_passed: bool) -> str:
     Returns:
         ``BODY_STRONG`` / ``BODY_WEAK`` / ``BODY_NEUTRAL``.
     """
-    if gate_passed or ("강" in band and "약" not in band):
+    if _is_strong(band, gate_passed):
         return BODY_STRONG
     if band in WEAK_BANDS:
         return BODY_WEAK

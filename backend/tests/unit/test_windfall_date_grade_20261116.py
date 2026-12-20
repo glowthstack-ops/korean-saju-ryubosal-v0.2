@@ -266,7 +266,12 @@ def test_body_side() -> None:
     assert body_side("신약", False) == BODY_WEAK
     assert body_side("중화신약", False) == BODY_WEAK
     assert body_side("신강", False) == BODY_STRONG
-    assert body_side("신약", True) == BODY_STRONG  # 강신 게이트 통과가 우선
+    # 강신 게이트는 최소 조건 — 신약 계열 밴드를 신강으로 뒤집지 않는다(2026-12-20 교정).
+    assert body_side("신약", True) == BODY_WEAK
+    assert body_side("중화신약", True) == BODY_WEAK
+    assert body_side("태신약", True) == BODY_WEAK
+    assert body_side("중화", True) == BODY_STRONG  # 중화 밴드는 게이트로 가른다(종전과 같다)
+    assert body_side("중화신강", False) == BODY_STRONG
     assert body_side("중화", False) == BODY_NEUTRAL
 
 

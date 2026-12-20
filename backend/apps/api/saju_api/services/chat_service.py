@@ -358,6 +358,7 @@ from saju_engines.wealth_storage import MAX_ACTION_YEARS as WEALTH_STORAGE_MAX_Y
 from saju_engines.wealth_storage import NATAL_MARK as WEALTH_STORAGE_NATAL_MARK
 from saju_engines.wealth_storage import wealth_storage_block, wealth_storage_years
 from saju_engines.week_label_audit import audit_week_labels, week_label_closing_directive
+from saju_engines.windfall_condition import windfall_condition_block
 from saju_engines.windfall_lens import body_side
 from saju_engines.yearly_environment import (
     build_yearly_environment,
@@ -4924,6 +4925,43 @@ def _is_lifestyle_windfall(intent: IntentJson, question: str) -> bool:
         not _has_investment_marker(question)
 
 
+def _wealth_trailing_years(
+    intent: IntentJson,
+    year_digest_years: Sequence[int],
+    candidate_periods: Sequence[str],
+    today: date,
+) -> list[int]:
+    """말미 재물 블록(재물 창고·횡재 조건 대조)이 다룰 세운 연도.
+
+    질문 시점 범위 → 연 단위 흐름의 해 → 사건 후보 기간 → 올해(입춘 기준) 순으로 처음 있는 것을
+    쓴다. 상한(`WEALTH_STORAGE_MAX_YEARS`)을 넘는 긴 범위(앞으로 10년·평생 질문)는 올해부터 앞
+    여섯 해만 본다 — 지난 해부터 세면 기간 줄의 기준 해가 과거로 밀린다(올해 이후가 없으면 범위의
+    앞 여섯 해).
+
+    Args:
+        intent: 질문 의도(시점 범위를 읽는다).
+        year_digest_years: 연 단위 흐름 요약이 다루는 해.
+        candidate_periods: 사건 후보의 기간 라벨('YYYY'·'YYYY-MM'·'YYYY-MM-DD').
+        today: 기준일.
+    """
+    from saju_engines.ipchun_boundary import sewoon_year_of_day
+
+    tr = intent.time_range
+    bounds = wealth_storage_years(
+        [getattr(tr, "start", None) or "", getattr(tr, "end", None) or ""]
+    )
+    if bounds:
+        years = list(range(bounds[0], bounds[-1] + 1))
+    elif year_digest_years:
+        years = list(year_digest_years)
+    else:
+        years = wealth_storage_years(candidate_periods) or [sewoon_year_of_day(today)]
+    if len(years) > WEALTH_STORAGE_MAX_YEARS:
+        now = sewoon_year_of_day(today)
+        years = ([y for y in years if y >= now] or years)[:WEALTH_STORAGE_MAX_YEARS]
+    return years
+
+
 def _is_investment_flow(intent: IntentJson, question: str) -> bool:
     """투자·자산 운용 질문 여부 — 약한 횡재 키 + 투자 표지(강한 횡재 키가 있으면 횡재 우선)."""
     if not _wealth_context(intent):
@@ -9056,37 +9094,37 @@ def chat(
             include_daewoon=not any(WEALTH_GROWTH_DAEWOON_HEADER in ln for ln in structural or []),
         ))
     # 재물 창고(2026-12-10 외부 강의 대조) — 원국 갖춤·그 해의 운이 창고를 건드리는 작용·재성 기운이
-    # 드는 세운의 이어짐·치르는 것. 재물·총운 질문과 사업 사건 질문에 싣는다. 해는 질문 시점 범위 →
-    # 연 단위 흐름의 해 → 사건 후보 기간 → 올해(입춘 기준) 순으로 처음 있는 것을 쓴다. 상한을
-    # 넘는 긴 범위(앞으로 10년·평생 질문)는 올해부터 앞 여섯 해만 본다 — 지난 해부터 세면 기간
-    # 줄의 기준 해가 과거로 밀린다(올해 이후가 없으면 범위의 앞 여섯 해).
+    # 드는 세운의 이어짐·치르는 것. 재물·총운 질문과 사업 사건 질문에 싣는다. 해를 고르는 기준은
+    # `_wealth_trailing_years`(질문 시점 범위 → 연 단위 흐름의 해 → 사건 후보 기간 → 올해).
     if result is not None and (
         intent.domain in (Domain.WEALTH, Domain.GENERAL)
         or {intent.event_key, *intent.event_keys} & BUSINESS_EVENT_KEYS
     ):
-        from saju_engines.ipchun_boundary import sewoon_year_of_day
         from saju_engines.pattern_transit import daewoon_ganji_by_year
 
-        _ws_tr = intent.time_range
-        _ws_bounds = wealth_storage_years(
-            [getattr(_ws_tr, "start", None) or "", getattr(_ws_tr, "end", None) or ""]
+        _ws_years = _wealth_trailing_years(
+            intent, year_digest_years, [c.period for c in payload.event_candidates], today,
         )
-        if _ws_bounds:
-            _ws_years = list(range(_ws_bounds[0], _ws_bounds[-1] + 1))
-        elif year_digest_years:
-            _ws_years = list(year_digest_years)
-        else:
-            _ws_years = wealth_storage_years(
-                c.period for c in payload.event_candidates
-            ) or [sewoon_year_of_day(today)]
-        if len(_ws_years) > WEALTH_STORAGE_MAX_YEARS:
-            _ws_now = sewoon_year_of_day(today)
-            _ws_years = (
-                [y for y in _ws_years if y >= _ws_now] or _ws_years
-            )[:WEALTH_STORAGE_MAX_YEARS]
         trailing.extend(wealth_storage_block(
             result, _ws_years, daewoon_ganji_by_year(result),
             natal=not any(WEALTH_STORAGE_NATAL_MARK in ln for ln in structural or []),
+        ))
+    # 횡재 조건 대조(2026-12-20 외부 강의 대조) — 원국이 갖춘 횡재 조건(일간의 감당·편재·편인)과 그
+    # 조건이 서는 대운·세운(받침이 드는 대운·편재/식신 유입·재성의 합 계기·재성 충·형 주의). 로또·
+    # 복권 같은 횡재 질문에만 싣는다(일반 재물 질문에는 군더더기다). 해는 재물 창고 블록과 같은
+    # 기준으로 고른다.
+    if result is not None and (
+        EventKey.WINDFALL in {intent.event_key, *intent.event_keys}
+        or _is_lifestyle_windfall(intent, question)
+    ):
+        from saju_engines.pattern_transit import daewoon_ganji_by_year as _wc_daewoon
+
+        trailing.extend(windfall_condition_block(
+            result,
+            _wealth_trailing_years(
+                intent, year_digest_years, [c.period for c in payload.event_candidates], today,
+            ),
+            _wc_daewoon(result),
         ))
     # 연애·관계 운 결 — 이별운 강의 번역층(2026-10-29 데굴님 결정 ③: 관계 질문일 때만).
     if intent.domain is Domain.RELATIONSHIP and result is not None:

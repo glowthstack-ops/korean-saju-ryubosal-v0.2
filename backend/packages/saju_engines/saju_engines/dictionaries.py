@@ -986,6 +986,29 @@ class WealthStorageTextFile(_AliasModel):
     items: list[StorageGateTextItem] = Field(min_length=1)
 
 
+#: windfall_condition_text.json id 정확 커버리지(2026-12-20 횡재 조건 대조 서술층).
+WINDFALL_CONDITION_TEXT_IDS: tuple[str, ...] = (
+    "header", "rule",
+    "body_strong", "body_weak", "body_neutral",
+    "pj_surface", "pj_hidden", "pj_jeongjae_only", "pj_none", "role_good", "role_bad",
+    "pi_surface", "pi_hidden", "pi_none_jeongin", "pi_none", "natal_clash",
+    "dw_support_both", "dw_support_stem", "dw_support_branch", "dw_support_none", "dw_next",
+    "inflow_pyeonjae", "inflow_siksin", "trigger_trine", "trigger_resource_hap",
+    "caution", "caution_earth",
+)
+
+
+class WindfallConditionTextFile(_AliasModel):
+    """횡재 조건 대조 문구 사전 (windfall_condition_text.json, 2026-12-20) — 서술 전용.
+
+    항목 형식은 창고(입고·개고) 사전과 같다. id 집합의 정확 커버리지는 lint 가 본다.
+    """
+
+    version: str
+    note: str | None = None
+    items: list[StorageGateTextItem] = Field(min_length=1)
+
+
 #: year_sinsal_text.json 기준 자리 id 정확 커버리지(2026-11-21 세운 12신살 결 층).
 YEAR_SINSAL_SCOPE_IDS: tuple[str, ...] = ("year", "day", "both")
 
@@ -3827,6 +3850,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/hidden_latent_text.json": HiddenLatentTextFile,
     "interpretations/storage_gate_text.json": StorageGateTextFile,
     "interpretations/wealth_storage_text.json": WealthStorageTextFile,
+    "interpretations/windfall_condition_text.json": WindfallConditionTextFile,
     "interpretations/exam_stage_traits.json": ExamStageTraitsFile,
     "interpretations/exam_form_lens.json": ExamFormLensFile,
     "interpretations/exam_caution_lens.json": ExamCautionLensFile,
@@ -4609,6 +4633,10 @@ def _lint_storage_gate_text(file: StorageGateTextFile) -> list[str]:
 _WEALTH_STORAGE_BANNED: tuple[str, ...] = (
     "반드시", "확실히", "틀림없이", "무조건", "당첨", "대박", "횡재한다", "큰돈",
 )
+#: 횡재 조건 문구에 쓰지 않는 부재 선언 — 조건을 갖추지 않았다는 사실과 '운이 없다'는 다르다.
+_WINDFALL_CONDITION_ABSENCE: tuple[str, ...] = (
+    "횡재운이 없", "횡재수가 없", "논하기 어렵", "안 된다", "안 됩니다", "기회가 없",
+)
 
 
 def _lint_wealth_storage_text(file: WealthStorageTextFile) -> list[str]:
@@ -4635,6 +4663,29 @@ def _lint_wealth_storage_text(file: WealthStorageTextFile) -> list[str]:
         for slot in slots:
             if slot not in it.text:
                 errors.append(f"{head}: {it.id} 에 자리표 {slot} 없음")
+    return errors
+
+
+def _lint_windfall_condition_text(file: WindfallConditionTextFile) -> list[str]:
+    """windfall_condition_text.json — id 정확 커버리지·수익/횡재 확정 어휘 금지·부재 선언 금지.
+
+    금지 어휘는 재물 창고 사전과 같다(`rule` 은 '확정이 아니다'처럼 부정문으로 쓰므로 제외).
+    갖추지 않은 조건을 '기회가 없다'로 읽히게 쓰는 낱말도 막는다(부재 선언 금지 — 2026-11-20).
+    """
+    head = "interpretations/windfall_condition_text.json"
+    errors: list[str] = []
+    ids = [it.id for it in file.items]
+    if sorted(ids) != sorted(WINDFALL_CONDITION_TEXT_IDS):
+        errors.append(
+            f"{head}: id 집합이 {len(WINDFALL_CONDITION_TEXT_IDS)}종과 다름 — "
+            f"{sorted(set(ids) ^ set(WINDFALL_CONDITION_TEXT_IDS))}"
+        )
+    for it in file.items:
+        if it.id == "rule":
+            continue
+        for bad in (*_WEALTH_STORAGE_BANNED, *_WINDFALL_CONDITION_ABSENCE):
+            if bad in it.text:
+                errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
     return errors
 
 
@@ -6557,6 +6608,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_storage_gate_text(parsed))
         elif isinstance(parsed, WealthStorageTextFile):
             errors.extend(_lint_wealth_storage_text(parsed))
+        elif isinstance(parsed, WindfallConditionTextFile):
+            errors.extend(_lint_windfall_condition_text(parsed))
         elif isinstance(parsed, ExamStageTraitsFile):
             errors.extend(_lint_exam_stage_traits(parsed))
         elif isinstance(parsed, ExamFormLensFile):

@@ -3415,6 +3415,26 @@ class _ReportData:
             return []
         return wealth_storage_block(self.result, years, daewoon_ganji_by_year(self.result))
 
+    def windfall_condition_lines(self, labels: list[str], *, period: bool = True) -> list[str]:
+        """[횡재 조건 대조] 블록 — 원국이 갖춘 횡재 조건과 그 조건이 서는 대운·세운(2026-12-20).
+
+        채팅 횡재 질문 말미와 같은 함수(`windfall_condition.windfall_condition_block`)를 쓴다.
+
+        Args:
+            labels: 섹션이 다루는 기간 라벨('YYYY'·'YYYY-MM'). 걸친 세운 연도로 옮겨 쓴다.
+            period: 대운·세운 줄을 싣는가 — 원국 전용 섹션이면 False.
+
+        Returns:
+            판정이 없으면(시주 미상·플래그 OFF) 빈 목록.
+        """
+        from saju_engines.pattern_transit import daewoon_ganji_by_year
+        from saju_engines.windfall_condition import windfall_condition_block
+
+        return windfall_condition_block(
+            self.result, wealth_storage_years(labels), daewoon_ganji_by_year(self.result),
+            period=period,
+        )
+
     def storage_gate_lines(self, candidates: list[EventCandidate]) -> list[str]:
         """[창고(입고·개고)] 블록 — 후보 기간(연·월)의 개고·입고와 원국 창고 상태(2026-11-13).
 
@@ -5366,6 +5386,18 @@ def build_section_context(
                 ln for ln in data.wealth_capacity_block()
                 if not (_has_ws_natal and ln.startswith(WEALTH_STORAGE_NATAL_MARK))
             )]
+            # 횡재 조건 대조(2026-12-20) — 횡재 그릇 블록과 같은 섹션에. 원국 전용 섹션은 원국
+            # 조건 줄만, 그 밖은 후보 기간이 걸친 해(후보가 없으면 예측 창의 해)의 대운·세운 줄까지.
+            _wc_natal_only = sid in _NATAL_SECTIONS
+            _wc_lines = data.windfall_condition_lines(
+                [] if _wc_natal_only else (
+                    [c.period for c in data.domain_candidates("wealth")]
+                    or [str(y) for y in _forecast_years(spec, data.today)]
+                ),
+                period=not _wc_natal_only,
+            )
+            if _wc_lines:
+                lines += ["", *_wc_lines]
         # 생애 도메인 변곡 연동(docs/10 3장 — 도메인 섹션 전체): F-14 연표와 같은
         # 스캔에서 자기 도메인 행을 직접 선별해 근접 5년 밖 장기 흐름을 보강한다.
         # 모든 도메인 섹션이 26~31년 5년 창만 반복하던 결함 교정(2026-08-13).

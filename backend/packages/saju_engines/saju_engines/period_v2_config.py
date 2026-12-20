@@ -272,6 +272,14 @@ WEALTH_STORAGE_ENABLED: bool = (
     os.environ.get("SAJU_WEALTH_STORAGE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 횡재 조건 대조 층(2026-12-20 외부 강의 대조, doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md) —
+# 원국이 갖춘 횡재 조건(일간의 감당·편재·편인)과 그 조건이 서는 대운·세운(받침이 드는 대운·편재/
+# 식신 유입·재성의 합 계기·재성 충·형 주의)을 서술한다. 서술 전용(점수·택일·후보 선별 불변).
+# 끄면 채팅 횡재 질문 말미 블록과 리포트 재물 섹션 줄이 붙지 않아 종전 프롬프트와 같다.
+WINDFALL_CONDITION_ENABLED: bool = (
+    os.environ.get("SAJU_WINDFALL_CONDITION_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 십성 속칭 확인(2026-12-10, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §15) — 질문이
 # '무관녀·관다남·식다녀' 같은 말을 쓰면 대상 명식의 엔진 값(십성군 가시 글자 수·자리·성별)과 맞춰 본
 # 판정 줄을 채팅 말미에 싣고, 곁들임 한마디가 그 조건의 줄을 먼저 고르게 한다. 서술 전용 — 점수·
@@ -514,6 +522,7 @@ def active_versions() -> dict[str, str | bool]:
         "scene_vocab_enabled": SCENE_VOCAB_ENABLED,
         "wealth_growth_enabled": WEALTH_GROWTH_ENABLED,
         "wealth_storage_enabled": WEALTH_STORAGE_ENABLED,
+        "windfall_condition_enabled": WINDFALL_CONDITION_ENABLED,
         "scene_bank_enabled": SCENE_BANK_ENABLED,
         "ten_god_slang_enabled": TEN_GOD_SLANG_ENABLED,
         "palace_life_scope_enabled": PALACE_LIFE_SCOPE_ENABLED,

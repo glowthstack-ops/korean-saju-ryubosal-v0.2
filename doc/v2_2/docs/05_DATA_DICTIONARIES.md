@@ -509,6 +509,14 @@ compiled/
 - `saju_engines.wealth_storage`: `wealth_storage_natal`(갖춤 판정) · `wealth_storage_natal_lines`(원국 한 줄 — `wealth_vessel_lines` 가 실음) · `wealth_storage_actions`(운 기둥 하나의 작용) · `wealth_flow_span`(기간) · `wealth_storage_block`(채팅 말미·리포트 재물 섹션) · `wealth_storage_daewoon_lines`(총운 대운별 페이지) · `wealth_storage_condition_lines`(오늘의 운세).
 - 검증 픽스처(2026-12-10 탐색, 서울·남, 시각은 시진 중간): 1965-03-18 09시(辛·木 full) · 1966-03-25 21시(癸·火 full·재생살) · 1965-01-14 01시(戊·水 full) · 1965-09-20 21시(丁·金 full) · 1965-02-19 21시(甲·土 full) · 1965-02-04 17시(己 base) · 1966-05-12 01시(辛 store_only) · 1965-01-09 01시(癸 stem_only) · 1965-02-13 05시(戊 판정 없음).
 
+### interpretations/windfall_condition_text.json — 횡재 조건 대조 층 (2026-12-20 외부 강의 대조)
+
+- 규격 `doc/v2_2/EXTERNAL_TEXT_GAP_LOTTO_LECTURE.md` §5. 통설이 드는 횡재 조건(일간의 감당 · 원국 편재 · 원국 편인 · 운의 편재/식신 · 재성의 합과 충·형)을 이 명식이 갖췄는지와 그 조건이 서는 대운·세운을 적는다. 서술 전용(점수·택일·후보 선별 불변), 플래그 `SAJU_WINDFALL_CONDITION_ENABLED`(기본 ON).
+- 구조 `WindfallConditionTextFile`: `items` 27건(`id`·`condition`·`text`·`basis`·`reviewed` — 창고 사전과 같은 항목 형식). id = `header`·`rule` / `body_*` 3(일간의 감당) / `pj_*` 4(편재 — 드러남·지장간·정재만·재성 없음) · `role_*` 2(재성의 역할) / `pi_*` 4(편인 — 드러남·지장간·정인만·없음) / `natal_clash` / `dw_*` 5(대운의 받침 4 + 다음 대운 알림) / `inflow_*` 2 / `trigger_*` 2 / `caution`·`caution_earth`.
+- lint `_lint_windfall_condition_text`: id 정확 커버리지 / 단정·수익 확정 어휘 금지 + **부재 선언 금지**('횡재운이 없'·'횡재수가 없'·'논하기 어렵'·'안 된다'·'안 됩니다'·'기회가 없' — `rule` 제외. `rule` 은 그 말을 쓰지 말라고 적는 줄이라 낱말이 들어간다).
+- `saju_engines.windfall_condition`: `windfall_condition_natal`(원국 판정 → `WindfallConditionNatal`) · `windfall_condition_natal_line`(원국 조건 한 줄) · `windfall_condition_block`(머리말 + 원국 조건 줄 + 대운·세운 줄 + 규칙 줄 — 채팅 말미·리포트 재물 섹션, `period=False` 면 원국 줄만). 해 상한 `MAX_YEARS` 6. 시주 미상이면 판정하지 않는다.
+- 검증 픽스처(2026-12-20 탐색, 서울·남, 따로 적지 않으면): 1980-01-03 10:00(신강·편재 연간·연지·편인 월지 — 셋 다 갖춤) · 1984-10-31 20:00(신강·편재 투출·편인 없음·정인 지장간) · 1965-02-19 21:00(甲·재성 土·원국 辰戌 충) · 1990-07-15 06:30 여(재성국 삼합 완성 해) · 1977-03-06 10:00(신약 — 받침 대운) · 1988-11-22 14:00 여(신약 — 천간·지지 모두 받침) · 1970-04-02 17:30(정재만) · 1970-01-01 00:30(재성 글자 없음) · 1970-02-26 16:30(중화) · 1970-02-12 06:30(신약 밴드 + 강신 게이트 통과 — 교정 대상) · 1970-07-02 10:30(일간이 재성 천간을 극 — 충으로 세지 않음).
+
 ### interpretations/hidden_latent_text.json — 지장간 잠복 십성의 기간별 발현 판정 서술층 (2026-11-10 데굴님 결정)
 
 - 대조 문서 `doc/v2_2/EXTERNAL_TEXT_GAP_JIJANGGAN_LECTURE.md`. 결정: 다섯 십성군 모두 / 투출 = 대운·세운·월운 천간 같은 글자 / 자극 = 대운·세운 지지의 충·육합·삼합(월운 제외) / 서술 전용(점수·판정 불변).
