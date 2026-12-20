@@ -37,8 +37,20 @@ _STORAGE_CLASH_PAIRS = ({"辰", "戌"}, {"丑", "未"})
 
 
 def _is_strong(band: str, gate_passed: bool) -> bool:
-    """신강 계열 판정 — 강신 게이트 통과 또는 밴드에 '강'(신약 계열 제외)."""
-    return gate_passed or ("강" in band and "약" not in band)
+    """신강 계열 판정 — 신약 계열 밴드가 아니고, 밴드에 '강'이 있거나 강신 게이트를 통과.
+
+    강신 게이트(`strength_score.evaluate_strong_gate`)는 신강의 **최소 조건**(월지·일지 중 한 곳과
+    다른 한 자리에 비겁·인성)이지 충분 조건이 아니다. 종전에는 게이트 통과만으로 신강으로 보아,
+    밴드가 태신약·신약·중화신약인 명식의 약 11%(무작위 500명식 중 55)가 '신왕임재(재성 감당)'로
+    판정됐다(2026-12-20 교정). 게이트는 밴드가 '중화'일 때의 가름에만 쓴다.
+
+    Args:
+        band: 신강약 7단계 밴드(태신약·신약·중화신약·중화·중화신강·신강·태신강).
+        gate_passed: 강신 게이트 통과 여부(`strong_chart_gate.passed`).
+    """
+    if "약" in band:
+        return False
+    return gate_passed or "강" in band
 
 
 def analyze_wealth_capacity(result: ManseV2Result) -> WealthCapacity:
