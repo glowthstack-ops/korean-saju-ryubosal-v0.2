@@ -26,6 +26,7 @@ from saju_engines.wealth_capacity import _is_strong, analyze_wealth_capacity
 from saju_engines.windfall_lens import BODY_NEUTRAL, BODY_STRONG, BODY_WEAK
 from saju_shared_types.birth_input import BirthInput
 from saju_shared_types.manse_result import ManseV2Result
+from saju_shared_types.windfall_condition import WindfallConditionNatal
 
 _TEXT_FILE = (
     Path(wc.__file__).resolve().parents[3] / "dictionaries" / "interpretations"
@@ -66,9 +67,16 @@ _WEAK_GATE = ("1970-02-12", "06:30")
 _DM_CONTROL = ("1970-07-02", "10:30")
 
 
-def _block(fixture: tuple[str, ...], years: list[int], **kw: bool) -> list[str]:
+def _block(fixture: tuple[str, ...], years: list[int], *, period: bool = True) -> list[str]:
     r = _chart(*fixture)
-    return wc.windfall_condition_block(r, years, daewoon_ganji_by_year(r), **kw)
+    return wc.windfall_condition_block(r, years, daewoon_ganji_by_year(r), period=period)
+
+
+def _natal(fixture: tuple[str, ...]) -> WindfallConditionNatal:
+    """원국 판정 — 픽스처는 모두 시주가 있어 판정이 선다."""
+    natal = wc.windfall_condition_natal(_chart(*fixture))
+    assert natal is not None
+    return natal
 
 
 def _line(lines: list[str], head: str) -> str:
@@ -128,6 +136,7 @@ def test_is_strong_gate_is_only_a_minimum_condition(band: str, gate: bool, stron
 def test_weak_band_chart_no_longer_holds_wealth_through_the_gate() -> None:
     """신약 밴드 + 강신 게이트 통과 명식 — 재성이 있어도 신왕임재가 서지 않는다."""
     r = _chart(*_WEAK_GATE)
+    assert r.force_analysis is not None
     strength = r.force_analysis.strength
     assert strength.band == "신약" and strength.strong_chart_gate["passed"] is True
     cap = analyze_wealth_capacity(r)
@@ -176,10 +185,10 @@ def test_natal_jeongjae_only_and_no_wealth() -> None:
 
 
 def test_natal_body_three_ways() -> None:
-    assert wc.windfall_condition_natal(_chart(*_NEUTRAL)).body == BODY_NEUTRAL
-    weak_line = wc.windfall_condition_natal_line(wc.windfall_condition_natal(_chart(*_WEAK)))
+    assert _natal(_NEUTRAL).body == BODY_NEUTRAL
+    weak_line = wc.windfall_condition_natal_line(_natal(_WEAK))
     assert "인성·비겁이 드는 대운에 감당할 힘이 선다" in weak_line
-    neutral_line = wc.windfall_condition_natal_line(wc.windfall_condition_natal(_chart(*_NEUTRAL)))
+    neutral_line = wc.windfall_condition_natal_line(_natal(_NEUTRAL))
     assert "한쪽으로 치우치지 않는다" in neutral_line
     assert "인성·비겁이 드는 대운" not in neutral_line
 
@@ -192,7 +201,7 @@ def test_natal_wealth_clash_and_earth_storage_note() -> None:
     line = wc.windfall_condition_natal_line(natal)
     assert "타고난 재성이 흔들리는 구성" in line and "창고가 열리는 계기이기도 하다" in line
     # 반례: 재성이 土가 아닌 명식의 천간 충에는 창고 문장이 붙지 않는다.
-    other = wc.windfall_condition_natal(_chart(*_WEAK))
+    other = _natal(_WEAK)
     assert other.natal_conflicts == ["원국 월간 癸 × 원국 연간 丁(정재) 충"]
     assert other.natal_earth_clash is False
     assert "창고가 열리는 계기" not in wc.windfall_condition_natal_line(other)
@@ -305,10 +314,74 @@ def test_years_are_capped() -> None:
 # ── 배선 ─────────────────────────────────────────────────────────────
 
 
-def test_report_service_wires_the_block_with_the_capacity_block() -> None:
-    src = (Path(report_svc.__file__).resolve().parent / "report_service.py").read_text("utf-8")
-    assert src.count("data.windfall_condition_lines(") == 1
-    assert "_wc_natal_only = sid in _NATAL_SECTIONS" in src
+def _report_bodies(product: str, d: str, hhmm: str, topic: str | None = None) -> dict[str, str]:
+    """리포트 상품 하나의 섹션 번호 → LLM 입력 본문(계획 단계, LLM 미호출)."""
+    from saju_shared_types.intent import SubjectKind, SubjectRef
+    from saju_shared_types.report import ReportPeriod, ReportSpec
+
+    y, m, dd = (int(x) for x in d.split("-"))
+    hh, mm = (int(x) for x in hhmm.split(":"))
+    spec = ReportSpec(
+        product_code=product,
+        subjects=[SubjectRef(kind=SubjectKind.SELF, label="본인")],
+        topic=topic, period=ReportPeriod(start="2026-12-01", end="2031-12-31"),
+    )
+    birth = BirthInput(
+        calendar_type="solar", birth_date=date(y, m, dd), birth_time=time(hh, mm),
+        birth_place_name="서울", gender="male",
+    )
+    return {
+        c.section_id: c.body_prompt
+        for c in report_svc.plan_report(birth, spec, date(2026, 12, 20))
+    }
+
+
+def _block_of(body: str) -> list[str]:
+    """섹션 본문에서 횡재 조건 블록의 줄(머리말부터 빈 줄 전까지)."""
+    return body[body.index(wc.HEADER_MARK):].split("\n\n")[0].split("\n")
+
+
+def test_wealth_theme_sections_carry_the_block_over_the_whole_period() -> None:
+    """재물 테마 W-04·W-05 — 리포트 기간의 해 전부를 본다(후보가 없는 해도 빠지지 않는다).
+
+    1980-01-03 명식의 2027 丁未(지지 편재)는 재물 후보 기간에 없는 해다. 처음 배선은 후보 기간이
+    걸친 해만 넘겨 이 줄이 빠졌다(2026-12-20 배선 점검).
+    """
+    bodies = _report_bodies("RPT_FOCUS", *_FULL, topic="wealth")
+    hit = sorted(sid for sid, body in bodies.items() if wc.HEADER_MARK in body)
+    assert hit == ["W-04", "W-05"]
+    for sid in hit:
+        assert bodies[sid].count(wc.HEADER_MARK) == 1
+        block = _block_of(bodies[sid])
+        assert any(ln.startswith("세운 丁未 2027년") and "편재(지지)" in ln for ln in block)
+        assert any(ln.startswith("세운 己酉 2029년") for ln in block)
+        assert not any(wc.MONTH_PICK_MARK in ln for ln in block)  # 달별 대조는 채팅 전용
+
+
+@pytest.mark.parametrize("topic", ["career", "relationship"])
+def test_other_themes_do_not_carry_the_block(topic: str) -> None:
+    bodies = _report_bodies("RPT_FOCUS", *_FULL, topic=topic)
+    assert all(wc.HEADER_MARK not in body for body in bodies.values())
+
+
+def test_yearly_report_wealth_section_carries_the_block() -> None:
+    bodies = _report_bodies("RPT_YEAR", *_FULL)
+    assert sorted(sid for sid, body in bodies.items() if wc.HEADER_MARK in body) == ["Y-07"]
+
+
+def test_full_report_natal_section_carries_capacity_and_natal_line_only() -> None:
+    """총운 F-06c(원국 전용) — 원국 횡재 그릇 블록과 횡재 조건의 원국 줄. 대운·세운 줄은 없다.
+
+    섹션 과제가 [원국 횡재 그릇]을 가리키는데 블록은 운 섹션용 분기 안에만 있어 실리지 않았다
+    (2026-12-20 배선 점검).
+    """
+    bodies = _report_bodies("RPT_FULL", *_FULL)
+    assert sorted(sid for sid, body in bodies.items() if wc.HEADER_MARK in body) == ["F-06c"]
+    body = bodies["F-06c"]
+    assert "[원국 횡재 그릇 — 운과 분리된 원국 자체의 재물 잠재구조" in body
+    block = _block_of(body)
+    assert block[1].startswith("원국 조건: ")
+    assert not any(ln.startswith(("대운 ", "세운 ")) for ln in block)
 
 
 def test_report_data_block_natal_only_and_period() -> None:
@@ -331,3 +404,108 @@ def test_report_data_block_natal_only_and_period() -> None:
     lines = data.windfall_condition_lines(["2028-01"])
     assert any(ln.startswith("세운 丁未 2027년") for ln in lines)
     assert not any(ln.startswith("세운 戊申 2028년") for ln in lines)
+
+
+# ── 달별 대조(달을 묻는 횡재 질문) ──────────────────────────────────────
+
+# 2026-12 ~ 2027-11 절기월의 월운 간지.
+_MONTHS = dict(zip(
+    ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05",
+     "2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11"],
+    ["庚子", "辛丑", "壬寅", "癸卯", "甲辰", "乙巳",
+     "丙午", "丁未", "戊申", "己酉", "庚戌", "辛亥"],
+    strict=True,
+))
+# 庚申 丁亥 己亥 己巳 — 己 일간 신약, 재성 水가 구신(편재가 드는 달이 부담 쪽 유입이 된다).
+_WEAK_BAD_WEALTH = ("1980-11-22", "09:40")
+
+
+def _months(fixture: tuple[str, ...]) -> dict[str, str]:
+    r = _chart(*fixture)
+    rows = wc.windfall_condition_months(r, _MONTHS, daewoon_ganji_by_year(r))
+    assert [row.label for row in rows] == sorted(_MONTHS)
+    return {row.label: row.grade for row in rows}
+
+
+def test_month_grades_recommend_only_clean_pyeonjae_months() -> None:
+    """신강·재성 희신 명식 — 편재가 든 달 가운데 걸리는 것이 없는 달만 추천."""
+    grades = _months(_FULL)
+    assert [m for m, g in grades.items() if g == "recommended"] == ["2027-07", "2027-09"]
+    # 2027-01 辛丑 — 丑(편재)이 들지만 원국 未와 충이라 추천이 아니다.
+    assert grades["2027-01"] == "caution"
+    # 2027-04 甲辰 — 월운 천간이 구신이면 추천·무난이 아니다.
+    assert grades["2027-04"] == "caution"
+    # 신강 쪽 명식은 걸리는 것이 없는 달이 무난이다(받침을 따지지 않는다).
+    assert grades["2026-12"] == "fair" and grades["2027-08"] == "fair"
+
+
+def test_month_grades_weak_chart_with_burdensome_wealth() -> None:
+    """신약·재성 구신 명식 — 편재 달은 주의, 무난은 인성·비겁이 받치는 달만."""
+    r = _chart(*_WEAK_BAD_WEALTH)
+    rows = {row.label: row for row in wc.windfall_condition_months(
+        r, _MONTHS, daewoon_ganji_by_year(r),
+    )}
+    assert not [m for m, row in rows.items() if row.grade == "recommended"]
+    text = wc.load_windfall_condition_text()
+    for label in ("2026-12", "2027-03"):  # 子·癸 = 편재
+        assert rows[label].grade == "caution"
+        assert text["month_inflow_bad"] in rows[label].notes
+    # 2027-06 丙午 — 천간·지지 모두 받치지만 丙이 대운 천간 壬(정재)과 충이라 무난이 아니다.
+    assert rows["2027-06"].support == "both" and rows["2027-06"].grade == "caution"
+    assert [m for m, row in rows.items() if row.grade == "fair"] == [
+        "2027-01", "2027-07", "2027-08", "2027-09", "2027-10",
+    ]
+    assert rows["2027-07"].support == "both"
+
+
+def test_month_lines_pick_order_and_rule() -> None:
+    r = _chart(*_WEAK_BAD_WEALTH)
+    lines = wc.windfall_month_lines(
+        wc.windfall_condition_months(r, _MONTHS, daewoon_ganji_by_year(r))
+    )
+    text = wc.load_windfall_condition_text()
+    assert lines[0] == text["month_header"] and lines[-1] == text["month_rule"]
+    assert len(lines) == len(_MONTHS) + 3
+    pick = _line(lines, wc.MONTH_PICK_MARK)
+    # 추천이 없으면 그 사실을 적고, 무난은 천간·지지 모두 받치는 달을 앞에 둔다.
+    assert pick == (
+        f"{wc.MONTH_PICK_MARK} [추천] 없음 — {text['month_pick_none']} / [무난] "
+        "2027-07(천간·지지 모두 받침) · 2027-01 · 2027-08 · 2027-09 · 2027-10"
+    )
+    assert _line(lines, "- 2027-07 ") == (
+        "- 2027-07 丁未(천간 편인·희신 · 지지 비견) [무난] " + text["month_support_both"]
+    )
+    strong = _chart(*_FULL)
+    pick = _line(
+        wc.windfall_month_lines(
+            wc.windfall_condition_months(strong, _MONTHS, daewoon_ganji_by_year(strong))
+        ),
+        wc.MONTH_PICK_MARK,
+    )
+    assert pick.startswith(f"{wc.MONTH_PICK_MARK} [추천] 2027-07 · 2027-09 / [무난] 2026-12")
+
+
+def test_block_month_lines_only_with_months_and_period() -> None:
+    r = _chart(*_FULL)
+    dw = daewoon_ganji_by_year(r)
+    rule = wc.load_windfall_condition_text()["rule"]
+    with_months = wc.windfall_condition_block(r, [2026, 2027], dw, months=_MONTHS)
+    assert sum(wc.MONTH_PICK_MARK in ln for ln in with_months) == 1
+    assert with_months[-1] == rule  # 규칙 줄이 블록의 끝이다
+    assert not any(wc.MONTH_PICK_MARK in ln for ln in wc.windfall_condition_block(r, [2027], dw))
+    natal_only = wc.windfall_condition_block(r, [2027], dw, period=False, months=_MONTHS)
+    assert len(natal_only) == 3 and not any(wc.MONTH_PICK_MARK in ln for ln in natal_only)
+
+
+def test_months_are_capped_and_bad_labels_skipped() -> None:
+    r = _chart(*_FULL)
+    many = {f"{2026 + i // 12}-{i % 12 + 1:02d}": "庚子" for i in range(24)}
+    many["2026"] = "丙午"  # 연 라벨은 달이 아니다
+    rows = wc.windfall_condition_months(r, many)
+    assert len(rows) == wc.MAX_MONTHS and all(len(row.label) == 7 for row in rows)
+
+
+def test_months_flag_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(period_v2_config, "WINDFALL_CONDITION_ENABLED", False)
+    assert wc.windfall_condition_months(_chart(*_FULL), _MONTHS) == []
+

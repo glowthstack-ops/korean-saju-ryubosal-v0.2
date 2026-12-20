@@ -995,6 +995,9 @@ WINDFALL_CONDITION_TEXT_IDS: tuple[str, ...] = (
     "dw_support_both", "dw_support_stem", "dw_support_branch", "dw_support_none", "dw_next",
     "inflow_pyeonjae", "inflow_siksin", "trigger_trine", "trigger_resource_hap",
     "caution", "caution_earth",
+    # 달별 대조(2026-12-20 실답 교정 — 달을 묻는 횡재 질문)
+    "month_header", "month_rule", "month_support_both", "month_support_stem",
+    "month_support_branch", "month_inflow_bad", "month_stem_bad", "month_pick_none",
 )
 
 
@@ -4681,7 +4684,7 @@ def _lint_windfall_condition_text(file: WindfallConditionTextFile) -> list[str]:
             f"{sorted(set(ids) ^ set(WINDFALL_CONDITION_TEXT_IDS))}"
         )
     for it in file.items:
-        if it.id == "rule":
+        if it.id in ("rule", "month_rule"):
             continue
         for bad in (*_WEALTH_STORAGE_BANNED, *_WINDFALL_CONDITION_ABSENCE):
             if bad in it.text:

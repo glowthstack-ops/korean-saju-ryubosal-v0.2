@@ -41,6 +41,7 @@ from saju_shared_types.constants import (
     PUNISHMENT_TRIPLES,
     STEM_CLASHES,
     STEM_COMBINATIONS,
+    STEM_ELEMENT,
     THREE_HARMONY,
     main_hidden_stem,
     ten_god,
@@ -49,7 +50,13 @@ from saju_shared_types.enums import Branch, Stem
 from saju_shared_types.luck import DaewoonItem
 from saju_shared_types.manse_result import ManseV2Result
 from saju_shared_types.pillars import FourPillarsResult
-from saju_shared_types.windfall_condition import WindfallConditionNatal, WindfallRoleClass
+from saju_shared_types.windfall_condition import (
+    WindfallConditionNatal,
+    WindfallMonthGrade,
+    WindfallMonthLine,
+    WindfallRoleClass,
+    WindfallSupport,
+)
 
 from . import period_v2_config
 from .storage_gates import _POS_BRANCH_KO, _POS_STEM_KO, _Chart
@@ -88,6 +95,16 @@ MAX_YEARS = 6
 _NEXT_SUPPORT_MAX_AGE = 80
 #: 블록 머리말 표지 — 같은 블록이 이미 실렸는지 호출부가 판별하는 데 쓴다.
 HEADER_MARK = "[횡재 조건 대조 —"
+#: 달별 대조 줄을 내는 달의 상한(12개월 롤링 창 + 경계 한 달).
+MAX_MONTHS = 13
+#: 달 고르기 줄의 표지 — 달을 묻는 횡재 질문에서 엔진이 정한 달 등급 요약.
+MONTH_PICK_MARK = "달 고르기(엔진 확정):"
+_BAD_STEM_ROLES: frozenset[str] = frozenset({"기신", "구신"})
+_GRADE_KO: dict[str, str] = {"recommended": "[추천]", "fair": "[무난]", "caution": "[주의]"}
+_SUPPORT_SEAT: dict[str, WindfallSupport] = {
+    "dw_support_both": "both", "dw_support_stem": "stem",
+    "dw_support_branch": "branch", "dw_support_none": "none",
+}
 
 
 @lru_cache(maxsize=2)
@@ -323,8 +340,9 @@ def windfall_condition_block(
     daewoon_by_year: Mapping[int, str] | None = None,
     *,
     period: bool = True,
+    months: Mapping[str, str] | None = None,
 ) -> list[str]:
-    """LLM 입력 블록 — 머리말 + 원국 조건 + 대운 줄 + 해마다의 줄 + 규칙.
+    """LLM 입력 블록 — 머리말 + 원국 조건 + 대운 줄 + 해마다의 줄 (+ 달별 대조) + 규칙.
 
     채팅의 횡재 질문 말미와 리포트 재물 섹션이 같은 함수를 쓴다.
 
@@ -333,6 +351,8 @@ def windfall_condition_block(
         daewoon_by_year: 연도 → 대운 간지(`pattern_transit.daewoon_ganji_by_year`). 없으면 대운
             줄과 대운이 낀 충·형·삼합 판정을 생략한다.
         period: 대운·세운 줄을 싣는가(원국 전용 섹션이면 False).
+        months: 달을 묻는 질문일 때 월운 라벨('YYYY-MM') → 간지. 주면 달별 대조 줄과 '달 고르기'
+            줄, 달 고르기 지시 줄을 덧붙인다(`period` 가 False 면 싣지 않는다).
 
     Returns:
         플래그가 꺼져 있거나 판정이 없으면(시주 미상) 빈 목록.
@@ -345,9 +365,114 @@ def windfall_condition_block(
         return []
     text = load_windfall_condition_text()
     lines = [text["header"], windfall_condition_natal_line(natal)]
+    month_lines: list[str] = []
     if period:
         lines += _period_lines(result, natal, pillars, years, daewoon_by_year or {})
-    return [*lines, text["rule"]]
+        if months:
+            month_lines = windfall_month_lines(
+                windfall_condition_months(result, months, daewoon_by_year)
+            )
+    return [*lines, *month_lines, text["rule"]]
+
+
+def windfall_condition_months(
+    result: ManseV2Result,
+    months: Mapping[str, str],
+    daewoon_by_year: Mapping[int, str] | None = None,
+) -> list[WindfallMonthLine]:
+    """달별 대조 — 월운 간지마다 유입·받침·주의를 판정하고 달 등급을 매긴다.
+
+    등급 규칙(횡재 택일의 [추천] 규칙과 같은 기준 — 유리 방향 신호가 있고 천간이 기신·구신이
+    아닐 때만 추천, 2026-12-20 데굴님 승인):
+
+    - **주의**: 월운 천간이 기신·구신이거나, 재성 글자의 충·형이 걸리거나(월운 × 원국, 월운 ×
+      그 해 대운), 편재가 들었는데 재성 오행이 기신·구신인 달.
+    - **추천**: 주의가 아니고 월운(천간·지지 본기)에 편재가 든 달.
+    - **무난**: 주의·추천이 아니고, 신약 쪽 명식이면 인성·비겁이 일간을 받치는 달(그 밖의
+      명식은 걸리는 것이 없는 달 전부).
+    - **표시 없음**: 그 밖(신약 쪽 명식에 받침이 없는 달).
+
+    Args:
+        months: 월운 라벨('YYYY-MM') → 간지. 라벨 순으로 `MAX_MONTHS` 달까지 본다.
+        daewoon_by_year: 연도 → 대운 간지. 없으면 대운과의 충·형은 보지 않는다.
+
+    Returns:
+        라벨 순 목록. 플래그가 꺼져 있거나 판정이 없으면(시주 미상) 빈 목록.
+    """
+    if not period_v2_config.WINDFALL_CONDITION_ENABLED:
+        return []
+    natal = windfall_condition_natal(result)
+    pillars = result.pillars
+    if natal is None or pillars is None:
+        return []
+    text = load_windfall_condition_text()
+    dm = str(pillars.day.stem)
+    role_of = _Chart(result).role_of
+    natal_glyphs = _natal_glyphs(pillars)
+    weak = natal.body == BODY_WEAK
+    out: list[WindfallMonthLine] = []
+    labels = sorted(lb for lb, gj in months.items() if len(lb) == 7 and len(gj) == 2)
+    for label in labels[:MAX_MONTHS]:
+        ganji = months[label]
+        glyphs = _luck_glyphs(dm, "월운", ganji)
+        stem_role = role_of.get(str(STEM_ELEMENT[Stem(ganji[0])]), "")
+        dw = (daewoon_by_year or {}).get(int(label[:4])) or ""
+        dw_glyphs = _luck_glyphs(dm, "대운", dw) if len(dw) == 2 else []
+        notes = _inflow(natal, glyphs)
+        cautions: list[str] = []
+        has_pyeonjae = any(g.god == _PYEONJAE for g in glyphs)
+        if has_pyeonjae and natal.wealth_role_class == "bad":
+            cautions.append(text["month_inflow_bad"])
+        if stem_role in _BAD_STEM_ROLES:
+            cautions.append(f"월운 천간 {ganji[0]}({stem_role}) — {text['month_stem_bad']}")
+        cautions += _caution(
+            [*_conflicts(natal_glyphs, glyphs), *_conflicts(dw_glyphs, glyphs)]
+        )
+        support = _SUPPORT_SEAT[_support_key(glyphs[0].god, glyphs[1].god)]
+        if weak and support != "none":
+            notes.append(text[f"month_support_{support}"])
+        grade: WindfallMonthGrade
+        if cautions:
+            grade = "caution"
+        elif has_pyeonjae:
+            grade = "recommended"
+        elif not weak or support != "none":
+            grade = "fair"
+        else:
+            grade = "plain"
+        out.append(WindfallMonthLine(
+            label=label, ganji=ganji, stem_god=glyphs[0].god, branch_god=glyphs[1].god,
+            stem_role=stem_role, grade=grade, support=support, notes=[*notes, *cautions],
+        ))
+    return out
+
+
+def windfall_month_lines(rows: Sequence[WindfallMonthLine]) -> list[str]:
+    """달별 대조 줄 — 머리말 + 달마다 한 줄 + '달 고르기' 요약 + 달 고르기 지시.
+
+    '달 고르기' 줄의 순서가 답에서 달을 드는 순서다: [추천]은 이른 달부터, [무난]은 천간·지지가
+    모두 일간을 받치는 달을 앞에 두고 그다음은 이른 달부터.
+    """
+    if not rows:
+        return []
+    text = load_windfall_condition_text()
+    out = [text["month_header"]]
+    for r in rows:
+        role = f"·{r.stem_role}" if r.stem_role else ""
+        head = f"- {r.label} {r.ganji}(천간 {r.stem_god}{role} · 지지 {r.branch_god})"
+        parts = [head, _GRADE_KO.get(r.grade, ""), " / ".join(r.notes)]
+        out.append(" ".join(x for x in parts if x))
+    rec = [r.label for r in rows if r.grade == "recommended"]
+    fair_rows = [r for r in rows if r.grade == "fair"]
+    fair = [
+        f"{r.label}(천간·지지 모두 받침)" if r.support == "both" else r.label
+        for r in sorted(fair_rows, key=lambda r: (r.support != "both", r.label))
+    ]
+    rec_part = " · ".join(rec) if rec else f"없음 — {text['month_pick_none']}"
+    fair_part = " · ".join(fair) if fair else "없음"
+    out.append(f"{MONTH_PICK_MARK} [추천] {rec_part} / [무난] {fair_part}")
+    out.append(text["month_rule"])
+    return out
 
 
 def _period_lines(
@@ -443,9 +568,13 @@ def _next_support(
 
 __all__ = [
     "HEADER_MARK",
+    "MAX_MONTHS",
     "MAX_YEARS",
+    "MONTH_PICK_MARK",
     "load_windfall_condition_text",
     "windfall_condition_block",
+    "windfall_condition_months",
     "windfall_condition_natal",
     "windfall_condition_natal_line",
+    "windfall_month_lines",
 ]

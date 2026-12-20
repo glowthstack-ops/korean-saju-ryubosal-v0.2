@@ -340,6 +340,7 @@ from saju_engines.time_parser import (
     is_luck_shift_question,
     parse_time,
     past_verification_kind,
+    timing_granularity,
 )
 from saju_engines.topic_builder import MODULES as _TOPIC_MODULES
 from saju_engines.topic_builder import build_lifestyle_context, build_topic_context
@@ -4846,7 +4847,10 @@ _LIFESTYLE_WINDFALL_DIRECTIVE = (
     "구체적으로 짚어도 된다. 다만 다음만은 지킨다: ①구체적인 번호·종목을 찍어 주지 않는다 "
     "②'당첨된다/수익 확정' 같은 결과 단정은 하지 않는다(가능성·기류로) "
     "③전 재산 투입 등 과몰입은 권하지 않는다. "
-    "이 세 가지 밖에서는 위축되지 말고 평소 운세처럼 충분히 이야기하라."
+    "이 세 가지 밖에서는 위축되지 말고 평소 운세처럼 충분히 이야기하라. "
+    # 2026-12-20 실답 교정 — 세 답 모두 첫 문장·중간·맺음에서 손실·지갑 경고를 되풀이했다.
+    "첫 문장은 물은 것(어느 날·어느 달·가능성)에 대한 답으로 시작하고, 부담·손실·주의 이야기는 "
+    "답 전체에서 한 번만 하며 맺음에서 되풀이하지 말 것."
 )
 
 
@@ -5401,27 +5405,8 @@ def _next_daewoon_note(result: ManseV2Result) -> str | None:
 
 
 # ── 기간 미지정 + '달/날짜' 입도 명시 질문(2026-07-03 데굴님 지적) ────────────────
-# 실사례: '연애를 시작하는 달은 언제야?' → 기간이 없어 vague_future(10년 연 단위 digest)로
-# 빠지며 연 나열로 오답. 질문이 입도(월/일)를 명시하면 연 단위가 아니라 그 입도로 답해야
-# 한다. '한 달(기간)'·'다음 달(시점)'은 여기 표지와 다르고, 시점 표지는 time_parser가
-# time_range로 잡아 이 판정과 무관해진다(gran_no_period 게이트).
-_MONTH_GRAN_RE = re.compile(
-    r"몇\s*월|몇\s*달|어느\s*달|무슨\s*달|어떤\s*달|좋은\s*달|유리한\s*달"
-    r"|[가-힣]{1,6}[는할될]\s*달|달\s*(?:은|이)\s*언제|월\s*(?:은|이)\s*언제"
-)
-_DAY_GRAN_RE = re.compile(
-    r"며칠|몇\s*일에|길일|날짜|(?:어느|무슨|어떤|좋은|유리한)\s*날(?!씨)"
-    r"|[가-힣]{1,6}[는할될]\s*날(?!씨)|날\s*(?:은|이)\s*언제"
-)
-
-
-def _timing_granularity(question: str) -> str | None:
-    """질문이 명시적으로 요구한 시점 입도 — 'month' / 'day' / None(입도 미지정)."""
-    if _MONTH_GRAN_RE.search(question):
-        return "month"
-    if _DAY_GRAN_RE.search(question):
-        return "day"
-    return None
+# 판정은 `time_parser.timing_granularity`(대화 계층의 시점 승계 가드와 같이 쓴다, 2026-12-20).
+_timing_granularity = timing_granularity
 
 
 _MONTH_PICK_DIRECTIVE = (
@@ -9113,18 +9098,33 @@ def chat(
     # 조건이 서는 대운·세운(받침이 드는 대운·편재/식신 유입·재성의 합 계기·재성 충·형 주의). 로또·
     # 복권 같은 횡재 질문에만 싣는다(일반 재물 질문에는 군더더기다). 해는 재물 창고 블록과 같은
     # 기준으로 고른다.
+    # 같은 날 실답 교정: ① 날을 고르는 질문(일 단위 창 — '이번 주 로또 사기 좋은 날')에는 원국
+    # 조건 줄만 싣는다 — 대운·세운의 주의 줄이 날짜 답에 경고를 되풀이하게 만들었다. ② 달을 묻는
+    # 질문(달 고르기·달 단위 창·'월별')에는 월운 간지의 달별 대조와 '달 고르기' 줄을 함께 싣는다 —
+    # [월별 요약]의 순위는 모든 사건의 강도 순이라 횡재 관점에서 달을 고를 엔진 값이 없었다.
     if result is not None and (
         EventKey.WINDFALL in {intent.event_key, *intent.event_keys}
         or _is_lifestyle_windfall(intent, question)
     ):
         from saju_engines.pattern_transit import daewoon_ganji_by_year as _wc_daewoon
 
+        _wc_day_level = (
+            intent.time_range is not None and intent.time_range.granularity.value == "day"
+        )
+        _wc_month_level = not _wc_day_level and (
+            timing_gran == "month" or gran_month or monthly_explicit
+        )
         trailing.extend(windfall_condition_block(
             result,
             _wealth_trailing_years(
                 intent, year_digest_years, [c.period for c in payload.event_candidates], today,
             ),
             _wc_daewoon(result),
+            period=not _wc_day_level,
+            months={
+                row.period: row.ganji for row in payload.monthly_overview
+                if len(row.period) == 7 and len(row.ganji) == 2
+            } if _wc_month_level else None,
         ))
     # 연애·관계 운 결 — 이별운 강의 번역층(2026-10-29 데굴님 결정 ③: 관계 질문일 때만).
     if intent.domain is Domain.RELATIONSHIP and result is not None:

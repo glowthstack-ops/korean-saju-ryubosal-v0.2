@@ -12,6 +12,10 @@ from pydantic import BaseModel, Field
 
 WindfallBody = Literal["strong", "weak", "neutral"]
 WindfallRoleClass = Literal["good", "bad", "neutral"]
+#: 달 등급 — 추천 / 무난 / 주의 / 표시 없음.
+WindfallMonthGrade = Literal["recommended", "fair", "caution", "plain"]
+#: 월운에서 인성·비겁이 든 자리.
+WindfallSupport = Literal["both", "stem", "branch", "none"]
 
 
 class WindfallConditionNatal(BaseModel):
@@ -43,3 +47,20 @@ class WindfallConditionNatal(BaseModel):
     def has_pyeonin(self) -> bool:
         """원국 어딘가(지장간 포함)에 편인이 있는가."""
         return bool(self.pyeonin_surface or self.pyeonin_hidden)
+
+
+class WindfallMonthLine(BaseModel):
+    """달별 대조 한 줄 — 월운 간지의 십성·천간 역할과 엔진이 매긴 달 등급(서술 전용).
+
+    등급 규칙은 `saju_engines.windfall_condition.windfall_condition_months` 에 있다. 사건 점수·
+    월별 요약의 순위와 무관하다.
+    """
+
+    label: str  # 'YYYY-MM'
+    ganji: str  # 월운 간지
+    stem_god: str  # 월운 천간 십성
+    branch_god: str  # 월운 지지(본기) 십성
+    stem_role: str = ""  # 월운 천간 오행의 역할(용신·희신·한신·기신·구신, 모르면 빈 값)
+    grade: WindfallMonthGrade
+    support: WindfallSupport = "none"  # 인성·비겁이 든 자리
+    notes: list[str] = Field(default_factory=list)  # 그 달의 이유(유입·받침·주의)

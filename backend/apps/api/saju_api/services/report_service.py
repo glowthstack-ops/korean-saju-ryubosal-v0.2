@@ -3422,7 +3422,9 @@ class _ReportData:
 
         Args:
             labels: 섹션이 다루는 기간 라벨('YYYY'·'YYYY-MM'). 걸친 세운 연도로 옮겨 쓴다.
-            period: 대운·세운 줄을 싣는가 — 원국 전용 섹션이면 False.
+                운 구간 섹션은 리포트 전망 연도 전체를 넘긴다 — 재물 후보의 기간만 넘기면
+                후보가 서지 않은 해의 편재 세운·받침 대운이 빠진다(2026-12-20 배선 점검).
+            period: 대운·세운 줄을 싣는가 — 원국 전용 섹션(F-06c)이면 False.
 
         Returns:
             판정이 없으면(시주 미상·플래그 OFF) 빈 목록.
@@ -5386,15 +5388,12 @@ def build_section_context(
                 ln for ln in data.wealth_capacity_block()
                 if not (_has_ws_natal and ln.startswith(WEALTH_STORAGE_NATAL_MARK))
             )]
-            # 횡재 조건 대조(2026-12-20) — 횡재 그릇 블록과 같은 섹션에. 원국 전용 섹션은 원국
-            # 조건 줄만, 그 밖은 후보 기간이 걸친 해(후보가 없으면 예측 창의 해)의 대운·세운 줄까지.
-            _wc_natal_only = sid in _NATAL_SECTIONS
+            # 횡재 조건 대조(2026-12-20) — 횡재 그릇 블록과 같은 섹션에, 리포트 기간의 해 전부를
+            # 넘긴다. 처음에는 재물 후보 기간이 걸친 해만 넘겨, 편재가 드는 해라도 후보가 없으면
+            # 줄이 빠졌다(같은 날 배선 점검: 1980-01-03 명식의 2027 丁未 — 채팅에는 실리고 재물
+            # 테마에는 없었다). 조건이 서는 때는 후보 선별과 무관하게 기간 전체에서 본다.
             _wc_lines = data.windfall_condition_lines(
-                [] if _wc_natal_only else (
-                    [c.period for c in data.domain_candidates("wealth")]
-                    or [str(y) for y in _forecast_years(spec, data.today)]
-                ),
-                period=not _wc_natal_only,
+                [str(y) for y in _forecast_years(spec, data.today)]
             )
             if _wc_lines:
                 lines += ["", *_wc_lines]
@@ -5482,6 +5481,14 @@ def build_section_context(
     # 건강 섹션 — 원국 취약 구조(의료 면책 동반). C-02/C-06은 health 주제일 때만.
     if sid in _HEALTH_VULN_SECTIONS or (sid in _HEALTH_TOPIC_SECTIONS and spec.topic == "health"):
         lines += ["", *data.health_vulnerability_block()]
+    # 원국 전용 재물 그릇 섹션(총운 F-06c) — 원국 횡재 그릇과 횡재 조건의 원국 줄. 운 섹션용
+    # 분기(위 `elif not is_natal_section`) 안에만 있어, 섹션 과제가 [원국 횡재 그릇]을 가리키는데
+    # 블록은 실리지 않았다(2026-12-20 배선 점검). 원국 섹션이라 대운·세운 줄은 싣지 않는다.
+    if is_natal_section and sid in _WEALTH_CAPACITY_SECTIONS:
+        lines += ["", *data.wealth_capacity_block()]
+        _wc_natal = data.windfall_condition_lines([], period=False)
+        if _wc_natal:
+            lines += ["", *_wc_natal]
     # 부/귀 지향 — 명식 구조·직업 섹션.
     if sid in _WEALTH_STATUS_SECTIONS:
         lines += ["", *data.wealth_status_block()]
