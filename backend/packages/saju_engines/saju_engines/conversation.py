@@ -66,7 +66,12 @@ from .query_parser import (
     parse_message,
     strip_parenthetical,
 )
-from .time_parser import THIS_YEAR_PATTERN, reframe_week, week_frame_start_weekday
+from .time_parser import (
+    THIS_YEAR_PATTERN,
+    reframe_week,
+    timing_granularity,
+    week_frame_start_weekday,
+)
 from .user_facts import extract_user_facts, merge_user_facts
 
 # 대상 정정(A10) — subject 교체 + 동일 intent 재실행.
@@ -255,6 +260,31 @@ def _window_all_past(
     cur_month = current_month_label or f"{today.year}-{today.month:02d}"
     end_m = end[:7] if len(end) >= 7 else f"{end}-12"
     return end_m < cur_month
+
+
+def _window_within_one_month(tr: TimeRange | None) -> bool:
+    """시점 창이 한 달 이하인가 — '어느 달' 질문이 이을 수 없는 좁은 창을 가린다(2026-12-20).
+
+    '이번 주 로또 사기 좋은 날' 뒤의 "로또 될 가능성이 높은 달을 알려줘"가 그 주(7일) 창을 이어받아
+    달 대신 날짜로 답했다. 달을 고르는 질문은 한 달보다 넓은 창('내년'·'앞으로 6개월')만 잇는다.
+    일 단위 창은 31일 이내, 달 단위 창은 시작과 끝이 같은 달일 때 True. 끝이 없는 열린 창·연 단위
+    창은 False.
+    """
+    if tr is None or not tr.start:
+        return False
+    if tr.end_offset_days:
+        return tr.end_offset_days <= 31
+    if not tr.end:
+        return False
+    if len(tr.start) >= 10 and len(tr.end) >= 10:
+        try:
+            span = date.fromisoformat(tr.end[:10]) - date.fromisoformat(tr.start[:10])
+        except ValueError:
+            return False
+        return span.days <= 31
+    if len(tr.start) >= 7 and len(tr.end) >= 7:
+        return tr.start[:7] == tr.end[:7]
+    return False
 
 
 def _retro_anchor_bare_date(tr: TimeRange | None, today: date) -> TimeRange | None:
@@ -487,13 +517,25 @@ class ConversationEngine:
                     prev.query_type is QueryType.EVENT_EXPLANATION
                     and bool(_FORWARD_OUTLOOK_RE.search(text))
                 )
+                # 달을 묻는 후속('좋은 달은 없어?', 2026-12-20)은 한 달 이하 창의 택일 유형을 잇지
+                # 않는다 — 이으면 '오늘부터 한 달' 택일 표와 '날을 물었다'는 지평으로 답한다.
+                # 사건(주제)은 잇고 유형만 분야 분석으로 둔다(달 입도 12개월 창은 채팅 서비스가
+                # 연다).
+                month_after_day_pick = (
+                    prev.query_type is QueryType.DATE_RECOMMENDATION
+                    and timing_granularity(text) == "month"
+                    and intent.time_range is None
+                    and (prev.time_range is None or _window_within_one_month(prev.time_range))
+                )
                 if (
                     not introduces_new and weak
                     and prev.query_type is not QueryType.FORTUNE_OVERVIEW
                     and prev.query_type not in _POLICY_QTYPES  # 정책류(정정·용어·공감·범위밖)
                     and not forward_after_explain
                 ):
-                    intent.query_type = prev.query_type
+                    intent.query_type = (
+                        QueryType.DOMAIN_ANALYSIS if month_after_day_pick else prev.query_type
+                    )
                     if intent.event_key is None:
                         intent.event_key = prev.event_key
                         intent.event_keys = intent.event_keys or list(prev.event_keys)
@@ -651,6 +693,13 @@ class ConversationEngine:
             and not (
                 _FORWARD_OUTLOOK_RE.search(text)
                 and _window_all_past(last.time_range, today, current_month_label)
+            )
+            # 달을 고르는 질문은 한 달 이하의 직전 창을 잇지 않는다(2026-12-20 실답: '이번 주' 창을
+            # 이은 "가능성이 높은 달을 알려줘"가 그 주의 날짜별 흐름으로 답해졌다). 직전 창이 한 달
+            # 보다 넓으면('내년'·'앞으로 6개월') 그 안에서 달을 고르는 질문이라 그대로 잇는다.
+            and not (
+                timing_granularity(text) == "month"
+                and _window_within_one_month(last.time_range)
             )
         ):
             for intent in parsed.intents:
@@ -1009,6 +1058,20 @@ class ConversationEngine:
             and _last_tr is not None and _last_tr.start and _last_tr.end
             and _BEST_PICK_RE.search(text)
             and not _detect_domains(text)
+            and not _READING_REQUEST_RE.search(text)
+        ):
+            return self._follow(parent_id, LinkKind.TIME_SHIFT, state)
+
+        # 달·날을 고르는 짧은 후속('어느 달이 제일 좋아?', 2026-12-20) — 분야 낱말이 없으면 직전
+        # 분야에서 달·날을 고르는 질문이다. 12자 미만이라 아래 토픽 연속 규칙에 닿지 못해 NEW 로
+        # 끊기고 분야 없는 총운으로 답하던 공백. 일반 운세·새 풀이 요청은 종전대로 새 질문이다.
+        if (
+            state.last_intent.domain is not Domain.GENERAL
+            and state.last_intent.query_type not in _POLICY_QTYPES
+            and timing_granularity(text) is not None
+            and not _detect_domains(text)
+            and not _GENERAL_FORTUNE_RE.search(text)
+            and not _FRESH_OVERVIEW_RE.search(text)
             and not _READING_REQUEST_RE.search(text)
         ):
             return self._follow(parent_id, LinkKind.TIME_SHIFT, state)
