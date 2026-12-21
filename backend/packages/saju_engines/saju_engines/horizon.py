@@ -31,6 +31,10 @@ from .time_parser import YEAR_WHEN_RE
 #: '몇 년도' 질문의 연 단위 지평(년) — 2026-10-28 데굴님: "향후 5년을 기준으로 봤을 때는 이러하다"로
 #: 서술하고, 그 이후는 기간을 지정해 달라고 안내한다. 지정된 기간은 다음 턴의 절대 창이 된다.
 YEAR_WHEN_SPAN_YEARS = 5
+#: 횡재(로또·복권) '몇 년도' 질문의 연 단위 지평(년) — 2026-12-21 데굴님: "10년으로 넓히자".
+#: 횡재 유입 표지인 편재 천간은 10년에 한 번 온다 — 5년 창으로는 절반쯤의 명식에서 그 해가 창
+#: 밖에 놓인다(실답 명식: 유입 표지가 올해+6·+7년). 다른 주제의 '몇 년도'는 5년 그대로다.
+YEAR_WHEN_WINDFALL_SPAN_YEARS = 10
 
 # 유형 감지(우선순위: 장기/개방형시기 제외 > 구조 결정 > 즉시 > 시도·전망 > 분야 기본).
 _LONG_TERM_RE = re.compile(r"대운|인생\s*전체|인생\s*흐름|평생|장기적|10년|노후|말년")
@@ -80,6 +84,16 @@ ENTRY_WINDOW_DIRECTIVE = (
 )
 
 
+def year_when_span_years(intent: IntentJson) -> int:
+    """'몇 년도' 질문의 연 단위 지평(년) — 횡재 사건이면 10년, 그 밖은 5년.
+
+    지평 정책과 대화 계층('그 이후는?' 후속 창의 시작 해)이 같은 값을 쓴다.
+    """
+    if EventKey.WINDFALL in {intent.event_key, *intent.event_keys}:
+        return YEAR_WHEN_WINDFALL_SPAN_YEARS
+    return YEAR_WHEN_SPAN_YEARS
+
+
 def resolve_horizon(question: str, intent: IntentJson) -> HorizonPolicy | None:
     """무시점 미래 질문의 지평 정책을 정한다. 명시적 장기 질문은 None(10년 digest 유지).
 
@@ -116,18 +130,20 @@ def _resolve_horizon_kind(question: str, intent: IntentJson) -> HorizonPolicy | 
         return None
     # '몇 년도에/어느 해에'(연 단위 시점 탐색, 2026-10-28) — 향후 5년 연 단위. '언제'보다 먼저 본다
     # (사건 키 유무와 무관하게 연 입도가 명시됐다). 월 상세 창은 두지 않는다(months_detail=0).
+    # 횡재 사건이면 10년(2026-12-21 — `year_when_span_years`).
     if YEAR_WHEN_RE.search(question) or (
         intent.time_range is not None
         and intent.time_range.type == "open_when"
         and intent.time_range.granularity.value == "year"
         and intent.time_scope is not TimeScope.PAST
     ):
+        span = year_when_span_years(intent)
         return HorizonPolicy(
             kind="year_when",
             months_detail=0,
-            years_span=YEAR_WHEN_SPAN_YEARS,
+            years_span=span,
             natal_fit=False,
-            label=f"향후 {YEAR_WHEN_SPAN_YEARS}년(연 단위)",
+            label=f"향후 {span}년(연 단위)",
         )
     if _OPEN_WHEN_RE.search(question):
         # 개방형 시기 탐색. 사건 키가 잡힌 거래형 생활 사건(매도·계약·이사·취업 등)은 3년 전망 지평
@@ -216,7 +232,13 @@ def horizon_directive(policy: HorizonPolicy) -> str:
             "보면'으로 시작해 올해부터 연(세운) 단위로 짚고, 유력한 해 1–2개를 들되 특정 해를 "
             "단정하지 말 것. "
             "월별 나열은 하지 말고, 이 창 밖의 해는 본문에 쓰지 말 것. 마지막 한 줄은 '그 이후 "
-            "기간이 궁금하면 연도 범위를 지정해 달라(예: 2032년부터 2036년까지)'는 안내로 맺을 것."
+            # 예시 연도(2032~2036)는 5년 창 바로 뒤의 범위다 — 10년 창에서는 창 안의 해라 뺀다.
+            "기간이 궁금하면 연도 범위를 지정해 달라"
+            + (
+                "(예: 2032년부터 2036년까지)"
+                if policy.years_span == YEAR_WHEN_SPAN_YEARS else ""
+            )
+            + "'는 안내로 맺을 것."
         )
     elif policy.kind == "transactional_when":
         parts.append(

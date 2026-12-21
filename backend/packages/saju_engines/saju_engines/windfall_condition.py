@@ -91,6 +91,9 @@ _EARTH_CLASH: frozenset[frozenset[str]] = frozenset(
 )
 #: 작용 줄을 내는 해의 상한(재물 창고 층과 같다).
 MAX_YEARS = 6
+#: 채팅 횡재 질문의 해 상한 — 횡재 '몇 년도' 지평(10년, `horizon.YEAR_WHEN_WINDFALL_SPAN_YEARS`)과
+#: 같다(2026-12-21). 줄은 할 말(유입·계기·주의)이 있는 해에만 나므로 10해를 봐도 길어지지 않는다.
+CHAT_MAX_YEARS = 10
 #: 받침이 드는 다음 대운을 알리는 나이 상한(대운 시작 나이).
 _NEXT_SUPPORT_MAX_AGE = 80
 #: 블록 머리말 표지 — 같은 블록이 이미 실렸는지 호출부가 판별하는 데 쓴다.
@@ -341,18 +344,20 @@ def windfall_condition_block(
     *,
     period: bool = True,
     months: Mapping[str, str] | None = None,
+    max_years: int = MAX_YEARS,
 ) -> list[str]:
     """LLM 입력 블록 — 머리말 + 원국 조건 + 대운 줄 + 해마다의 줄 (+ 달별 대조) + 규칙.
 
     채팅의 횡재 질문 말미와 리포트 재물 섹션이 같은 함수를 쓴다.
 
     Args:
-        years: 질문·섹션이 다루는 세운 연도(입춘 기준). 앞에서부터 `MAX_YEARS` 해만 본다.
+        years: 질문·섹션이 다루는 세운 연도(입춘 기준). 앞에서부터 `max_years` 해만 본다.
         daewoon_by_year: 연도 → 대운 간지(`pattern_transit.daewoon_ganji_by_year`). 없으면 대운
             줄과 대운이 낀 충·형·삼합 판정을 생략한다.
         period: 대운·세운 줄을 싣는가(원국 전용 섹션이면 False).
         months: 달을 묻는 질문일 때 월운 라벨('YYYY-MM') → 간지. 주면 달별 대조 줄과 '달 고르기'
             줄, 달 고르기 지시 줄을 덧붙인다(`period` 가 False 면 싣지 않는다).
+        max_years: 해마다의 줄을 내는 해의 상한(기본 `MAX_YEARS`, 채팅은 `CHAT_MAX_YEARS`).
 
     Returns:
         플래그가 꺼져 있거나 판정이 없으면(시주 미상) 빈 목록.
@@ -367,7 +372,9 @@ def windfall_condition_block(
     lines = [text["header"], windfall_condition_natal_line(natal)]
     month_lines: list[str] = []
     if period:
-        lines += _period_lines(result, natal, pillars, years, daewoon_by_year or {})
+        lines += _period_lines(
+            result, natal, pillars, years, daewoon_by_year or {}, max_years,
+        )
         if months:
             month_lines = windfall_month_lines(
                 windfall_condition_months(result, months, daewoon_by_year)
@@ -481,8 +488,9 @@ def _period_lines(
     pillars: FourPillarsResult,
     years: Sequence[int],
     daewoon_by_year: Mapping[int, str],
+    max_years: int = MAX_YEARS,
 ) -> list[str]:
-    """대운 줄(받침·유입·계기·주의)과 해마다의 줄(유입·계기·주의)."""
+    """대운 줄(받침·유입·계기·주의)과 해마다의 줄(유입·계기·주의) — 앞에서부터 `max_years` 해."""
     text = load_windfall_condition_text()
     dm = str(pillars.day.stem)
     natal_glyphs = _natal_glyphs(pillars)
@@ -495,7 +503,7 @@ def _period_lines(
     out: list[str] = []
     seen_daewoon: list[str] = []
     supported = False
-    for year in sorted(set(years))[:MAX_YEARS]:
+    for year in sorted(set(years))[:max_years]:
         dw = daewoon_by_year.get(year) or ""
         dw_glyphs = _luck_glyphs(dm, "대운", dw) if len(dw) == 2 else []
         if dw_glyphs and dw not in seen_daewoon:
@@ -569,6 +577,7 @@ def _next_support(
 __all__ = [
     "HEADER_MARK",
     "MAX_MONTHS",
+    "CHAT_MAX_YEARS",
     "MAX_YEARS",
     "MONTH_PICK_MARK",
     "load_windfall_condition_text",
