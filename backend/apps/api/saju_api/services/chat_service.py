@@ -359,6 +359,7 @@ from saju_engines.wealth_storage import MAX_ACTION_YEARS as WEALTH_STORAGE_MAX_Y
 from saju_engines.wealth_storage import NATAL_MARK as WEALTH_STORAGE_NATAL_MARK
 from saju_engines.wealth_storage import wealth_storage_block, wealth_storage_years
 from saju_engines.week_label_audit import audit_week_labels, week_label_closing_directive
+from saju_engines.windfall_condition import CHAT_MAX_YEARS as WINDFALL_CHAT_MAX_YEARS
 from saju_engines.windfall_condition import windfall_condition_block
 from saju_engines.windfall_lens import body_side
 from saju_engines.yearly_environment import (
@@ -1026,12 +1027,20 @@ _PAST_EXPERIENCE_RE = re.compile(
     r"|(?:때|시기|시절)(?:이|가|은|는|도)?\s*있었)"
 )
 _NIEUN_JONG = 4  # 한글 음절 종성 인덱스 — ㄴ(관형형 어미)
+# 현재 관형형 '-는'(있는·되는·들어오는)도 종성이 ㄴ이지만 지난 경험이 아니다(2026-12-21 실답:
+# "횡재운이 있는 해는 있어?"가 지난 경험 절로 읽혀 앞날 창에 [회고 모드] 지시가 붙었고, 단독으로
+# 물으면 지난 해를 훑는 과거 확인 질문이 됐다). 지난 일은 '-은/-ㄴ/-던'(잃은·받은·한·했던)으로 쓴다.
+_PRESENT_ADNOMINAL = "는"
 
 
 def _has_past_experience_clause(question: str) -> bool:
-    """'~한 해가 있는데'·'~한 적이 있는데'처럼 지난 경험을 전제로 깐 절이 있는가."""
+    """'~한 해가 있는데'·'~한 적이 있는데'처럼 지난 경험을 전제로 깐 절이 있는가.
+
+    명사 앞 음절이 과거 관형형(종성 ㄴ)일 때만 본다 — 현재 관형형 '-는'('횡재운이 있는 해는
+    있어?')은 앞날의 유무를 묻는 말이라 제외한다.
+    """
     return any(
-        (ord(m.group(1)) - 0xAC00) % 28 == _NIEUN_JONG
+        (ord(m.group(1)) - 0xAC00) % 28 == _NIEUN_JONG and m.group(1) != _PRESENT_ADNOMINAL
         for m in _PAST_EXPERIENCE_RE.finditer(question)
     )
 
@@ -4854,6 +4863,20 @@ _LIFESTYLE_WINDFALL_DIRECTIVE = (
 )
 
 
+# 횡재운이 드는 '해'를 묻는 질문(연 단위 탐색) 전용 — 2026-12-21 실답 교정. [연도별 흐름]의 강도
+# 순위는 모든 사건을 합친 순서라, 그 표만 있으면 횡재와 무관한 해(사업·계약 신호가 강한 해)를
+# 횡재의 해로 들게 된다(달 쪽의 '달 고르기' 줄과 같은 까닭). 해를 고르는 엔진 값은 [횡재 조건
+# 대조]의 해마다의 줄이다. 블록이 실렸을 때만 붙인다.
+_WINDFALL_YEAR_PICK_DIRECTIVE = (
+    "[해 고르기 — 횡재] 사용자는 횡재운이 드는 해를 물었다. 해를 꼽을 때는 위 [횡재 조건 대조]의 "
+    "세운 줄에서 '횡재 유입 표지'나 '계기'가 적힌 해를 먼저 들고, 같은 줄에 주의가 적혀 있으면 그 "
+    "주의를 함께 말할 것. [연도별 흐름]의 강도 순위는 모든 사건을 합친 순서라 횡재의 해를 고르는 "
+    "기준이 아니다 — 그 표는 고른 해의 전반 흐름을 덧붙일 때만 쓴다. 유입 표지가 적힌 해가 "
+    "없으면 표지 없는 해를 횡재의 해로 지어내지 말고, 그 사실을 한 번 짚은 뒤 받침이 드는 대운과 "
+    "기반이 좋은 해를 들어 말할 것."
+)
+
+
 # 투자·자산 운용 질문 전용 — 횡재에서 빠진 주식·코인·펀드 질문이 일반 재물 풀이로 떨어지면
 # 절대원칙 8의 하드 가드(종목 픽·수익 확정·과몰입)가 사라지므로, 가드는 그대로 두고 주제만
 # '재물 운용·축적 흐름'으로 고정한다. 시간 범위는 [답변 지평] 디렉티브가 따로 소유하므로
@@ -4934,19 +4957,21 @@ def _wealth_trailing_years(
     year_digest_years: Sequence[int],
     candidate_periods: Sequence[str],
     today: date,
+    max_years: int = WEALTH_STORAGE_MAX_YEARS,
 ) -> list[int]:
     """말미 재물 블록(재물 창고·횡재 조건 대조)이 다룰 세운 연도.
 
     질문 시점 범위 → 연 단위 흐름의 해 → 사건 후보 기간 → 올해(입춘 기준) 순으로 처음 있는 것을
-    쓴다. 상한(`WEALTH_STORAGE_MAX_YEARS`)을 넘는 긴 범위(앞으로 10년·평생 질문)는 올해부터 앞
-    여섯 해만 본다 — 지난 해부터 세면 기간 줄의 기준 해가 과거로 밀린다(올해 이후가 없으면 범위의
-    앞 여섯 해).
+    쓴다. 상한(`max_years`, 기본 `WEALTH_STORAGE_MAX_YEARS`)을 넘는 긴 범위(앞으로 10년·평생
+    질문)는 올해부터 앞 여섯 해(상한만큼)만 본다 — 지난 해부터 세면 기간 줄의 기준 해가 과거로
+    밀린다(올해 이후가 없으면 범위의 앞 여섯 해).
 
     Args:
         intent: 질문 의도(시점 범위를 읽는다).
         year_digest_years: 연 단위 흐름 요약이 다루는 해.
         candidate_periods: 사건 후보의 기간 라벨('YYYY'·'YYYY-MM'·'YYYY-MM-DD').
         today: 기준일.
+        max_years: 해 수 상한 — 횡재 조건 대조 블록은 10해(`WINDFALL_CHAT_MAX_YEARS`)까지 본다.
     """
     from saju_engines.ipchun_boundary import sewoon_year_of_day
 
@@ -4960,9 +4985,9 @@ def _wealth_trailing_years(
         years = list(year_digest_years)
     else:
         years = wealth_storage_years(candidate_periods) or [sewoon_year_of_day(today)]
-    if len(years) > WEALTH_STORAGE_MAX_YEARS:
+    if len(years) > max_years:
         now = sewoon_year_of_day(today)
-        years = ([y for y in years if y >= now] or years)[:WEALTH_STORAGE_MAX_YEARS]
+        years = ([y for y in years if y >= now] or years)[:max_years]
     return years
 
 
@@ -7926,7 +7951,16 @@ def chat(
     if horizon is not None:
         if horizon.years_span:
             year_digest_years = list(range(today.year, today.year + horizon.years_span))
-            default_period = (current_month, str(today.year + horizon.years_span - 1))
+            # 횡재 '몇 년도' 지평은 질문 기간의 시작도 연 라벨로 둔다(2026-12-21) — 횡재는 연 단위
+            # 사건 후보가 없어, 시작이 달 라벨이면 같은 영역의 연 후보(재물 변화)까지 '질문 단위보다
+            # 거칠다'고 걸러지고(`_granularity_ok`) '후보 없음 — 뚜렷한 신호가 없다고 안내'가 붙어
+            # 해 고르기 지시와 부딪혔다. 다른 주제의 '몇 년도' 지평은 종전대로 이번 달부터다.
+            _hz_windfall_year = (
+                horizon.kind == "year_when"
+                and EventKey.WINDFALL in {intent.event_key, *intent.event_keys}
+            )
+            _hz_start = str(today.year) if _hz_windfall_year else current_month
+            default_period = (_hz_start, str(today.year + horizon.years_span - 1))
         else:
             default_period = (current_month, month_add(current_month, horizon.months_detail))
     elif vague_future:
@@ -7936,28 +7970,31 @@ def chat(
         else:
             year_digest_years = list(range(today.year, today.year + 10))
             default_period = (str(today.year), str(today.year + 9))
-        if result.luck_cycles is not None:
-            have = {pl.label for pl in result.luck_cycles.yearly_luck}
-            missing = [y for y in year_digest_years if str(y) not in have]
-            if missing:
-                # 기본 yearly_luck 창(올해±5)을 넘는 연도(올해+6~+9)를 채워 10년을 완성.
-                extra = luck_years(chart_birth, missing)
-                year_result = result.model_copy(deep=True)
-                assert year_result.luck_cycles is not None
-                year_result.luck_cycles.yearly_luck = (
-                    list(year_result.luck_cycles.yearly_luck) + extra
-                )
-                year_scored = _get_scorer().score_legacy_personalized(
-                    year_result,
-                    levels={GanjiLevel.YEAR},
-                    fav_override=_fav_override,
-                    signature=_sig,
-                    cohort=_cohort,
-                    occupation_status=occupation_status,
-                    relationship_status=relationship_status,
-                    occupation_category=occupation_category,
-                    today=today,
-                )
+    # 연 단위 흐름의 해가 기본 yearly_luck 창(올해±5)을 넘으면 그 해의 세운을 채워 채점한다 — 막연한
+    # 미래의 10년 digest 와, 지평이 10년인 횡재 '몇 년도' 질문(2026-12-21)이 같이 쓴다. 지평이 5년
+    # 이하면 넘는 해가 없어 아무 일도 하지 않는다(종전 동작).
+    if year_digest_years and result.luck_cycles is not None:
+        have = {pl.label for pl in result.luck_cycles.yearly_luck}
+        missing = [y for y in year_digest_years if str(y) not in have]
+        if missing:
+            # 기본 yearly_luck 창(올해±5)을 넘는 연도(올해+6~+9)를 채워 10년을 완성.
+            extra = luck_years(chart_birth, missing)
+            year_result = result.model_copy(deep=True)
+            assert year_result.luck_cycles is not None
+            year_result.luck_cycles.yearly_luck = (
+                list(year_result.luck_cycles.yearly_luck) + extra
+            )
+            year_scored = _get_scorer().score_legacy_personalized(
+                year_result,
+                levels={GanjiLevel.YEAR},
+                fav_override=_fav_override,
+                signature=_sig,
+                cohort=_cohort,
+                occupation_status=occupation_status,
+                relationship_status=relationship_status,
+                occupation_category=occupation_category,
+                today=today,
+            )
 
     # 전 생애/단계 스캔 — 대상 창(단계 나이→연도)의 연 단위 세운을 조립해 이벤트를
     # 발견한다. 세운 간지·운품질은 대운표 sewoon(이미 계산된 전 생애치) 재사용이라
@@ -8041,7 +8078,13 @@ def chat(
                 return today.year <= int(period) <= _y_hi
             return False
 
-        candidates = [c for c in all_scored if _in_horizon(c.period)]
+        # 연 후보는 확장 채점본에서 — 지평이 기본 세운 창(올해±5)을 넘는 10년 지평(횡재 '몇 년도',
+        # 2026-12-21)에서는 창 밖 해의 후보가 `all_scored` 에 없다. 확장이 없으면 같은 목록이다.
+        _horizon_pool = all_scored if year_scored is all_scored else [
+            *(c for c in all_scored if len(c.period) != 4),
+            *(c for c in year_scored if len(c.period) == 4),
+        ]
+        candidates = [c for c in _horizon_pool if _in_horizon(c.period)]
         candidates = _get_intent_filter().filter(
             candidates, str(intent.domain), _event_filter_context,
         )
@@ -8207,7 +8250,9 @@ def chat(
             int(luck_month[:4]), int(luck_month[5:7]), horizon.months_detail
         )
         monthly_all = _luck_months_covering(chart_birth, horizon_months)
-        result_win = result.model_copy(deep=True)
+        # 세운은 확장본(`year_result`) 기준 — 10년 지평의 창 밖 해(올해+6 이후)가 표에서 빠지지 않게
+        # 한다. 확장이 없으면 `year_result` 는 `result` 그대로다.
+        result_win = year_result.model_copy(deep=True)
         assert result_win.luck_cycles is not None
         result_win.luck_cycles.monthly_luck = monthly_all
         scored_win = _get_scorer().score_legacy(
@@ -8219,7 +8264,7 @@ def chat(
         if year_digest_years:
             avail_y = {pl.label for pl in result_win.luck_cycles.yearly_luck}
             labels += [str(y) for y in year_digest_years if str(y) in avail_y]
-        year_cands = [c for c in all_scored if len(c.period) == 4]
+        year_cands = [c for c in year_scored if len(c.period) == 4]
         overview = build_monthly_overview(result_win, scored_win + year_cands, months=labels)
         if not any(r.score is not None for r in overview):
             overview = None  # 신호 전무한 빈 표는 회피 유발 — 미부착
@@ -9114,18 +9159,26 @@ def chat(
         _wc_month_level = not _wc_day_level and (
             timing_gran == "month" or gran_month or monthly_explicit
         )
-        trailing.extend(windfall_condition_block(
+        # 해 상한은 10해(2026-12-21) — 횡재 '몇 년도' 지평(10년)과 '앞으로 10년' 같은 명시 범위에서
+        # 일곱째 해부터의 유입 표지(편재 세운)가 잘리지 않게 한다. 재물 창고 블록은 6해 그대로다.
+        _wc_lines = windfall_condition_block(
             result,
             _wealth_trailing_years(
                 intent, year_digest_years, [c.period for c in payload.event_candidates], today,
+                max_years=WINDFALL_CHAT_MAX_YEARS,
             ),
             _wc_daewoon(result),
             period=not _wc_day_level,
+            max_years=WINDFALL_CHAT_MAX_YEARS,
             months={
                 row.period: row.ganji for row in payload.monthly_overview
                 if len(row.period) == 7 and len(row.ganji) == 2
             } if _wc_month_level else None,
-        ))
+        )
+        trailing.extend(_wc_lines)
+        # 해를 묻는 횡재 질문(연 단위 탐색 지평)에는 해 고르기 지시를 블록 바로 뒤에 붙인다.
+        if _wc_lines and horizon is not None and horizon.kind == "year_when":
+            trailing.append(_WINDFALL_YEAR_PICK_DIRECTIVE)
     # 연애·관계 운 결 — 이별운 강의 번역층(2026-10-29 데굴님 결정 ③: 관계 질문일 때만).
     if intent.domain is Domain.RELATIONSHIP and result is not None:
         trailing.extend(love_separation_block(

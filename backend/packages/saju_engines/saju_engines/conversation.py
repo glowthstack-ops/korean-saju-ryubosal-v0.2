@@ -46,7 +46,7 @@ from .companion_alias import (
     AliasEntry,
     normalize_token,
 )
-from .horizon import YEAR_WHEN_SPAN_YEARS
+from .horizon import YEAR_WHEN_SPAN_YEARS, year_when_span_years
 from .job_change_report import strip_job_change_report
 from .job_separation import is_bare_job_separation
 from .query_parser import (
@@ -1243,7 +1243,8 @@ class ConversationEngine:
     ) -> bool:
         """'그 이후 N년은?' 후속이면 직전 창의 끝 다음 해부터 N년(기본 5년)의 절대 연 창을 잡는다.
 
-        직전 창이 개방형(open_when)이면 '몇 년도' 답의 기본 지평(올해부터 5년)을 직전 창으로 본다.
+        직전 창이 개방형(open_when)이면 '몇 년도' 답의 기본 지평(올해부터 5년, 횡재 사건은 10년 —
+        `horizon.year_when_span_years`)을 직전 창으로 본다.
         """
         m = _AFTER_WINDOW_RE.fullmatch(text.strip())
         if m is None or prev is None or prev.time_range is None:
@@ -1252,7 +1253,7 @@ class ConversationEngine:
         if end_year is None:
             if prev.time_range.type != "open_when":
                 return False
-            end_year = today.year + YEAR_WHEN_SPAN_YEARS - 1
+            end_year = today.year + year_when_span_years(prev) - 1
         n = int(m.group("n")) if m.group("n") else YEAR_WHEN_SPAN_YEARS
         start = end_year + 1
         new_tr = TimeRange(
