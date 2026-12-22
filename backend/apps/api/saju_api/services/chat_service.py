@@ -207,6 +207,12 @@ from saju_engines.overseas_work import (
     render_overseas_block,
 )
 from saju_engines.pair_bank import pair_aside_block
+from saju_engines.pair_cross import (
+    PAIR_CROSS_ABSENT_DIRECTIVE,
+    is_pair_feel_why_question,
+    is_pair_structure_question,
+    pair_cross_block,
+)
 from saju_engines.past_validation import PER_YEAR_MAX as PAST_VERIFY_PER_YEAR_MAX
 from saju_engines.past_validation import SCORE_FLOOR as PAST_VERIFY_SCORE_FLOOR
 from saju_engines.period_fortune_signals import (
@@ -5771,6 +5777,15 @@ def _is_normative_question(question: str) -> bool:
     return any(k in question for k in _NORMATIVE_KEYS)
 
 
+#: 상대 명식이 첨부된 턴에서 두 사람 구조 질문으로 다시 보낼 수 있는 유형(2026-12-22) — 룰이
+#: 종합운·분야 분석·명식 풀이·관계 분석·감정 토로로 떨어뜨린 경우만. 이의·용어·정책 거부·택일·
+#: 선택지 비교·과거 설명·개운은 그대로 둔다.
+_PAIR_STRUCTURE_REROUTE_TYPES: frozenset[QueryType] = frozenset({
+    QueryType.FORTUNE_OVERVIEW, QueryType.DOMAIN_ANALYSIS, QueryType.CHART_ANALYSIS,
+    QueryType.RELATIONSHIP_ANALYSIS, QueryType.EMOTIONAL_SUPPORT,
+})
+
+
 def _compat_prompt_block(
     result: ManseV2Result,
     partner_birth: BirthInput,
@@ -5778,11 +5793,14 @@ def _compat_prompt_block(
     partner_label: str,
     *,
     romantic: bool = True,
+    question: str = "",
 ) -> str | None:
     """본인↔상대 궁합 신호 블록(채팅 pairwise). 엔진 계산값만 + LLM 서술 가드.
 
     romantic: 연인·배우자 등 로맨스가 포함된 관계일 때만 상대 결혼·인연 신호 창을 싣는다
     (부모·자녀·친구·직장 동반자에는 결혼 신호를 붙이지 않는다 — 2026-11-07 데굴님).
+    question: 사용자 질문 — 두 사람 사이의 합·충·극·삼합·원진·귀인을 물었으면 교차 작용표 뒤에
+    [물은 작용] 판정 줄을 덧붙인다(2026-12-22).
     """
     partner_result = calculate(partner_birth.model_copy(update={"reference_date": today}))
     self_sum = build_birth_summary(result)
@@ -5803,6 +5821,14 @@ def _compat_prompt_block(
     # 두 사람 각각의 관계 결(2026-10-29 관계 강의 — 비낙인, 명식 근거).
     lines += relationship_tendency_lines(result, "본인")
     lines += relationship_tendency_lines(partner_result, partner_label)
+    # 두 사람 교차 작용표(2026-12-22, EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §16) — 네 기둥을
+    # 자리별로 맞댄 합·충·극·육합·원진·귀문·형·파, 둘이 모여 갖춰진 삼합·삼형, 천을귀인 교차.
+    # 서술 전용 — 위 궁합 신호의 보완·마찰 수와 끌림 등급은 그대로다.
+    _cross = pair_cross_block(
+        result, partner_result, a_label="본인", b_label=partner_label, question=question,
+    )
+    if _cross:
+        lines += ["", *_cross]
     # 두 사람 사이 한마디(2026-12-01 말맛 사전 4차, EXTERNAL_TEXT_GAP_CHOI_LIVE.md §13) — 두 일간
     # 조합, 일지끼리·띠끼리의 합·충·원진·귀문처럼 엔진 표에 있는 관계만 읽어 고른 말맛 재료다(최대
     # 3줄).
@@ -7300,6 +7326,25 @@ def chat(
             current_month_label=luck_month,
         )
     intent = parsed.intents[0]
+    # 상대 명식이 첨부된 턴의 두 사람 구조 질문(2026-12-22) — '합충이 하나도 없는데 어떻게
+    # 만났을까요?'·'삼합이 되나요?'처럼 두 사람을 놓는 말이 없어도, 상대가 첨부돼 있으면 두 명식을
+    # 맞대어 답할 궁합 질문이다(파서는 첨부 여부를 모른다). 한 사람의 명식 안을 묻는 말('제 사주에
+    # 합이 많은데')과 운의 시점을 놓는 말이 있으면 건드리지 않는다. 룰이 확정한 비분석 유형(이의·
+    # 용어·정책 거부)·택일·선택지 비교는 그대로 둔다.
+    if (
+        partner_birth is not None
+        and intent.query_type in _PAIR_STRUCTURE_REROUTE_TYPES
+        and (
+            is_pair_structure_question(question, partner_attached=True)
+            or is_pair_feel_why_question(question)
+        )
+    ):
+        intent = intent.model_copy(update={
+            "query_type": QueryType.COMPARISON,
+            "domain": (
+                Domain.RELATIONSHIP if intent.domain is Domain.GENERAL else intent.domain
+            ),
+        })
     # 사실 제시형 반문("지난달에 쫓겨났는데?", 2026-12-11) — 이 턴은 직전 질문에 다시 답하는 턴이다.
     # 아래 분기(지평·기간 운세·단식 문단·각종 지시문 게이트)는 질문 문자열로 정해지므로, 의도만
     # 이어받고 문자열을 사용자 발화로 두면 '이달 운세' 경로로 샌다(재현 확인). 이후 처리는 직전
@@ -8614,6 +8659,9 @@ def chat(
         structural = (structural or []) + _inline_note
     subject_blocks: list[SubjectBlock] = []
     relationship_context: RelationshipContext | None = None
+    # 이름으로 지목한 등록 동반자와의 쌍(본인+동반자 블록) — 두 사람 구조 질문이면 이 명식으로
+    # 교차 작용표를 싣는다(2026-12-22). (동반자 만세력 결과, 호칭)
+    _pair_cross_partner: tuple[ManseV2Result, str] | None = None
     ranking_truncated = False
     multi_with_self_mode = False
     _inj = plan.subject_injection
@@ -8623,6 +8671,7 @@ def chat(
         if _comp_birth is not None:
             _comp_result = calculate(_comp_birth.model_copy(update={"reference_date": today}))
             _eff = next((e for e in plan.effective_subjects if e.subject_id == _cid), None)
+            _pair_cross_partner = (_comp_result, (_eff.label if _eff else partner_label) or "상대")
             # P3a — 관계유형 추론(질문 키워드 > relation_to_user > 도메인 > unknown).
             _rtype, _rbasis = infer_relation_type(
                 question,
@@ -10060,9 +10109,27 @@ def chat(
         compat = _compat_prompt_block(
             result, partner_birth, today, partner_label,
             romantic=not is_non_romantic_relation(_relation_frame),
+            question=question,
         )
         if compat:
             trailing.append(compat)
+    elif period_v2_config.PAIR_CROSS_ENABLED and (
+        is_pair_structure_question(question) or is_pair_feel_why_question(question)
+    ):
+        # 상대가 첨부되지 않은 두 사람 구조 질문(2026-12-22) — 이름으로 지목한 등록 동반자와의
+        # 쌍이면 그 명식으로 교차 작용표를 싣고, 맞댈 명식이 없으면 LLM 이 합·충을 스스로 계산하지
+        # 않도록 안내 지시문을 싣는다(CLAUDE.md 1조).
+        _cross_lines = (
+            pair_cross_block(
+                result, _pair_cross_partner[0], a_label="본인",
+                b_label=_pair_cross_partner[1], question=question,
+            )
+            if _pair_cross_partner is not None else []
+        )
+        if _cross_lines:
+            trailing.append("\n".join(["", *_cross_lines]))
+        elif is_pair_structure_question(question):
+            trailing.append(PAIR_CROSS_ABSENT_DIRECTIVE)
 
     # ── 상담 결론 의미론(P1) — 엔진 evidence→arbiter 행동 지침→LLM 표현 ──────
     # 플래그 OFF(기본)면 블록·계약이 붙지 않아 프롬프트 byte 불변. 단일 대상 사건

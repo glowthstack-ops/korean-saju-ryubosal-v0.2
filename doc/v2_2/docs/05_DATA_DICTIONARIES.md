@@ -37,6 +37,7 @@ src/dictionaries/
     study_structure.json      # 원국 공부 구조 — 월지 4(인성 투간·인성 미투간·편재/상관·비견)·연주 2(인성·약한 자리) 6항목(2026-12-19, 서술 전용)
     luck_phase_text.json      # 운의 단계 문구 — 대운과 나이대(공부·일자리·아이 기르기 × 인성·관성·식상 대운, 나이 구간은 데굴님 지정)·세운 천간이 넘어가는 해 세 쌍(2026-12-02)
     pair_bank.json            # 두 사람 사이 한마디 — 두 명식을 나란히 놓았을 때의 결(두 일간·음양·일지끼리·띠끼리·오행·십성군 조합), 궁합 블록 끝에 곁들이는 재료(2026-12-01 4차)
+    pair_cross_text.json      # 두 사람 교차 작용표 문구 — 작용 9(천간 합·충·극, 지지 육합·충·원진·귀문·형·파)·극의 방향 2·둘이 모여 갖춰진 삼합 8·삼형 1·천을귀인 교차 1·같은 자리 건수 2, 23항목(2026-12-22, 서술 전용)
     element_traits.json       # 오행 5종 많음·표면에 없음 장면·권하는 행동·대하는 법·놀림 + 읽는 법(principle) — 타고난 치우침의 성향 서술(용신 보완 행동과 대상이 다름, 2026-11-30)
     element_ten_god_style.json # 오행 × 십성군 결 25칸 — 십성군이 선 오행에 따른 드러나는 방식 한 줄(십성군 '많음' 장면 줄에 병기, 2026-11-30)
     spouse_palace_tendency.json # 배우자궁(일지) 성향 보조 — 4인자·계절(2026-07-07) + 일지 본기 십성별 바라는 상대 7건·읽는 법(1.1.0, 2026-11-30)
@@ -394,6 +395,7 @@ compiled/
   lint: daily 줄은 `stem:`·`branch:`·`daybranch:`·`ilju:` 한 조건만. 문구는 원문과 원인·조건·대상·평가 방향이 어긋난 줄을 고쳤다(§13-8 표).
 - **9차(2026-12-07, 같은 문서 §14 — 己 일간 여섯 일주의 돈 쓰는 습관 한 편):** 1.4.1, 2,093줄(+28). `ilju:己卯·己巳·己酉·己未·己亥·己丑` 26줄과 `stem:己` 2줄, 영역 `spend`·`money`. 오늘의 운세용 놀림 13줄. 새 조건 없음. 순위와, 일주 하나로 재물 결과·능력을 말하는 문장(잘 번다·돈이 모인다·재물운이 좋다)은 싣지 않았다(일주 재물 문장 정책과 같은 기준).
 - **10차(2026-12-10, 같은 문서 §15 — 십성 속칭 '○○남·○○녀' 한 편):** 1.5.0, 2,158줄(+65). 조건 2종: `sex:<남|여>`(명식 주인의 성별 — 십성이 가리키는 사람이 성별로 달라지는 줄에만 쓴다. 성별 미상이면 성립하지 않는다. 종전 줄은 성별 조건 없이 그대로) · `hiddenroot`(일지 지장간에 일간과 같은 글자와 일간을 생하는 글자가 함께 있고 일지 오행은 일간과 다름 — 癸丑·辛丑·丁未·丙寅·壬申·戊寅). 십성군 많음·없음의 생활 장면, 정관·편관, 간여지동, 세 일주(癸丑·丁未·辛丑)의 오늘의 운세용 놀림 6줄. `scene_aside_block(focus_when=)` — 질문이 가리킨 조건의 줄을 먼저 고른다(속칭 질문, `saju_engines/ten_god_slang.py`·플래그 `SAJU_TEN_GOD_SLANG_ENABLED`). 관성 없음 줄 1건을 인과로 이어 고쳤다. 본문의 '성별 어휘 금지' 검사는 그대로다.
+- **11차(2026-12-22, 같은 문서 §16 — 궁합 체크리스트 한 편):** 1.7.0, 2,162줄(+4). 새 조건은 없다. 본인 명식 줄 — 합이 여럿인 명식(`hapmany`)의 권하는 행동 1(혼자 다 정하려 애쓰지 않고 남이 정하거나 분위기가 기울 때까지 미뤄 두었다 따라가기)·놀림 1·연애 장면 1, 충이 있는 명식(`anyclash`)의 권하는 행동 1(가까운 사람에게 물어 남이 본 나를 모으기). 원진의 직업 줄은 같은 뜻의 줄이 이미 있어 넣지 않았다.
 
 ### interpretations/pair_bank.json — 두 사람 사이 한마디 (2026-12-01 생활 장면 어휘 층 4차)
 
@@ -415,6 +417,24 @@ compiled/
   넣고 乙庚(주도권 방향)·戊壬(壬 쪽이 戊 쪽을 건드린다)을 원문 방향으로 고쳤다.
 - **8차 검수(2026-12-03, §13-8):** 114줄(−1). `polar:음양` '음양이 달라 끌리는 힘이 큰 짝' 줄을 뺐다(원문은 극하는 오행 사이 + 음양 다름, 한쪽이 다가감). `fit:채움`·`elems:火水`(둘 다 비겁 발달일 때의 둘째 문장 삭제)·`day:충`(빈도 '많다'→'있다', 놀림을 충 대목 문장으로) 고침. `samepillar` 는 원문 '다른 위치에서도 상관없어요'대로 연주 포함(같은 해 출생 쌍도 성립).
 - **10차(2026-12-10, EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §15):** 1.2.0, 124줄(+10). 조건 `duo:<한쪽 조건>/<다른 쪽 조건>` — 양쪽 모두 말맛 사전의 조건 낱개를 `+` 로 이은 것(`sex:여+group:식상:excess/sex:남+group:인성:excess`). `mix:` 와 달리 성별·낱개 십성까지 걸 수 있고, 두 사람의 순서를 바꿔도 성립한다. 여섯 짝(여성 식상 많음×남성 인성 많음, 남성 관성·비겁 많음×여성 인성 많음, 여성 관성 없음×남성 재성 없음, 편관×재성 많음 두 방향).
+- **11차(2026-12-22, EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §16):** 1.3.0, 153줄(+29). 새 조건 여섯 — `daystem:<합|충|극>`(두 일간의 천간합·천간충·오행의 극, 합 > 충 > 극 순서로 하나만) · `daybreak`(일지끼리 파 — 육합 쌍 寅亥·巳申의 파는 겹침이라 제외) · `daypair:XY`(두 일지의 글자, 子→亥 순서 정렬 표기 — 육합 네 쌍 子丑·午未·寅亥·巳申의 쌍별 결) · `trine`(두 사람의 지지를 모으면 삼합 세 글자가 갖춰짐 — 한쪽이 혼자 갖춘 경우 제외) · `samhyeong`(두 사람의 지지를 모으면 삼형 寅巳申·丑戌未가 갖춰짐 — 어느 쪽도 혼자는 못 갖춤) · `sameday`(일주가 같음). 판정은 교차 작용표 엔진(`pair_cross.stem_cross_kind`·`analyze_pair_cross`)의 값을 `pair_bank._cross_facts` 가 읽는다. `day:<관계>` 는 그대로다(파를 관계 목록에 넣지 않고 `daybreak` 로 나눴다). 줄: 일간 합 4 · 충 3 · 극 3 · 삼형 2 · 파 2 · 육합 쌍 4 · `day:육합` 3 · 삼합 3 · `day:원진` 1 · `day:충` 1 · `samepillar` 1 · `sameday` 2. 조건 순서(`_KIND_ORDER`)는 `stems`·`daystem`·`daypair`·`mirror`·`sameday`·`samepillar`·`trine`·`samhyeong`·`day`·`daybreak`·… 순이다. 새 조건 여섯의 줄은 플래그 `SAJU_PAIR_CROSS_ENABLED` 가 꺼지면 빠진다(`pair_bank.CROSS_KINDS`).
+
+### interpretations/pair_cross_text.json — 두 사람 교차 작용표 문구 (2026-12-22 데굴님 승인)
+
+- 대조·측정·결정·불채택 기록: doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §16. 엔진 `saju_engines/pair_cross.py`, 타입 `saju_shared_types/pair_cross.py`.
+- 구조 `PairCrossTextFile`(v1.0.0): `items` 23건 정확 커버리지 — `id`·`condition`·`text`·`basis`·`reviewed`.
+  - 작용 9(id = `CrossKind` 값): `stem_hap`·`stem_clash`·`stem_ctrl`·`branch_six`·`branch_clash`·`branch_wonjin`·`branch_gwimun`·`branch_punish`·`branch_break`.
+  - 극의 방향 2: `ctrl_balance_mutual`(같은 자리 천간극이 양쪽 방향으로 각 1건 이상) · `ctrl_balance_one_sided`(한 방향으로만 2건 이상 — `{taker}`·`{giver}`).
+  - 삼합 8: `trine_center_ja`·`trine_center_o`·`trine_center_myo`·`trine_center_yu`(가운데 글자별 결) · `trine_felt_absent`·`trine_felt_holder`(`{who}`) · `trine_one_side_complete`(`{whole}`·`{part}`) · `trine_note`.
+  - 삼형 1: `samhyeong`(`{name}`). 천을귀인 교차 1: `noble_cross`(`{owner}`·`{stem}`·`{holder}`·`{where}`). 건수 2: `same_count_none` · `same_count_many`(`{count}`).
+- 코드는 엔진 표로 성립을 판정하고 문구를 고르기만 한다. 표: `constants.STEM_COMBINATIONS`·`STEM_CLASHES`·`CONTROLS`·`SIX_COMBINATIONS`·`BRANCH_CLASHES`·`PUNISHMENT_TRIPLES`·`PUNISHMENT_MUTUAL`·`BRANCH_BREAKS`·`THREE_HARMONY`, `sinsal_catalog.CHEONEUL`·`WONJIN`·`GWIMUN`. 육합 쌍에 함께 걸린 형·파는 '겹침'으로만 적는다. 자형·해·방합·반합은 싣지 않는다.
+- 블록 `[두 사람 교차 작용표 — 엔진 계산값(서술 전용 · 보완/마찰 수와 끌림 등급의 근거 아님)]`: 읽는 법·자리 범례 → 같은 자리 작용 행(극은 방향까지) → 결 풀이(나타난 작용만) → 극의 방향 → 다른 자리 건수 → 삼합 → 삼형 → 천을귀인 교차(보조) → 같은 자리 작용 건수. 출생시간을 모르는 쪽이 있으면 시주를 빼고 그 사실을 밝힌다.
+- 같은 자리 작용 건수 줄은 두 사람 모두 네 기둥이 있을 때, 양 끝에만 싣는다 — 여덟 자리(연·월·일·시 × 천간/지지) 가운데 천간합·천간충·육합·지지충·원진·귀문·형이 걸린 글자 쌍이 0곳이거나 4곳 이상(`pair_cross.SAME_COUNT_MANY`). 극·파·겹침은 세지 않고, 한 글자 쌍의 원진·귀문은 한 곳이다. 가상 명식 4,000쌍에서 0곳 8.2% · 4곳 이상 12.0%.
+- `[물은 작용 — 엔진 판정]`(채팅 전용): 질문이 두 사람 사이의 합·충·극·삼합·육합·원진·귀문·형·파·귀인을 물으면 그 작용의 있다·없다와 자리를 작용표에서 뽑아 싣고, 답 첫 문장에서 그 판정부터 말하게 한다. 맞댈 명식이 없는 턴에는 `PAIR_CROSS_ABSENT_DIRECTIVE`(`[두 사람 작용 — 엔진 계산값 없음]`)를 싣는다 — 지시문 두 종은 사전이 아니라 코드 상수다.
+- lint `_lint_pair_cross_text`: id 23종 정확 커버리지 / 자리표시자 정확 일치(항목별 허용 집합) / 금지 어휘(반드시·확실히·틀림없이·무조건·100%·절대·천생연분·악연·전생·인연이 있다·인연이 없다·궁합이 좋다·궁합이 나쁘다·헤어진다·이혼한다·팔자).
+- 쓰는 곳: 채팅 궁합 블록(`chat_service._compat_prompt_block` — 관계 성향 줄 뒤·두 사람 사이 한마디 앞)과 이름으로 지목한 등록 동반자 쌍의 두 사람 구조 질문, 리포트 궁합 블록(`_ReportData.compatibility_block`). 오늘의 운세에는 자리가 없다.
+- 질문 분류: `pair_cross.is_pair_structure_question`·`is_pair_feel_why_question` → `query_parser.is_pair_question` — 두 사람 구조 질문을 COMPARISON·관계 영역으로 보낸다(한 사람의 명식 안·운의 시점 질문은 제외). 상대 명식이 첨부된 턴은 채팅 서비스가 한 번 더 본다(`partner_attached=True`).
+- 서술 전용 — 궁합 신호·보완/마찰 수·끌림 등급·사건 점수 불변. 플래그 `SAJU_PAIR_CROSS_ENABLED`(기본 true). 전 항목 초안(reviewed:false, 실답 검수 대상).
 
 ### interpretations/ilju.json 1.4.0 — 장면 세 줄·행동 패턴 (2026-12-02)
 

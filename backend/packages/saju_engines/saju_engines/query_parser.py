@@ -51,6 +51,7 @@ from .marital_counsel import (
     spouse_infidelity_position,
 )
 from .overseas_work import JOB_KEYS_BY_KIND, PRIMARY_EVENT, detect_overseas_work
+from .pair_cross import is_pair_feel_why_question, is_pair_structure_question
 from .ten_god_slang import has_slang
 from .time_parser import (
     PAST_GUESS_MARK_RE,
@@ -1388,9 +1389,12 @@ def _detect_subjects(
     subjects += _parse_inline_births(text, today)
     subjects, _ = attach_parenthetical_births(text, subjects, today)
 
+    # 두 사람 사이의 합·충·극·삼합·원진·귀인을 묻거나('엄마와 저는 극이라서'), 두 사람 사이에서 왜
+    # 그렇게 느끼는지 묻는 질문('남편이 저 만나서 편안하다는데 왜')도 궁합 질문이다(2026-12-22).
     pairwise = bool(
         re.search(r"궁합|나랑\s*(?:잘\s*)?맞|내\s*사주가\s*잘\s*맞", text)
         or SELF_MATCH_RE.search(text)
+        or is_pair_question(text)
     )
     ranking = bool(re.search(r"누구야|누가\s|순위|등수|1등부터", text))
     group = bool(re.search(r"종합해서|둘\s*다|모두|우리\s*가족|함께", text))
@@ -1416,6 +1420,16 @@ def _detect_subjects(
     if SELF_MATCH_RE.search(text) and not any(s.kind is SubjectKind.SELF for s in subjects):
         subjects.insert(0, SubjectRef(kind=SubjectKind.SELF, label="본인"))
     return subjects, mode
+
+
+def is_pair_question(text: str) -> bool:
+    """두 사람의 명식을 맞대어 답할 질문인가(2026-12-22) — 궁합 유형(Q6)으로 보낸다.
+
+    ①두 사람 사이의 합·충·극·삼합·원진·귀인을 묻는 질문('우리 둘 사주에 삼합이 되나요')
+    ②두 사람 사이에서 왜 그렇게 느끼는지 묻는 질문('남편이 저 만나서 편안하다는데 왜 그런 거예요').
+    판정은 `pair_cross` 의 문자열 표지가 맡는다(분류 결과에 기대지 않는다).
+    """
+    return is_pair_structure_question(text) or is_pair_feel_why_question(text)
 
 
 def _detect_query_type(text: str, subjects_mode: SubjectMode) -> QueryType:
@@ -1466,6 +1480,11 @@ def _detect_query_type(text: str, subjects_mode: SubjectMode) -> QueryType:
     #   "내 대운은 왜 이렇게 안 좋아?"  명식 구조 질문 → 공감으로 대체하면 안 된다
     # B13 파생 규칙도 "도메인 연결은 사용자가 원할 때만" 이다.
     # 성향형('우울증 있을 성향이야?')은 토로가 아니다 — 아래 Q8(성향·기질)로 흘러 명식으로 답한다.
+    # 두 사람 구조 질문(2026-12-22) — '엄마와 저는 극이라서 힘들어요, 왜 그런 거예요?'·'남편이랑
+    # 합충이 하나도 없는데 어떻게 만났을까요?'는 감정어·한탄 어법이 있어도 두 명식을 맞대어 답할
+    # 궁합 질문이다(종전: 공감 템플릿으로 빠져 명식 답을 하지 않았다).
+    if is_pair_question(text):
+        return QueryType.COMPARISON
     if (_EMOTION_WORDS.search(text) and not _TRAIT_QUESTION_RE.search(text)) or (
         _LAMENT.search(text)
         and not _detect_domains(text)
@@ -1958,6 +1977,9 @@ def parse_message(
         if event_key is None and is_business_in_progress(piece or text):
             event_key = EventKey.BUSINESS_EXPANSION
         domains = _detect_domains(piece) or _detect_domains(text)
+        # 두 사람 구조 질문(2026-12-22)은 분야 낱말이 없어도 관계 영역이다.
+        if not domains and is_pair_question(piece or text):
+            domains = [Domain.RELATIONSHIP]
         # 합격·불합격 구어 짝('올해 떨어졌는데 내년엔 붙을까?', 2026-11-11) — 다른 분야·사건 어휘가
         # 없을 때만 입학·합격 사건으로 앵커한다(종전: 분야 없음 → 일반 종합운).
         pass_fail_anchor = (

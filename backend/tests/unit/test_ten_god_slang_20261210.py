@@ -264,7 +264,8 @@ def test_sex_lines_follow_chart_gender() -> None:
 def test_sex_lines_never_daily_and_new_lines_lint_clean() -> None:
     data = _json("scene_bank.json")
     # 1.5.0 에서 성별 조건 줄 도입, 1.6.0(2026-12-14)은 일주 카드 제외 목록(dailySkip)만 더했다.
-    assert data["version"] in ("1.5.0", "1.6.0")
+    # 1.7.0(2026-12-22)은 본인 명식 줄 4줄(합이 여럿·충이 있는 명식)을 더했다.
+    assert data["version"] in ("1.5.0", "1.6.0", "1.7.0")
     assert _lint_scene_bank(SceneBankFile.model_validate(data), _INTERP.parent) == []
     sexed = [it for it in data["items"] if "sex:" in it["when"]]
     assert len(sexed) >= 8
@@ -307,7 +308,8 @@ def _pair_texts(a: tuple, ga: str, b: tuple, gb: str) -> set[str]:
 
 def test_duo_grammar_and_lint() -> None:
     data = _json("pair_bank.json")
-    assert data["version"] == "1.2.0"
+    # 1.2.0 에서 duo 조건 도입, 1.3.0(2026-12-22)은 교차 작용표 조건 여섯과 29줄을 더했다.
+    assert data["version"] in ("1.2.0", "1.3.0")
     assert _lint_pair_bank(PairBankFile.model_validate(data)) == []
     assert pb.PAIR_WHEN_RE.match("duo:sex:여+group:식상:excess/sex:남+group:인성:excess")
     assert pb.PAIR_WHEN_RE.match("duo:god:편관/group:재성:excess")
