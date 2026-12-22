@@ -656,6 +656,35 @@ class MaritalCounselTextFile(_AliasModel):
     items: list[MaritalCounselTextItem] = Field(min_length=20, max_length=20)
 
 
+class PairCrossTextItem(_AliasModel):
+    """두 사람 교차 작용표 문구 1건 (pair_cross_text.json, 2026-12-22)."""
+
+    id: Literal[
+        "stem_hap", "stem_clash", "stem_ctrl", "branch_six", "branch_clash", "branch_wonjin",
+        "branch_gwimun", "branch_punish", "branch_break", "ctrl_balance_mutual",
+        "ctrl_balance_one_sided", "trine_center_ja", "trine_center_o", "trine_center_myo",
+        "trine_center_yu", "trine_felt_absent", "trine_felt_holder", "trine_one_side_complete",
+        "trine_note", "samhyeong", "noble_cross", "same_count_none", "same_count_many",
+    ]
+    condition: str
+    text: str = Field(min_length=20)
+    basis: str = Field(min_length=10)
+    reviewed: bool
+
+
+class PairCrossTextFile(_AliasModel):
+    """두 사람 교차 작용표 문구 사전 — 23항목 정확 커버리지.
+
+    작용 종류 9(천간합·천간충·천간극·육합·지지충·원진·귀문·형·파 — `CrossKind` 값과 같은 id) +
+    극의 방향 균형 2 + 삼합 8(가운데 글자 4·체감 2·한쪽이 혼자 갖춤 1·공통 1) + 삼형 1 +
+    천을귀인 교차 1 + 같은 자리 건수 2.
+    """
+
+    version: str
+    note: str | None = None
+    items: list[PairCrossTextItem] = Field(min_length=23, max_length=23)
+
+
 class HealthElementSignItem(_AliasModel):
     """오행 과다·부족의 몸 신호·돌봄 문구 1건 (health_element_signs_text.json, 2026-12-18)."""
 
@@ -3844,6 +3873,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/career_exit_lecture_text.json": CareerExitTextFile,
     "interpretations/love_separation_lecture_text.json": LoveSeparationTextFile,
     "interpretations/marital_counsel_text.json": MaritalCounselTextFile,
+    "interpretations/pair_cross_text.json": PairCrossTextFile,
     "interpretations/health_element_signs_text.json": HealthElementSignsFile,
     "interpretations/clash_relief_text.json": ClashReliefTextFile,
     "interpretations/wealth_lecture_text.json": WealthLectureTextFile,
@@ -4446,6 +4476,50 @@ def _lint_marital_counsel_text(file: MaritalCounselTextFile) -> list[str]:
         for bad in _MARITAL_COUNSEL_BANNED:
             if bad in it.text:
                 errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
+    return errors
+
+
+#: 교차 작용표 문구 id → 허용 자리표시자(엔진이 채운다). 없는 id 는 자리표시자를 쓰지 않는다.
+_PAIR_CROSS_PLACEHOLDERS: dict[str, frozenset[str]] = {
+    "ctrl_balance_one_sided": frozenset({"giver", "taker"}),
+    "trine_felt_absent": frozenset({"who"}),
+    "trine_felt_holder": frozenset({"who"}),
+    "trine_one_side_complete": frozenset({"whole", "part"}),
+    "samhyeong": frozenset({"name"}),
+    "noble_cross": frozenset({"owner", "holder", "stem", "where"}),
+    "same_count_many": frozenset({"count"}),
+}
+_PAIR_CROSS_TEXT_IDS: tuple[str, ...] = (
+    "stem_hap", "stem_clash", "stem_ctrl", "branch_six", "branch_clash", "branch_wonjin",
+    "branch_gwimun", "branch_punish", "branch_break", "ctrl_balance_mutual",
+    "ctrl_balance_one_sided", "trine_center_ja", "trine_center_o", "trine_center_myo",
+    "trine_center_yu", "trine_felt_absent", "trine_felt_holder", "trine_one_side_complete",
+    "trine_note", "samhyeong", "noble_cross", "same_count_none", "same_count_many",
+)
+#: 결과 확정·인연 판정·낙인 어휘 — 작용의 건수나 삼합으로 궁합의 좋고 나쁨을 정하지 않는다.
+_PAIR_CROSS_BANNED = (
+    "반드시", "확실히", "틀림없이", "무조건", "100%", "절대", "천생연분", "악연", "전생",
+    "인연이 있다", "인연이 없다", "궁합이 좋다", "궁합이 나쁘다", "헤어진다", "이혼한다", "팔자",
+)
+
+
+def _lint_pair_cross_text(file: PairCrossTextFile) -> list[str]:
+    """pair_cross_text.json — 23 id 정확 커버리지·허용 자리표시자만 사용·확정/판정 어휘 금지."""
+    head = "interpretations/pair_cross_text.json"
+    errors: list[str] = []
+    ids = [it.id for it in file.items]
+    if sorted(ids) != sorted(_PAIR_CROSS_TEXT_IDS):
+        errors.append(f"{head}: id 집합이 23종과 다름 — {ids}")
+    for it in file.items:
+        for bad in _PAIR_CROSS_BANNED:
+            if bad in it.text:
+                errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
+        used = set(re.findall(r"\{([^{}]*)\}", it.text))
+        allowed = _PAIR_CROSS_PLACEHOLDERS.get(it.id, frozenset())
+        if used != set(allowed):
+            errors.append(
+                f"{head}: {it.id} 자리표시자 {sorted(used)} ≠ 허용 {sorted(allowed)}"
+            )
     return errors
 
 
@@ -5845,7 +5919,10 @@ def _lint_pair_bank(file: PairBankFile) -> list[str]:
     from .pair_bank import PAIR_WHEN_RE, canonical_pair  # 지역 import — 순환 의존 회피
 
     head = "interpretations/pair_bank.json"
-    orders = {"stems": "甲乙丙丁戊己庚辛壬癸", "elems": "木火土金水"}
+    orders = {
+        "stems": "甲乙丙丁戊己庚辛壬癸", "elems": "木火土金水",
+        "daypair": "子丑寅卯辰巳午未申酉戌亥",
+    }
     errors: list[str] = []
     seen: set[tuple[str, str]] = set()
     for n, it in enumerate(file.items):
@@ -6597,6 +6674,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_love_separation_text(parsed))
         elif isinstance(parsed, MaritalCounselTextFile):
             errors.extend(_lint_marital_counsel_text(parsed))
+        elif isinstance(parsed, PairCrossTextFile):
+            errors.extend(_lint_pair_cross_text(parsed))
         elif isinstance(parsed, HealthElementSignsFile):
             errors.extend(_lint_health_element_signs(parsed))
         elif isinstance(parsed, ClashReliefTextFile):

@@ -21,6 +21,12 @@
 ('+' 로 이으면 모두 성립). `mix:` 가 십성군의 많음·없음만 짝짓는다면 `duo:` 는 낱개 십성
 (`god:편관`)과 성별(`sex:여`)까지 짝지을 수 있다 — "식상 많은 여성 × 인성 많은 남성"처럼 십성이
 가리키는 사람이 성별로 달라지는 짝에 쓴다. 성별 미상이면 `sex:` 가 든 줄은 성립하지 않는다.
+
+11차(2026-12-22, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §16 — 궁합 체크리스트 대조):
+교차 작용표(`pair_cross`)의 판정을 그대로 읽는 조건 여섯을 더했다 — `daystem:(합|충|극)`(두 일간의
+천간합·천간충·극), `daybreak`(일지끼리 파, 육합 쌍 제외), `daypair:XY`(두 일지의 조합, 子→亥
+순서), `trine`(두 사람의 지지를 모아야 갖춰지는 삼합), `samhyeong`(모아야 갖춰지는 삼형),
+`sameday`(일주가 같음). `PAIR_CROSS_ENABLED` 를 끄면 이 조건의 줄은 실리지 않는다.
 """
 
 from __future__ import annotations
@@ -30,19 +36,28 @@ import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 from saju_manse_analysis.sinsal.sinsal_catalog import GWIMUN, WONJIN
 
-from saju_shared_types.constants import BRANCH_CLASHES, SIX_COMBINATIONS, THREE_HARMONY
-from saju_shared_types.enums import Branch
+from saju_shared_types.constants import (
+    BRANCH_BREAKS,
+    BRANCH_CLASHES,
+    SIX_COMBINATIONS,
+    THREE_HARMONY,
+)
+from saju_shared_types.enums import Branch, Stem
 from saju_shared_types.manse_result import ManseV2Result
+from saju_shared_types.pair_cross import CrossKind
 
 from . import period_v2_config
 from . import scene_bank as _sb
+from .pair_cross import analyze_pair_cross, stem_cross_kind
 
 _INTERP_DIR = Path(__file__).resolve().parents[3] / "dictionaries" / "interpretations"
 
 _STEMS = "甲乙丙丁戊己庚辛壬癸"
+_BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
 _ELEMENTS = "木火土金水"
 _GROUPS = ("비겁", "식상", "재성", "관성", "인성")
 #: 두 지지 사이의 관계 이름(전체 규격).
@@ -69,14 +84,28 @@ _PAIR_PATTERNS: tuple[str, ...] = (
     rf"lackboth:[{_ELEMENTS}]",
     # 10차(2026-12-10) — 양쪽 조건을 말맛 사전 문법으로 적는 짝.
     rf"duo:{_SIDE}/{_SIDE}",
+    # 11차(2026-12-22) — 교차 작용표의 판정을 읽는 조건.
+    r"daystem:(합|충|극)",
+    r"daybreak",
+    rf"daypair:[{_BRANCHES}]{{2}}",
+    r"trine",
+    r"samhyeong",
+    r"sameday",
 )
 #: 두 사람 조건 문법 — 낱개 하나(조합 '+' 없음).
 PAIR_WHEN_RE = re.compile(rf"^({'|'.join(_PAIR_PATTERNS)})$")
 #: 블록에서 고르는 순서 — 구체적인 조건부터.
 _KIND_ORDER: tuple[str, ...] = (
-    "stems", "mirror", "samepillar", "day", "year", "duo", "fit", "lackboth", "mix", "elems",
-    "polar",
+    "stems", "daystem", "daypair", "mirror", "sameday", "samepillar", "trine", "samhyeong",
+    "day", "daybreak", "year", "duo", "fit", "lackboth", "mix", "elems", "polar",
 )
+#: 11차(2026-12-22)에 더한 조건 — `PAIR_CROSS_ENABLED` 를 끄면 이 조건의 줄을 싣지 않는다.
+CROSS_KINDS: frozenset[str] = frozenset({
+    "daystem", "daybreak", "daypair", "trine", "samhyeong", "sameday",
+})
+_STEM_REL_KO: dict[CrossKind, str] = {
+    CrossKind.STEM_HAP: "합", CrossKind.STEM_CLASH: "충", CrossKind.STEM_CTRL: "극",
+}
 #: 오행의 극(剋) — 앞 글자가 뒤 글자를 누른다(`fit:맞섬`).
 _CONTROLS: frozenset[tuple[str, str]] = frozenset(
     {("木", "土"), ("土", "水"), ("水", "火"), ("火", "金"), ("金", "木")}
@@ -135,6 +164,16 @@ class PairFacts:
     sides: tuple[_sb.ChartFacts, _sb.ChartFacts]
     #: 두 사람의 기둥 간지(자리 → 간지, 시주 미상이면 시주 없음) — `samepillar`·`mirror:` 의 사실.
     pillars: tuple[dict[str, str], dict[str, str]] = ({}, {})
+    #: 두 일간 사이의 작용('합'·'충'·'극', 없으면 빈 문자열) — `daystem:` 의 사실.
+    day_stem_rel: str = ""
+    #: 일간끼리 극일 때 (극하는 글자, 극받는 글자) — 표기용.
+    day_stem_ctrl: tuple[str, str] | None = None
+    #: 일지끼리 파인가(육합 쌍 제외) — `daybreak` 의 사실.
+    day_break: bool = False
+    #: 두 사람의 지지를 모아야 갖춰지는 삼합 이름 — `trine` 의 사실.
+    joint_trines: tuple[str, ...] = ()
+    #: 두 사람의 지지를 모아야 갖춰지는 삼형 이름 — `samhyeong` 의 사실.
+    triple_punishments: tuple[str, ...] = ()
 
 
 def pair_facts(a: ManseV2Result, b: ManseV2Result) -> PairFacts | None:
@@ -159,7 +198,33 @@ def pair_facts(a: ManseV2Result, b: ManseV2Result) -> PairFacts | None:
         elems=elems,
         sides=(fa, fb),
         pillars=(_pillar_ganji(a), _pillar_ganji(b)),
+        **_cross_facts(a, b, fa, fb),
     )
+
+
+def _cross_facts(
+    a: ManseV2Result, b: ManseV2Result, fa: _sb.ChartFacts, fb: _sb.ChartFacts,
+) -> dict[str, Any]:
+    """교차 작용표에서 읽는 사실 — 일간끼리 작용·일지끼리 파·모아야 갖춰지는 삼합과 삼형."""
+    out: dict[str, Any] = {}
+    try:
+        sa, sb = Stem(fa.day_stem), Stem(fb.day_stem)
+        pair = frozenset({Branch(fa.day_branch), Branch(fb.day_branch)})
+    except ValueError:
+        return out
+    stem = stem_cross_kind(sa, sb)
+    if stem is not None:
+        out["day_stem_rel"] = _STEM_REL_KO[stem[0]]
+        if stem[1] is not None:
+            out["day_stem_ctrl"] = (
+                (fa.day_stem, fb.day_stem) if stem[1] == "a" else (fb.day_stem, fa.day_stem)
+            )
+    out["day_break"] = pair in BRANCH_BREAKS and pair not in SIX_COMBINATIONS
+    table = analyze_pair_cross(a, b)
+    if table is not None:
+        out["joint_trines"] = tuple(t.name for t in table.trines if t.mode == "joint")
+        out["triple_punishments"] = tuple(t.name for t in table.triple_punishments)
+    return out
 
 
 def _pillar_ganji(result: ManseV2Result) -> dict[str, str]:
@@ -217,7 +282,19 @@ def pair_when_holds(when: str, f: PairFacts) -> bool:
         return (_sb.when_holds(left, fa) and _sb.when_holds(right, fb)) or (
             _sb.when_holds(left, fb) and _sb.when_holds(right, fa)
         )
+    if kind == "daystem":
+        return f.day_stem_rel == rest
+    if kind == "daybreak":
+        return f.day_break
+    if kind == "daypair":
+        return canonical_pair("".join(f.day_branches), _BRANCHES) == rest
+    if kind == "trine":
+        return bool(f.joint_trines)
+    if kind == "samhyeong":
+        return bool(f.triple_punishments)
     pa, pb = f.pillars
+    if kind == "sameday":
+        return "day" in pa and pa["day"] == pb.get("day")
     if kind == "samepillar":
         return bool(set(pa.values()) & set(pb.values()))
     if kind == "mirror":
@@ -241,6 +318,21 @@ def pair_when_label(when: str, f: PairFacts) -> str:
         return "두 일간이 모두 " + ("양간" if rest == "양양" else "음간") if rest != "음양" else (
             "한쪽은 양간·한쪽은 음간"
         )
+    if kind == "daystem":
+        if f.day_stem_ctrl is not None:
+            return f"두 일간이 극({f.day_stem_ctrl[0]}이 {f.day_stem_ctrl[1]}을 극)"
+        name = "천간합" if rest == "합" else "천간충"
+        return f"두 일간이 {name}({f.stems[0]}·{f.stems[1]})"
+    if kind == "daybreak":
+        return f"일지끼리 파({f.day_branches[0]}·{f.day_branches[1]})"
+    if kind == "daypair":
+        return f"두 일지 {rest[0]}·{rest[1]}"
+    if kind == "trine":
+        return "두 사람의 지지를 모으면 삼합(" + "·".join(f.joint_trines) + ")이 갖춰짐"
+    if kind == "samhyeong":
+        return "두 사람의 지지를 모으면 삼형(" + "·".join(f.triple_punishments) + ")이 갖춰짐"
+    if kind == "sameday":
+        return f"두 사람의 일주가 같음({f.pillars[0].get('day', '')})"
     rel = "삼합 — 한쪽이 가운데 글자" if rest == "삼합중심" else rest
     if kind == "day":
         return f"일지끼리 {rel}({f.day_branches[0]}·{f.day_branches[1]})"
@@ -286,7 +378,12 @@ def matched_pair_items(a: ManseV2Result, b: ManseV2Result) -> list[dict]:
     facts = pair_facts(a, b)
     if facts is None:
         return []
-    return [it for it in load_pair_bank() if pair_when_holds(it["when"], facts)]
+    cross_on = period_v2_config.PAIR_CROSS_ENABLED
+    return [
+        it for it in load_pair_bank()
+        if (cross_on or it["when"].partition(":")[0] not in CROSS_KINDS)
+        and pair_when_holds(it["when"], facts)
+    ]
 
 
 PAIR_HEADER = "[두 사람 사이 한마디 — 궁합 서술에 곁들이는 말맛 재료(판정·점수의 근거 아님)]"
@@ -343,6 +440,7 @@ def pair_aside_block(
 
 __all__ = [
     "BRANCH_RELATIONS",
+    "CROSS_KINDS",
     "MAX_PAIR_LINES",
     "PAIR_HEADER",
     "PAIR_USE_RULE",

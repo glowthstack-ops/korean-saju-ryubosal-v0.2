@@ -329,6 +329,17 @@ MARITAL_COUNSEL_ENABLED: bool = (
     os.environ.get("SAJU_MARITAL_COUNSEL_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 두 사람 교차 작용표(2026-12-22 데굴님 승인,
+# doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §16) — 궁합 블록(채팅·리포트)에 두 명식의 네
+# 기둥을 자리별로 맞댄 [두 사람 교차 작용표](같은 자리 작용·다른 자리 건수·둘이 모여 갖춰진 삼합과
+# 삼형·천을귀인 교차), 합·충·극·삼합·원진·귀인을 묻는 두 사람 질문의 [물은 작용] 줄, 두 사람 사이
+# 한마디의 새 조건 줄(일간끼리 합·충·극, 일지 파, 육합 쌍, 삼합·삼형, 같은 일주)을 싣는다. 서술
+# 전용 — 궁합의 보완·마찰 수와 끌림 등급 불관여. 끄면 그 블록과 줄이 빠져 종전과 같다(파서의
+# 두 사람 구조 질문 분류는 그대로다).
+PAIR_CROSS_ENABLED: bool = (
+    os.environ.get("SAJU_PAIR_CROSS_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 오행 상태별 몸의 신호 층(2026-12-18 데굴님 승인,
 # doc/v2_2/EXTERNAL_TEXT_GAP_HEALTH_ELEMENT_SIGNS.md) — 건강 질문·리포트 건강 섹션에 [오행 상태와
 # 몸의 신호] 블록(장부 대응 / 과다·부족 오행의 몸 신호 / 운에서의 자극)과 '검진은 이상 없는데
@@ -530,6 +541,7 @@ def active_versions() -> dict[str, str | bool]:
         "luck_phase_enabled": LUCK_PHASE_ENABLED,
         "stage_motion_enabled": STAGE_MOTION_ENABLED,
         "marital_counsel_enabled": MARITAL_COUNSEL_ENABLED,
+        "pair_cross_enabled": PAIR_CROSS_ENABLED,
         "health_element_signs_enabled": HEALTH_ELEMENT_SIGNS_ENABLED,
         # LLM 재호출은 설계상 존재하지 않는다(요청당 1회 고정) — 계측 계약으로 못박는다.
         "llm_retry_policy": "none",
