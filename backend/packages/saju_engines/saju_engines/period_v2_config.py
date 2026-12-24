@@ -195,6 +195,9 @@ AXIS_LENS_BLOCK_ENABLED: bool = (
 # 표기(코어가 내보내지 않던 것을 표기 전용 어댑터로). 구조 배합의 사슬 표기(`chart_note`)는 감지
 # 결과의 계산값이라 이 플래그와 무관하게 붙는다. 서술 전용(점수·판정 불변), 기본 ON(문구·기능층은
 # 노출해야 감수 가능). 'false'면 세 자리 모두 종전 그대로.
+# ④운 천간 역할 줄(같은 날 데굴님 "당연히 오늘의 운세 로직에도 반영해야지" — 일간 10 × 운 천간 10,
+# `luck_stem_role.json`): 오늘의 운세 올해·이번 달 패널의 요약 칸, 채팅·리포트 단식 인용 문단,
+# 오행 결 블록의 '그 천간이 오는 모양' 구절. 같은 플래그로 끈다.
 TEN_GOD_ELEMENT_LAYER_ENABLED: bool = (
     os.environ.get("SAJU_TEN_GOD_ELEMENT_LAYER_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")

@@ -95,6 +95,18 @@ class SimpleReading:
     points: tuple[str, ...]  # 체감 포인트 3줄
 
 
+def stem_role_line(day_master: Stem, stem: Stem) -> str | None:
+    """운 천간 역할 문장(일간 10 × 운 천간 10, docs/17 §53) — 그 천간이 이 일간에게 하는 십성 역할을
+    그 글자의 방식으로 적은 한 줄. 십성 문장은 십성 이름으로만 골라 같은 정재 문장이 戊 일간(癸)과
+    己 일간(壬)에 똑같이 나갔다 — 이 줄이 글자 차이를 싣는다. 층 플래그가 꺼져 있으면 None."""
+    from . import period_v2_config  # 지연 import — 설정 모듈은 이 경로에서만
+    from .ten_god_element import luck_stem_role
+
+    if not period_v2_config.TEN_GOD_ELEMENT_LAYER_ENABLED:
+        return None
+    return luck_stem_role(day_master, stem)
+
+
 def ten_god_name(day_master: Stem, target: Stem) -> str:
     """일간 기준 십성 이름 — 같은 글자는 비견."""
     return "비견" if target == day_master else ten_god(day_master, target).value
@@ -1068,7 +1080,13 @@ def simple_reference_line(
     unit, noun = _UNIT_KO[horizon], _NOUN_KO[horizon]
     who = f"{STEM_KO[dm]}({dm.value}) 일간에게"
     parts: list[str] = [f"{prefix} {ganji}{unit}은 {who} {_desc(sr, noun)}{_copula(noun)}."]
+    # 운 천간 역할(§53) — 십성 장면·쌍 결 문장 바로 앞. 그 문장들은 십성 이름으로만 고르므로, 그
+    # 천간 글자가 이 일간에게 어떤 모양으로 오는지는 이 문장이 싣는다. 월 지평의 세운×월운 연결
+    # 문장은 이름 문장 바로 뒤 자리를 지킨다(§39-3).
+    role = stem_role_line(dm, stem)
     if horizon == "year":
+        if role:
+            parts.append(role)
         scenes = theme_scenes(dm, stem, branch, simple, axis) if axis in AXES else []
         if scenes:
             parts.extend(scenes)
@@ -1111,6 +1129,8 @@ def simple_reference_line(
             link = _month_link_for(dm, year_ganji, stem, branch, month_layer)
             if link:
                 parts.append(link)
+        if role:
+            parts.append(role)
         # 그 달/그 날에 집중 — 천간 십성 장면 + 지지 십성 장면(§27). 올해 결은 싣지 않는다.
         parts.extend((sr.points[0], sr.points[2]))
         # 월: 간여지동 달이면 강조 문장 대신 "이 달은 천간과 지지 모두 ○○로 들어와 …" + 그 달
@@ -1121,7 +1141,7 @@ def simple_reference_line(
         elif sr.emphasis:
             parts.append(chat_scoped(sr.emphasis, horizon))
     elif sr.tone:
-        parts.append(sr.tone)
+        parts.extend(p for p in (role, sr.tone) if p)
     core = " ".join(p for p in parts if p)
     if past:
         from saju_engines.speech_style import to_past  # 지연 import — 문체 모듈은 이 경로에서만
