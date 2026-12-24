@@ -12,6 +12,9 @@
   LLM 교정 없이 배포 즉시 반영된다. 카드(일주별 60장)는 날짜 계약 그대로다.
 - 한마디의 놀림은 성향만 대상으로 한다. 올해 패널은 응원만 쓴다(연 문장은 무게가 크다).
 - 문체 전용 — 점수·판정·사건 선별·채팅·리포트에 관여하지 않는다.
+- 운 천간 역할 줄(`stem_role`, docs/17 §53 — 2026-12-24): 결론 줄 아래 한 줄. 세운·월운 천간이 그
+  일간에게 하는 십성 역할을 그 글자의 방식으로 적은 문장(일간 10 × 운 천간 10)이다. 세 칸·할 일은
+  십성 이름으로만 골라 같은 문장이 여러 일간에 나가므로, 글자 차이는 이 줄이 싣는다.
 - 이번 달 패널의 조건 줄(`conditions`, docs/17 §52 — 2026-12-24)도 여기서 채운다: 12신살 관점의 로또
   풀이 한 줄(`windfall_sinsal.daily_month_condition_lines`). 요약 칸과 같이 응답 직전에만 붙는다.
 """
@@ -89,6 +92,17 @@ def pick_quip(stem_god: str, horizon: str, the_date: date, brief: dict[str, Any]
     return str(lines[the_date.toordinal() % len(lines)]).replace("{when}", _WHEN_KO[horizon])
 
 
+def stem_role_brief(day_master: Stem, stem: Stem) -> str | None:
+    """요약 칸의 운 천간 역할 줄(§53) — 사전 문장의 **첫 문장만** 싣는다.
+
+    요약 칸은 한눈에 들어오는 분량이어야 한다(§40-1 "무리하게 글자수만 늘려둔 느낌"). 첫 문장이
+    '어떻게 오는가'를 말하고 둘째 문장은 그 뒤에 따르는 일을 말하므로, 패널에는 첫 문장만 두고
+    두 문장 전체는 채팅·리포트 단식 인용 문단이 싣는다. 층 플래그가 꺼져 있으면 None.
+    """
+    text = _simple.stem_role_line(day_master, stem)
+    return first_sentence(text) if text else None
+
+
 def year_brief(
     day_master: Stem, ctx: v1.DayGanjiContext, simple: dict[str, Any],
     layer: dict[str, Any], brief: dict[str, Any],
@@ -134,6 +148,7 @@ def year_brief(
         ))
     return DailyFlowBrief(
         headline=first_sentence(sr.tone),
+        stem_role=stem_role_brief(day_master, year_stem),
         quip=pick_quip(sr.stem_god, "year", ctx.the_date, brief),
         chips=brief_chips(sr.stem_god, sr.branch_god, simple, brief),
         timeline=timeline,
@@ -150,6 +165,7 @@ def month_brief(
     sr = _simple.simple_reading(day_master, month_stem, month_branch, "month", simple, layer)
     return DailyFlowBrief(
         headline=sr.tone or first_sentence(layer["month_action"][sr.stem_god]),
+        stem_role=stem_role_brief(day_master, month_stem),
         quip=pick_quip(sr.stem_god, "month", ctx.the_date, brief),
         chips=brief_chips(sr.stem_god, sr.branch_god, simple, brief),
         action=layer["month_action"][sr.stem_god],

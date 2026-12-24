@@ -273,7 +273,10 @@ def test_reference_line_theme_axis_span_and_month_link() -> None:
     # 월 지평: 관할 세운 간지를 주면 이름 문장 바로 뒤에 연결 한 문장.
     linked = S.simple_reference_line("戊", "己亥", "month", simple, month, year_ganji="丙午")
     link = S.link_scoped(month["year_link"]["인성>비겁"])
-    assert f"섞인 달이에요. {link} {simple['god_scene']['겁재']['돈']}" in linked
+    # 연결 문장과 십성 장면 사이에는 운 천간 역할 문장이 선다(docs/17 §53, 2026-12-24) — 십성 장면은
+    # 십성 이름으로만 고르므로 그 천간 글자가 오는 모양은 이 문장이 싣는다.
+    role = S.stem_role_line(Stem("戊"), Stem("己"))
+    assert role and f"섞인 달이에요. {link} {role} {simple['god_scene']['겁재']['돈']}" in linked
     # 반례: 세운이 없거나 그 달의 세운이 아니면 종전 문단 그대로.
     bare = S.simple_reference_line("戊", "己亥", "month", simple, month)
     wrong = S.simple_reference_line("戊", "己亥", "month", simple, month, year_ganji="丁未")

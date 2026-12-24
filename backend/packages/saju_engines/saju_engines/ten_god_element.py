@@ -16,6 +16,10 @@
    ("亥 정재(水) ↔ 巳 정인(火): 돈·현실과 배움·문서·뒷받침 사이 · 오행으로는 水가 火를 누르는
    관계(식힌다)").
 
+4. `luck_stem_role` — 운의 천간이 그 일간에게 하는 십성 역할을 그 글자의 방식으로 적은 화면 문장
+   (일간 10 × 운 천간 10, `luck_stem_role.json`). 같은 정재도 戊 일간에게는 癸(조금씩 자주), 己
+   일간에게는 壬(굵은 줄기)이다. 오늘의 운세 패널·단식 인용 문단·오행 결 블록이 같이 쓴다.
+
 원칙:
 - 오행 특성은 십성 해석을 **대체하지 않고** 구체성을 보태는 재료다. 25칸은 해석 후보이지 길흉
   판정표가 아니다 — 유불리는 역할(용·희·기·구신)과 후보 줄이 정한다(판정 우선순위 원칙).
@@ -83,6 +87,9 @@ MAX_YEARS = 3
 #: 곁들이는 층이라 다섯 군을 모두 늘어놓지 않는다).
 MAX_GROUP_LINES = 4
 
+#: 군 줄 하나에 싣는 '그 천간이 오는 모양' 문장 수 상한(일간×운 천간 100칸, `luck_stem_role`).
+MAX_STEM_SHAPES = 2
+
 _LAYER_KO: dict[str, str] = {"daewoon": "대운", "sewoon": "세운"}
 _POS_KO: dict[str, str] = {"stem": "천간", "branch": "지지"}
 _PILLAR_KO: dict[str, str] = {"year": "연", "month": "월", "day": "일", "hour": "시"}
@@ -117,7 +124,7 @@ CHAIN_NOTE_LEGEND_HEAD = (
 )
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=16)
 def _load(name: str, dictionaries_dir: Path = _DICTS_DEFAULT) -> dict:
     """해석 사전 한 개를 읽는다(프로세스 캐시)."""
     path = dictionaries_dir / "interpretations" / name
@@ -150,6 +157,24 @@ def group_pair_texts() -> dict[frozenset[str], str]:
         frozenset(it["groups"]): it["text"]
         for it in _load("relation_ten_god_pairs.json")["items"]
     }
+
+
+@lru_cache(maxsize=1)
+def luck_stem_roles() -> dict[tuple[str, str], str]:
+    """(일간, 운 천간) → 운 천간 역할 문장(`luck_stem_role.json` — 일간 10 × 운 천간 10)."""
+    return {(it["day"], it["stem"]): it["text"] for it in _load("luck_stem_role.json")["items"]}
+
+
+def luck_stem_role(day_master: Stem | str, stem: Stem | str) -> str | None:
+    """운의 천간이 그 일간에게 하는 십성 역할을 그 글자의 방식으로 적은 문장 — 없으면 None.
+
+    한 칸은 십성의 기능(정·편 고정) + 오행의 방식 + 글자의 크기·방향을 함께 적은 것이다. 같은
+    글자도 일간에 따라 역할이 다르고(壬 = 己 일간의 정재·戊 일간의 편재), 같은 십성도 일간에 따라
+    글자가 다르다(정재 = 戊 일간의 癸·己 일간의 壬). 화면에 그대로 나가는 해요체 문장이며 좋고
+    나쁨을 가르지 않는다(서술 전용).
+    """
+    key = (str(getattr(day_master, "value", day_master)), str(getattr(stem, "value", stem)))
+    return luck_stem_roles().get(key)
 
 
 def group_element(day_element: str, group: str) -> str | None:
@@ -420,6 +445,7 @@ def element_mode_block(
 
     # 질문 기간의 대운·세운에 든 글자 → 군별 도래 자리.
     arrivals: dict[str, list[str]] = {}
+    arrival_stems: dict[str, list[str]] = {}  # 군 → 그 기간에 든 천간 글자(든 순서, 중복 없음)
     by_layer: dict[str, list] = {"sewoon": [], "daewoon": []}  # 세운에 든 군을 먼저 싣는다
     for u in luck_units(result, list(periods)) if periods else []:
         if u.layer in by_layer:
@@ -439,6 +465,8 @@ def element_mode_block(
                 arrivals.setdefault(group, []).append(
                     f"{_LAYER_KO[layer]} {u.label} {_POS_KO[pos]} {glyph}({god})"
                 )
+                if pos == "stem" and glyph not in arrival_stems.setdefault(group, []):
+                    arrival_stems[group].append(glyph)
 
     modes, labels = element_modes(), mode_labels()
     month_branch = str(result.pillars.month.branch)
@@ -471,6 +499,13 @@ def element_mode_block(
         line = f"{group} = {element} · {labels.get(group, '일하는 방식')}: {mode} · 원국: {natal}"
         if came:
             line += " · 이 기간에 드는 자리: " + "·".join(came)
+            shapes = [
+                f"{glyph} — {text}"
+                for glyph in arrival_stems.get(group, [])[:MAX_STEM_SHAPES]
+                if (text := luck_stem_role(profile.day_master, glyph))
+            ]
+            if shapes:
+                line += " · 그 천간이 오는 모양: " + " / ".join(shapes)
         lines.append(line)
         if len(lines) >= MAX_GROUP_LINES:
             break

@@ -51,6 +51,8 @@ export interface DailyFlowChip {
  */
 export interface DailyFlowBrief {
   headline: string; // 결론 한 줄
+  /** 운 천간 역할 한 줄(docs/17 §53) — 세운·월운 천간이 이 일간에게 오는 모양. 구 서버 응답은 없음. */
+  stem_role?: string | null;
   quip?: string | null; // 한마디(놀림·응원) — 날짜로 바뀐다
   chips: DailyFlowChip[];
   action?: string | null; // 월: 이번 달 할 일

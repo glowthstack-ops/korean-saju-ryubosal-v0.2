@@ -184,7 +184,10 @@ def test_brief_is_much_shorter_than_full_panel(panels) -> None:
             if key == "month_flow":  # 이번 달은 종전 일주 줄(내 일주)을 그대로 보여 준다
                 brief_len += max(len(n.note) for n in row.ilju_notes)
             full_len = _text_len(row) - _text_len(b)
-            assert brief_len <= cap, (key, row.day_stem_ko, brief_len)
+            # 운 천간 역할 줄(§53, 2026-12-24)은 30자 이내 한 문장 — 상한은 그만큼만 늘린다.
+            role_len = len(b.stem_role or "")
+            assert role_len <= 30, (key, row.day_stem_ko, b.stem_role)
+            assert brief_len <= cap + role_len, (key, row.day_stem_ko, brief_len)
             assert brief_len < full_len * 0.5, (key, row.day_stem_ko, brief_len, full_len)
 
 

@@ -429,6 +429,9 @@ class DailyFlowBrief(BaseModel):
     """
 
     headline: str  # 결론 한 줄 — 연: 단식 연 문장의 첫 문장 / 월: 쌍 결 문장
+    # 운 천간 역할 한 줄(docs/17 §53, 2026-12-24) — 세운·월운 천간이 이 일간에게 하는 십성 역할을
+    # 그 글자의 방식으로 적은 문장(일간 10 × 운 천간 10). 층 플래그가 꺼져 있으면 None.
+    stem_role: str | None = None
     quip: str | None = None  # 한마디(놀림·응원) — 날짜로 돌려 쓴다
     chips: list[DailyFlowChip] = Field(default_factory=list)  # 체감 포인트 3줄과 같은 칸
     action: str | None = None  # 월: 이번 달 할 일 한 줄 / 연: None

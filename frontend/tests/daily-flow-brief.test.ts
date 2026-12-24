@@ -116,3 +116,27 @@ describe("문장 나누기", () => {
     expect(splitSentences("")).toEqual([]);
   });
 });
+
+// 운 천간 역할 한 줄(docs/17 §53, 2026-12-24) — 같은 정재도 戊 일간에게는 癸, 己 일간에게는 壬이라
+// 결론 줄 아래 한 줄이 일간마다 다르다. 구 서버 응답(필드 없음)은 종전 그대로다.
+describe("운 천간 역할 줄", () => {
+  const ROLE = "정해진 수입이 굵은 줄기로 들어와요.";
+  it("결론 줄과 한마디 사이, 늘 보이는 영역에 나온다", () => {
+    for (const html of [
+      year({ ...yearBrief, stem_role: ROLE }, null),
+      month({ ...yearBrief, stem_role: ROLE, action: "할 일이에요." }, null),
+    ]) {
+      const { top, folded } = parts(html);
+      expect(top).toContain(ROLE);
+      expect(folded).not.toContain(ROLE);
+      expect(top.indexOf(yearBrief.headline)).toBeLessThan(top.indexOf(ROLE));
+      expect(top.indexOf(ROLE)).toBeLessThan(top.indexOf(yearBrief.quip as string));
+    }
+  });
+  it("필드가 없거나 비면 줄을 만들지 않는다", () => {
+    const base = year(yearBrief, null);
+    expect(year({ ...yearBrief, stem_role: null }, null)).toBe(base);
+    expect(year({ ...yearBrief, stem_role: "" }, null)).toBe(base);
+    expect(year({ ...yearBrief, stem_role: ROLE }, null)).not.toBe(base);
+  });
+});

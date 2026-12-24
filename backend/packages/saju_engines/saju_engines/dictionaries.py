@@ -1652,6 +1652,31 @@ class RelationTenGodPairsFile(_AliasModel):
     items: list[RelationTenGodPairItem] = Field(min_length=15, max_length=15)
 
 
+_StemChar = Literal["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
+_TenGodName = Literal[
+    "비견", "겁재", "식신", "상관", "편재", "정재", "편관", "정관", "편인", "정인",
+]
+
+
+class LuckStemRoleItem(_AliasModel):
+    """운 천간 역할 1칸 — 일간(day)에게 운의 천간(stem)이 하는 십성 역할을 그 글자의 방식으로
+    적은 화면 문장. tenGod 는 검산용(일간·천간으로 계산한 값과 같아야 한다)."""
+
+    day: _StemChar
+    stem: _StemChar
+    ten_god: _TenGodName = Field(alias="tenGod")
+    text: str = Field(min_length=20, max_length=80)
+
+
+class LuckStemRoleFile(_AliasModel):
+    """운 천간 역할 사전 (interpretations/luck_stem_role.json, 2026-12-24) — 일간 10 × 천간 10."""
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    items: list[LuckStemRoleItem] = Field(min_length=100, max_length=100)
+
+
 class SpousePalaceFourFactor(_AliasModel):
     branches: list[str] = Field(min_length=1)
     label: str
@@ -3925,6 +3950,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/element_ten_god_style.json": ElementTenGodStyleFile,
     "interpretations/element_pair_flow.json": ElementPairFlowFile,
     "interpretations/relation_ten_god_pairs.json": RelationTenGodPairsFile,
+    "interpretations/luck_stem_role.json": LuckStemRoleFile,
     "interpretations/spouse_palace_tendency.json": SpousePalaceTendencyFile,
     "interpretations/contrast_scenes.json": ContrastScenesFile,
     "interpretations/scene_bank.json": SceneBankFile,
@@ -6233,6 +6259,53 @@ def _lint_relation_ten_god_pairs(file: RelationTenGodPairsFile) -> list[str]:
     return errors
 
 
+#: 운 천간 역할 문장에 쓰지 않는 낱말 — 화면에 그대로 나가는 문장이라 오행 이름·근거 구절을 막는다
+#: (십성·운 이름은 `_FLOW_BRIEF_TERMS` 가 막는다).
+_LUCK_STEM_ROLE_BANNED: tuple[str, ...] = (
+    "木", "火", "土", "金", "水", "오행", "음양", "양간", "음간", "글자라", "기운이라",
+)
+
+
+#: 첫 문장 길이 상한 — 오늘의 운세 요약 칸에는 첫 문장만 실린다(요약 칸 분량 상한, docs/17 §40).
+_LUCK_STEM_ROLE_HEAD_MAX = 30
+
+
+def _lint_luck_stem_role(file: LuckStemRoleFile) -> list[str]:
+    """luck_stem_role.json — 일간 10 × 운 천간 10 을 한 번씩, tenGod 가 계산값과 일치, 문장과 첫
+    문장 중복 금지(같은 글자의 정·편 두 칸이 같은 문장으로 나가는 것을 막는다 — 패널은 첫 문장만
+    싣는다), 해요체 두 문장·첫 문장 30자 이내, 명리 용어·오행 이름·근거 구절·단정 어휘 금지."""
+    head = "interpretations/luck_stem_role.json"
+    errors: list[str] = []
+    keys = [(it.day, it.stem) for it in file.items]
+    expected = {(d.value, t.value) for d in Stem for t in Stem}
+    if set(keys) != expected or len(keys) != len(set(keys)):
+        errors.append(f"{head}: 일간 10 × 운 천간 10 을 한 번씩 덮어야 한다")
+    seen: dict[str, str] = {}
+    for it in file.items:
+        name = f"{it.day}←{it.stem}"
+        day, stem = Stem(it.day), Stem(it.stem)
+        want = "비견" if day == stem else ten_god(day, stem).value
+        if it.ten_god != want:
+            errors.append(f"{head}: {name} tenGod 는 {want} 여야 한다(적힌 값 {it.ten_god})")
+        # 오늘의 운세 패널은 첫 문장만 싣는다 — 첫 문장끼리도 겹치면 안 되고 두 문장이어야 한다.
+        sentences = [x for x in re.split(r"(?<=[.!?])\s+", it.text.strip()) if x]
+        if len(sentences) != 2 or not all(x.endswith("요.") for x in sentences):
+            errors.append(f"{head}: {name} 문장은 해요체 두 문장이어야 한다")
+        if len(sentences[0]) > _LUCK_STEM_ROLE_HEAD_MAX:
+            errors.append(
+                f"{head}: {name} 첫 문장 {len(sentences[0])}자 > {_LUCK_STEM_ROLE_HEAD_MAX}"
+            )
+        for key in (it.text, sentences[0]):
+            if key in seen:
+                errors.append(f"{head}: {name} 문장(또는 첫 문장)이 {seen[key]} 칸과 같다")
+            seen.setdefault(key, name)
+        for term in (*_FLOW_BRIEF_TERMS, *_LUCK_STEM_ROLE_BANNED):
+            if term in it.text:
+                errors.append(f"{head}: {name} 문장에 쓰지 않는 낱말 '{term}'")
+        errors.extend(_scene_text_errors(head, name, [("text", it.text)]))
+    return errors
+
+
 def _lint_spouse_palace_tendency(file: SpousePalaceTendencyFile) -> list[str]:
     """spouse_palace_tendency.json — 십성 절은 10십성을 빠짐없이 한 번씩, 금지 어휘 검사."""
     head = "interpretations/spouse_palace_tendency.json"
@@ -6875,6 +6948,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_element_pair_flow(parsed))
         elif isinstance(parsed, RelationTenGodPairsFile):
             errors.extend(_lint_relation_ten_god_pairs(parsed))
+        elif isinstance(parsed, LuckStemRoleFile):
+            errors.extend(_lint_luck_stem_role(parsed))
         elif isinstance(parsed, SpousePalaceTendencyFile):
             errors.extend(_lint_spouse_palace_tendency(parsed))
         elif isinstance(parsed, FlowBriefFile):

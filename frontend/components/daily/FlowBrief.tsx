@@ -20,6 +20,10 @@ export function FlowBrief({ brief, children }: { brief: DailyFlowBrief; children
   return (
     <div className="mt-3">
       <p className="text-base font-bold leading-snug text-gray-900">{brief.headline}</p>
+      {/* 운 천간 역할 한 줄(docs/17 §53) — 같은 십성이어도 일간마다 오는 글자가 달라 문장이 다르다. */}
+      {brief.stem_role && (
+        <p className="mt-1.5 text-sm leading-snug text-gray-800">{brief.stem_role}</p>
+      )}
       {brief.quip && <p className="mt-1.5 text-sm leading-snug text-amber-800">{brief.quip}</p>}
       {brief.chips.length > 0 && (
         <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
