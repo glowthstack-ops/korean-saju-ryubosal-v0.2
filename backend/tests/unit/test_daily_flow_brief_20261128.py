@@ -19,6 +19,7 @@ import pytest
 from saju_api.services import daily_fortune_service as svc
 from saju_engines import daily_flow_brief as fb
 from saju_engines import daily_ilju_fortune as v1
+from saju_engines import ilju_luck_relation as relation
 from saju_engines import simple_reading as simple_mod
 from saju_engines.dictionaries import FlowBriefFile, _lint_flow_brief
 from saju_shared_types.daily_fortune import DailyFortuneBoard
@@ -134,10 +135,16 @@ def test_year_brief_uses_existing_sentences(panels, templates) -> None:
     turn = simple["year_phase_turn"]["인성>식상"].format(month=8)
     assert b.timeline[1] == fb.first_sentence(turn) and turn.startswith(b.timeline[1])
     assert b.action is None
-    # 걸리는 것이 있는 일주만 — 己未(午未 육합)만 싣고, '해당 없음' 다섯 일주는 싣지 않는다.
+    # 걸리는 것이 있는 일주만 싣고 '해당 없음' 일주는 싣지 않는다. 관계의 발현(§53 2층, 2026-12-24)
+    # 부터 파·해도 걸리는 것으로 치고 문장은 칸의 첫 문장이다 — 己卯(卯午 파)·己丑(丑午 해)·
+    # 己未(午未 육합).
     assert [(n.ilju, n.note) for n in b.ilju_notes] == [
-        ("己未", fb.first_sentence(simple["year_ilju"]["yukhap"])),
+        (ilju, relation.relation_line(
+            Stem("己"), Branch(ilju[1]), Branch("午"), "year", with_tail=False,
+        ))
+        for ilju in ("己卯", "己丑", "己未")
     ]
+    assert all(n.note.startswith("올해는 ") and n.note.count(".") == 1 for n in b.ilju_notes)
     assert len(row.ilju_notes) == 6  # 접힌 영역에는 종전대로 6일주 전부
 
 

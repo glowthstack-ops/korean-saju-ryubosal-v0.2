@@ -1,0 +1,2545 @@
+{
+ "version": "1.0.0",
+ "note": "일주 × 운 관계의 발현(docs/17 §53, 2층) — 오늘의 운세 올해·이번 달 패널의 일주 줄. 관계 종류(충·육합·삼합·형·파·해·같은 글자) × 내 자리(일지) 십성군 × 들어오는 운 지지 십성군 × 오행 쌍으로 문장을 가른다. branch = 관계 종류 × (내 자리 오행, 운 지지 오행) × 일간 오행 225칸, samhap = 국 오행 4 × 일간 오행 5 = 20칸, stem = 일간과 운 천간의 합 10칸·충 8칸. head 의 {when} = 올해는/이번 달은, {unit} = 해예요/달이에요. 올해 패널은 head + tail, 이번 달 패널은 head 만 싣는다. seatGroup·luckGroup·group·tenGod 는 검산용(계산값과 같아야 한다). 서술 전용 — 점수·판정 불변.",
+ "reviewed": false,
+ "branch": [
+  {
+   "kind": "chung",
+   "seat": "木",
+   "luck": "金",
+   "day": "木",
+   "seatGroup": "비겁",
+   "luckGroup": "관성",
+   "head": "{when} 내 방식대로 서 있던 자리를 규칙과 윗사람이 단번에 치고 들어오는 {unit}.",
+   "tail": "버티다 꺾이기 쉬우니, 지킬 것 하나만 남기고 나머지는 먼저 내려놓으세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "木",
+   "luck": "金",
+   "day": "火",
+   "seatGroup": "인성",
+   "luckGroup": "재성",
+   "head": "{when} 내 배움과 쉼 자리를 돈 문제가 단번에 끊고 들어오는 {unit}.",
+   "tail": "하던 공부나 쉬던 흐름이 잘리기 쉬우니, 끊기면 안 되는 것부터 날짜를 정해 지키세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "木",
+   "luck": "金",
+   "day": "土",
+   "seatGroup": "관성",
+   "luckGroup": "식상",
+   "head": "{when} 내 일터 자리를 하고 싶은 말과 벌이는 일이 단번에 치고 들어오는 {unit}.",
+   "tail": "말 한마디로 자리가 흔들리기 쉬우니, 그만두겠다는 말은 다음 자리를 정한 뒤에 꺼내세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "木",
+   "luck": "金",
+   "day": "金",
+   "seatGroup": "재성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 돈과 살림 자리를 사람과 경쟁이 단번에 치고 들어오는 {unit}.",
+   "tail": "몫을 잘라 가려는 일이 생기기 쉬우니, 같이 쓰는 돈과 보증은 글로 선을 그어 두세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "木",
+   "luck": "金",
+   "day": "水",
+   "seatGroup": "식상",
+   "luckGroup": "인성",
+   "head": "{when} 내 활동 자리를 문서와 윗사람 말이 단번에 끊고 들어오는 {unit}.",
+   "tail": "하던 일이 멈춰 서기 쉬우니, 멈춘 김에 고칠 것을 고치고 다시 내놓을 날을 정하세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "火",
+   "luck": "水",
+   "day": "木",
+   "seatGroup": "식상",
+   "luckGroup": "인성",
+   "head": "{when} 내 활동 자리의 열을 생각과 쉬고 싶은 마음이 식히는 {unit}.",
+   "tail": "의욕이 꺼져 손을 놓기 쉬우니, 작게라도 꾸준히 내놓는 것 하나는 이어 가세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "火",
+   "luck": "水",
+   "day": "火",
+   "seatGroup": "비겁",
+   "luckGroup": "관성",
+   "head": "{when} 내 기세 자리를 규칙과 맡은 일이 찬물처럼 식히는 {unit}.",
+   "tail": "기가 꺾이기 쉬우니, 맞서 끓이지 말고 정해진 선 안에서 힘을 쓰세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "火",
+   "luck": "水",
+   "day": "土",
+   "seatGroup": "인성",
+   "luckGroup": "재성",
+   "head": "{when} 내 배움과 쉼 자리의 온기를 돈 걱정이 식히는 {unit}.",
+   "tail": "계산이 앞서 배움과 도움을 끊기 쉬우니, 받을 도움은 받고 돈은 따로 따지세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "火",
+   "luck": "水",
+   "day": "金",
+   "seatGroup": "관성",
+   "luckGroup": "식상",
+   "head": "{when} 내 일터 자리의 열을 하고 싶은 말이 식히는 {unit}.",
+   "tail": "일에 정이 떨어져 불만이 새기 쉬우니, 말하기 전에 원하는 조건부터 적어 보세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "火",
+   "luck": "水",
+   "day": "水",
+   "seatGroup": "재성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 돈과 살림 자리의 열기를 사람과 경쟁이 식히는 {unit}.",
+   "tail": "벌이던 일이 사람 문제로 식기 쉬우니, 돈 얘기는 정에 기대지 말고 숫자로 하세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "土",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에서 쌓아 둔 것이 뒤집히는 {unit}.",
+   "tail": "묵혀 둔 돈과 자산이 한꺼번에 움직이기 쉬우니, 옮길 것과 묶어 둘 것을 먼저 나누세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "土",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에서 벌여 둔 일이 뒤집히는 {unit}.",
+   "tail": "하던 일이 엎어지며 방향이 바뀌기 쉬우니, 끝까지 가져갈 일 하나를 먼저 정하세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "土",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 사람들 자리에서 묵은 사이가 뒤집히는 {unit}.",
+   "tail": "오래 참은 일이 터지기 쉬우니, 터지기 전에 몫과 선을 다시 정하세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "土",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에서 묵혀 둔 문서가 뒤집히는 {unit}.",
+   "tail": "집·계약·자격 일이 한꺼번에 움직이기 쉬우니, 서류부터 한곳에 모아 확인하세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "土",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에서 맡은 자리가 뒤집히는 {unit}.",
+   "tail": "자리와 역할이 바뀌기 쉬우니, 새로 맡을 것과 내려놓을 것을 먼저 정하세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "金",
+   "luck": "木",
+   "day": "木",
+   "seatGroup": "관성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 책임 자리가 들어오는 사람과 내 고집을 잘라 내는 {unit}.",
+   "tail": "원칙을 세우다 사람을 잃기 쉬우니, 자를 것과 남길 것을 미리 나눠 두세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "金",
+   "luck": "木",
+   "day": "火",
+   "seatGroup": "재성",
+   "luckGroup": "인성",
+   "head": "{when} 내 돈과 살림 자리가 들어오는 문서와 도움을 잘라 내는 {unit}.",
+   "tail": "당장의 돈 때문에 계약이나 공부를 끊기 쉬우니, 끊기 전에 잃는 것을 먼저 세어 보세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "金",
+   "luck": "木",
+   "day": "土",
+   "seatGroup": "식상",
+   "luckGroup": "관성",
+   "head": "{when} 내 말과 재주 자리가 들어오는 규칙과 윗사람을 치받는 {unit}.",
+   "tail": "할 말을 하다 자리 문제로 번지기 쉬우니, 고칠 점은 글로 정리해 한 번에 전하세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "金",
+   "luck": "木",
+   "day": "金",
+   "seatGroup": "비겁",
+   "luckGroup": "재성",
+   "head": "{when} 내 사람들 자리가 들어오는 돈을 두고 갈라서는 {unit}.",
+   "tail": "몫을 두고 사이가 베이기 쉬우니, 나눌 기준을 먼저 정하고 손을 잡으세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "金",
+   "luck": "木",
+   "day": "水",
+   "seatGroup": "인성",
+   "luckGroup": "식상",
+   "head": "{when} 내 배움과 쉼 자리가 벌이려는 일을 잘라 멈춰 세우는 {unit}.",
+   "tail": "따져 보다 시작을 놓치기 쉬우니, 고민은 기한을 두고 끝내세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "水",
+   "luck": "火",
+   "day": "木",
+   "seatGroup": "인성",
+   "luckGroup": "식상",
+   "head": "{when} 내 배움과 쉼 자리가 들어오는 활동과 말에 찬물을 끼얹는 {unit}.",
+   "tail": "생각이 많아 벌인 일을 접기 쉬우니, 접기 전에 작게라도 한 번은 내놓아 보세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "水",
+   "luck": "火",
+   "day": "火",
+   "seatGroup": "관성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 일터 자리가 들어오는 사람과 경쟁을 식혀 누르는 {unit}.",
+   "tail": "맡은 자리를 지키다 사람과 맞서기 쉬우니, 일의 선과 사람의 정을 나눠 다루세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "水",
+   "luck": "火",
+   "day": "土",
+   "seatGroup": "재성",
+   "luckGroup": "인성",
+   "head": "{when} 내 돈과 살림 자리가 들어오는 문서와 도움을 식혀 밀어내는 {unit}.",
+   "tail": "돈 계산 때문에 계약·공부·윗사람 일을 접기 쉬우니, 돈을 지키려다 받을 도움까지 끊지는 마세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "水",
+   "luck": "火",
+   "day": "金",
+   "seatGroup": "식상",
+   "luckGroup": "관성",
+   "head": "{when} 내 말과 재주 자리가 들어오는 규칙과 윗사람에게 찬물을 끼얹는 {unit}.",
+   "tail": "할 말이 직장·규칙과 부딪치기 쉬우니, 옳은 말도 때와 자리를 골라서 하세요."
+  },
+  {
+   "kind": "chung",
+   "seat": "水",
+   "luck": "火",
+   "day": "水",
+   "seatGroup": "비겁",
+   "luckGroup": "재성",
+   "head": "{when} 내 사람들 자리가 들어오는 돈을 두고 식어 버리는 {unit}.",
+   "tail": "가까운 사람과 몫을 두고 부딪치기 쉬우니, 같이 쓰는 돈부터 몫을 나눠 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "비겁",
+   "luckGroup": "재성",
+   "head": "{when} 내 방식대로 서 있는 자리가 들어온 돈과 일거리를 꽉 붙드는 {unit}.",
+   "tail": "쥔 것을 놓지 못해 묶이기 쉬우니, 얼마까지 맡을지 한도를 먼저 정하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "인성",
+   "luckGroup": "식상",
+   "head": "{when} 내 배움과 쉼 자리가 벌이려는 일을 붙들어 다듬게 되는 {unit}.",
+   "tail": "준비가 길어져 내놓는 날이 밀리기 쉬우니, 다듬는 기한을 정해 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "관성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 일터 자리가 들어온 사람들을 붙들어 한 팀으로 묶는 {unit}.",
+   "tail": "사람을 책임지는 일이 늘기 쉬우니, 맡길 일과 내가 질 일을 나눠 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "재성",
+   "luckGroup": "인성",
+   "head": "{when} 내 돈과 살림 자리가 들어온 문서와 계약을 붙드는 {unit}.",
+   "tail": "돈이 계약에 묶이기 쉬우니, 기간과 해지 조건을 먼저 읽어 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "식상",
+   "luckGroup": "관성",
+   "head": "{when} 내 활동 자리가 들어온 책임과 규칙을 붙들어 내 일로 만드는 {unit}.",
+   "tail": "하고 싶은 일이 맡은 일이 되어 묶이기 쉬우니, 범위를 정하고 받으세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "水",
+   "day": "木",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 방식대로 서 있는 자리에 도움과 배움이 스며들어 붙는 {unit}.",
+   "tail": "기댈 곳이 생겨 힘이 붙지만 느슨해지기도 쉬우니, 받은 것으로 할 일을 정하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "水",
+   "day": "火",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리에 일터의 뒷받침이 스며들어 붙는 {unit}.",
+   "tail": "자격과 추천으로 길이 열리기 쉬우니, 필요한 서류를 미리 갖춰 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "水",
+   "day": "土",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리에 돈과 지원이 스며들어 자리를 키우는 {unit}.",
+   "tail": "예산이 붙는 만큼 책임도 자라기 쉬우니, 받는 것과 맡는 것을 같이 적어 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "水",
+   "day": "金",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리에 해 온 일이 스며들어 수입으로 붙는 {unit}.",
+   "tail": "꾸준히 한 일이 돈이 되기 쉬우니, 끊지 말고 같은 일을 이어 가세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "木",
+   "luck": "水",
+   "day": "水",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리에 사람들의 힘이 스며들어 일이 자라는 {unit}.",
+   "tail": "같이 하자는 사람이 붙기 쉬우니, 몫과 역할을 정한 뒤에 손을 잡으세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리가 들어온 돈 일을 덥혀 수입으로 굳히는 {unit}.",
+   "tail": "해 온 일이 자리를 잡기 쉬우니, 값과 조건을 이때 분명히 정해 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 기세 자리가 벌이려는 일에 열을 실어 붙는 {unit}.",
+   "tail": "힘을 쏟는 만큼 일이 굳어지기 쉬우니, 한 가지에 열을 모으세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리가 들어온 사람들을 품어 붙는 {unit}.",
+   "tail": "챙겨 줄 사람이 늘기 쉬우니, 내 쉴 시간부터 먼저 떼어 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리가 문서와 자격을 덥혀 굳히는 {unit}.",
+   "tail": "맡은 일이 자격과 계약으로 남기 쉬우니, 기록과 증빙을 챙겨 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리가 일터 일에 돈을 대며 붙는 {unit}.",
+   "tail": "들인 돈이 자리로 돌아오기 쉽지만 묶이기도 하니, 넣을 한도를 정하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "金",
+   "day": "木",
+   "seatGroup": "식상",
+   "luckGroup": "관성",
+   "head": "{when} 내 활동 자리가 들어온 규칙과 책임을 달구어 붙드는 {unit}.",
+   "tail": "하던 일이 정식 업무로 묶이기 쉬우니, 재량이 어디까지인지 먼저 확인하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "金",
+   "day": "火",
+   "seatGroup": "비겁",
+   "luckGroup": "재성",
+   "head": "{when} 내 기세 자리가 들어온 돈과 일거리를 달구어 붙드는 {unit}.",
+   "tail": "욕심이 붙어 놓지 못하기 쉬우니, 손댈 것과 지나칠 것을 먼저 가르세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "金",
+   "day": "土",
+   "seatGroup": "인성",
+   "luckGroup": "식상",
+   "head": "{when} 내 배움과 쉼 자리가 벌이려는 일을 달구어 다시 고치는 {unit}.",
+   "tail": "고치고 또 고치다 묶이기 쉬우니, 이만하면 됐다는 선을 정해 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "金",
+   "day": "金",
+   "seatGroup": "관성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 일터 자리가 들어온 사람들을 달구어 한 줄로 세우는 {unit}.",
+   "tail": "기준을 세우다 사이가 뜨거워지기 쉬우니, 규칙은 먼저 알리고 적용하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "火",
+   "luck": "金",
+   "day": "水",
+   "seatGroup": "재성",
+   "luckGroup": "인성",
+   "head": "{when} 내 돈과 살림 자리가 들어온 문서와 계약을 달구어 붙드는 {unit}.",
+   "tail": "돈이 걸린 계약이 묶이기 쉬우니, 서명 전에 숫자를 한 번 더 맞춰 보세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "木",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 돈과 살림 자리에 사람이 뿌리를 내리고 들어앉는 {unit}.",
+   "tail": "같이 쓰는 돈이 생기기 쉬우니, 처음부터 몫을 적어 두고 시작하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "木",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "인성",
+   "head": "{when} 내 활동 자리에 배움과 문서가 뿌리를 내리고 들어앉는 {unit}.",
+   "tail": "하던 일에 틀이 잡히기 쉽지만 속도는 느려지니, 서두르지 말고 기초를 다지세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "木",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "관성",
+   "head": "{when} 내 사람들 자리에 맡을 일과 규칙이 뿌리를 내리고 들어앉는 {unit}.",
+   "tail": "맡은 자리가 오래 가기 쉬우니, 감당할 수 있는 일인지 먼저 따져 보세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "木",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "재성",
+   "head": "{when} 내 배움과 쉼 자리에 돈 문제가 뿌리를 내리고 들어앉는 {unit}.",
+   "tail": "쉬는 자리에 일이 따라붙기 쉬우니, 돈 얘기는 시간을 정해 두고 하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "木",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "식상",
+   "head": "{when} 내 일터 자리에 새로 벌이는 일이 뿌리를 내리고 들어앉는 {unit}.",
+   "tail": "맡은 일에 새 일이 얹혀 묶이기 쉬우니, 둘 중 먼저 할 것을 정하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "火",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리에 해 온 일이 따뜻하게 붙어 굳는 {unit}.",
+   "tail": "벌이가 자리를 잡기 쉬우니, 이때 고정 수입으로 만들 길을 찾아보세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "火",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리에 사람들의 열기가 붙어 일이 굳는 {unit}.",
+   "tail": "함께할 사람이 붙기 쉬우니, 누가 무엇을 맡을지부터 정하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "火",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 사람들 자리에 따뜻한 도움이 붙어 힘이 굳는 {unit}.",
+   "tail": "받쳐 주는 사람이 생기기 쉬우니, 고마운 마음은 말로 바로 전하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "火",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리에 일터의 인정이 붙어 굳는 {unit}.",
+   "tail": "자격과 평판이 쌓이기 쉬우니, 받은 인정을 기록으로 남겨 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "火",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리에 돈과 지원이 붙어 자리가 굳는 {unit}.",
+   "tail": "지원이 붙어 자리가 단단해지기 쉬우니, 그만큼 늘어날 책임도 미리 살피세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "金",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리가 일터 일을 받쳐 다듬어 주는 {unit}.",
+   "tail": "들인 돈이 자리와 신용으로 돌아오기 쉬우니, 쓸 곳을 골라서 쓰세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "金",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리가 들어온 돈 일을 다듬어 값으로 만드는 {unit}.",
+   "tail": "손본 만큼 값이 오르기 쉬우니, 끝마무리에 공을 들이세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "金",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 사람들 자리가 벌이려는 일을 받쳐 다듬어 주는 {unit}.",
+   "tail": "같이 만든 것이 모양을 갖추기 쉬우니, 공을 나눌 기준도 같이 정하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "金",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리가 들어온 사람들을 받쳐 다듬어 주는 {unit}.",
+   "tail": "가르치고 챙기는 일이 늘기 쉬우니, 내 공부 시간을 먼저 지키세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "金",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리가 문서와 자격을 다듬어 내는 {unit}.",
+   "tail": "맡은 일이 서류와 성과로 정리되기 쉬우니, 마감과 형식을 먼저 맞추세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "水",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "인성",
+   "head": "{when} 내 돈과 살림 자리가 들어온 문서와 계약을 가두어 붙드는 {unit}.",
+   "tail": "돈이 한 계약에 오래 묶이기 쉬우니, 중간에 꺼낼 수 있는지 확인하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "水",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "관성",
+   "head": "{when} 내 활동 자리가 들어온 책임을 가두어 내 일로 붙드는 {unit}.",
+   "tail": "맡은 일을 혼자 끌어안기 쉬우니, 나눌 수 있는 일은 나눠 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "水",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "재성",
+   "head": "{when} 내 사람들 자리가 들어온 돈을 가두어 붙드는 {unit}.",
+   "tail": "모은 돈을 여럿이 붙들기 쉬우니, 누구 돈인지 먼저 갈라 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "水",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "식상",
+   "head": "{when} 내 배움과 쉼 자리가 벌이려는 일을 가두어 묵히는 {unit}.",
+   "tail": "생각만 하다 묵히기 쉬우니, 작게라도 바깥에 한 번 내보이세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "土",
+   "luck": "水",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 일터 자리가 들어온 사람들을 가두어 붙드는 {unit}.",
+   "tail": "사람을 붙잡아 두려다 답답해지기 쉬우니, 맡긴 일은 믿고 맡기세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "火",
+   "day": "木",
+   "seatGroup": "관성",
+   "luckGroup": "식상",
+   "head": "{when} 내 일터 자리를 벌이는 일과 하고 싶은 말이 달구며 붙드는 {unit}.",
+   "tail": "새 일이 맡은 일에 달라붙기 쉬우니, 하겠다는 말은 범위를 정하고 하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "火",
+   "day": "火",
+   "seatGroup": "재성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 돈과 살림 자리를 사람들이 달구며 붙드는 {unit}.",
+   "tail": "같이 벌자는 말에 돈이 묶이기 쉬우니, 넣는 돈과 빼는 날을 글로 남기세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "火",
+   "day": "土",
+   "seatGroup": "식상",
+   "luckGroup": "인성",
+   "head": "{when} 내 활동 자리를 문서와 윗사람 말이 달구며 붙드는 {unit}.",
+   "tail": "하던 일이 격식에 묶이기 쉬우니, 꼭 지킬 형식만 추려서 따르세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "火",
+   "day": "金",
+   "seatGroup": "비겁",
+   "luckGroup": "관성",
+   "head": "{when} 내 사람들 자리를 맡을 일과 규칙이 달구며 붙드는 {unit}.",
+   "tail": "단련되는 만큼 묶이기 쉬우니, 버틸 기간을 정해 두고 받으세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "火",
+   "day": "水",
+   "seatGroup": "인성",
+   "luckGroup": "재성",
+   "head": "{when} 내 배움과 쉼 자리를 돈 문제가 달구며 붙드는 {unit}.",
+   "tail": "쉬는 중에도 돈 생각에 매이기 쉬우니, 따질 날을 따로 정해 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리를 돈과 지원이 받쳐 주며 붙는 {unit}.",
+   "tail": "뒤가 든든해져 자리가 서기 쉬우니, 받은 지원은 어디에 쓸지 먼저 정하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리를 해 온 일이 받쳐 주며 붙는 {unit}.",
+   "tail": "쌓아 온 일이 수입으로 받쳐 주기 쉬우니, 잘되는 일 하나를 더 키우세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리를 사람들이 받쳐 주며 붙는 {unit}.",
+   "tail": "밀어 주는 사람이 생기기 쉬우니, 도움받은 만큼 결과로 돌려주세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 사람들 자리를 묵직한 도움이 받쳐 주며 붙는 {unit}.",
+   "tail": "기댈 곳이 생겨 든든해지기 쉬우니, 그 힘으로 미루던 일을 시작하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "金",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리를 일터가 받쳐 주며 붙는 {unit}.",
+   "tail": "배울 기회와 자격 지원이 오기 쉬우니, 신청할 것은 먼저 챙겨 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "木",
+   "day": "木",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리가 들어온 사람들에게 힘을 대 주며 붙는 {unit}.",
+   "tail": "아는 것을 나눠 주다 내 것이 마르기 쉬우니, 줄 것과 아낄 것을 가르세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "木",
+   "day": "火",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리가 문서와 자격에 힘을 대 주며 붙는 {unit}.",
+   "tail": "맡은 일이 배움으로 이어지기 쉬우니, 일하며 딸 수 있는 자격을 찾아보세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "木",
+   "day": "土",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리가 일터 일에 돈을 대 주며 붙는 {unit}.",
+   "tail": "일에 들이는 돈이 늘기 쉬우니, 돌려받을 수 있는 것인지 먼저 따지세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "木",
+   "day": "金",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리가 들어온 돈 일을 키워 주며 붙는 {unit}.",
+   "tail": "하는 일이 돈으로 자라기 쉬우니, 길게 키울 거래처 하나를 잡으세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "木",
+   "day": "水",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 사람들 자리가 벌이려는 일에 힘을 대 주며 붙는 {unit}.",
+   "tail": "같이 키우는 일이 생기기 쉬우니, 어디까지 도울지 미리 말해 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "인성",
+   "luckGroup": "재성",
+   "head": "{when} 내 배움과 쉼 자리를 돈 문제가 가두며 붙드는 {unit}.",
+   "tail": "돈 때문에 쉬지도 배우지도 못하고 묶이기 쉬우니, 쉬는 날은 지켜 두세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "관성",
+   "luckGroup": "식상",
+   "head": "{when} 내 일터 자리를 벌이는 일과 하고 싶은 말이 가두며 붙드는 {unit}.",
+   "tail": "벌여 놓은 일에 자리가 묶이기 쉬우니, 새 일은 하나만 받으세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "재성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 돈과 살림 자리를 사람들이 가두며 붙드는 {unit}.",
+   "tail": "돈이 사람 사이에 묶여 꺼내기 어렵기 쉬우니, 빌려줄 돈은 받을 날을 정하세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "식상",
+   "luckGroup": "인성",
+   "head": "{when} 내 활동 자리를 문서와 윗사람 말이 가두며 붙드는 {unit}.",
+   "tail": "허락을 기다리다 일이 고이기 쉬우니, 물어볼 것은 한 번에 모아 물으세요."
+  },
+  {
+   "kind": "yukhap",
+   "seat": "水",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "비겁",
+   "luckGroup": "관성",
+   "head": "{when} 내 사람들 자리를 맡을 일과 규칙이 가두며 붙드는 {unit}.",
+   "tail": "틀 안에 묶여 답답해지기 쉬우니, 그 안에서 할 수 있는 일부터 정하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "火",
+   "day": "木",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 힘을 실어 준 일에서 도리어 시달리는 {unit}.",
+   "tail": "밀어 준 만큼 요구가 늘기 쉬우니, 해 줄 수 있는 범위를 먼저 말해 두세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "火",
+   "day": "火",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리에서 챙겨 준 사람에게 도리어 시달리는 {unit}.",
+   "tail": "베푼 일로 말이 나기 쉬우니, 도움은 조건을 정하고 주세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "火",
+   "day": "土",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리에서 문서와 절차를 두고 조율할 일이 늘어나는 {unit}.",
+   "tail": "서류 문제로 책임을 다투기 쉬우니, 주고받은 내용은 기록으로 남기세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "火",
+   "day": "金",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리에서 일터에 들인 돈을 두고 조율할 일이 늘어나는 {unit}.",
+   "tail": "비용을 누가 지느냐로 마찰이 나기 쉬우니, 쓰기 전에 승인을 받아 두세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "火",
+   "day": "水",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리에서 해 준 일의 값을 두고 조율할 일이 늘어나는 {unit}.",
+   "tail": "대가를 두고 말이 길어지기 쉬우니, 값과 범위를 글로 정하고 시작하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "水",
+   "day": "木",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 방식대로 서 있는 자리에 도움이 지나쳐 간섭이 되는 {unit}.",
+   "tail": "고마운 말도 잔소리로 들리기 쉬우니, 받을 것과 사양할 것을 정중히 가르세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "水",
+   "day": "火",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리에 일터의 요구가 선을 넘어 들어오는 {unit}.",
+   "tail": "쉬는 시간까지 일이 따라붙기 쉬우니, 연락받는 시간을 정해 두세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "水",
+   "day": "土",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리에서 돈과 대우를 두고 예의가 상하는 {unit}.",
+   "tail": "조건 얘기에 감정이 섞이기 쉬우니, 요구는 숫자로 차분히 전하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "水",
+   "day": "金",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리에서 벌인 일의 뒷감당을 두고 조율할 일이 늘어나는 {unit}.",
+   "tail": "일이 번 것보다 손을 더 타기 쉬우니, 손 가는 일은 값을 다시 매기세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "木",
+   "luck": "水",
+   "day": "水",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리에 가까운 사람이 선을 넘어 끼어드는 {unit}.",
+   "tail": "편한 사이라 말이 거칠어지기 쉬우니, 일에서는 존대와 순서를 지키세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "木",
+   "day": "木",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리에서 밀어 주던 사람과 조율할 일이 늘어나는 {unit}.",
+   "tail": "도움에 조건이 붙기 쉬우니, 받은 것과 돌려줄 것을 분명히 하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "木",
+   "day": "火",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 기세 자리에서 받쳐 주던 사람과 조율할 일이 늘어나는 {unit}.",
+   "tail": "받은 도움이 빚처럼 느껴지기 쉬우니, 고마움과 내 결정은 따로 두세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "木",
+   "day": "土",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리에서 일터의 지원을 두고 조율할 일이 늘어나는 {unit}.",
+   "tail": "지원에 의무가 따라오기 쉬우니, 받기 전에 조건을 읽어 보세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "木",
+   "day": "金",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리에서 받는 돈과 지원을 두고 조율할 일이 늘어나는 {unit}.",
+   "tail": "예산을 준 쪽의 간섭이 늘기 쉬우니, 보고할 것과 맡아 할 것을 정하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "木",
+   "day": "水",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리에서 벌이는 일에 드는 돈을 두고 조율할 일이 늘어나는 {unit}.",
+   "tail": "일이 돈을 먼저 쓰기 쉬우니, 쓸 순서를 정하고 하나씩 집행하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "火",
+   "day": "木",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에서 스스로 달아올라 일을 벌이는 {unit}.",
+   "tail": "말과 일이 앞서 나가 수습이 늘기 쉬우니, 하루 묵힌 뒤에 내놓으세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "火",
+   "day": "火",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 기세 자리에서 스스로 달아올라 나를 볶는 {unit}.",
+   "tail": "지기 싫은 마음에 무리하기 쉬우니, 쉬는 시간을 일정에 먼저 넣으세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "火",
+   "day": "土",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에서 생각이 달아올라 잠을 놓치는 {unit}.",
+   "tail": "이것저것 알아보다 머리가 과열되기 쉬우니, 밤에는 화면을 멀리하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "火",
+   "day": "金",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에서 평판을 의식해 스스로 조이는 {unit}.",
+   "tail": "남 눈에 맞추다 몸이 먼저 지치기 쉬우니, 꼭 해야 할 일만 추리세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "火",
+   "luck": "火",
+   "day": "水",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에서 욕심이 달아올라 씀씀이가 커지는 {unit}.",
+   "tail": "기분에 따라 결제하기 쉬우니, 큰돈은 하루 지나서 쓰세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "土",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에서 묵은 돈 문제가 서로 얽히는 {unit}.",
+   "tail": "정산과 명의가 꼬이기 쉬우니, 오래된 것부터 하나씩 정리하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "土",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에서 벌여 둔 일들이 서로 얽히는 {unit}.",
+   "tail": "일끼리 발목을 잡기 쉬우니, 순서를 정하고 겹친 일은 덜어 내세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "土",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 사람들 자리에서 묵은 감정이 서로 얽히는 {unit}.",
+   "tail": "버티다 사이가 굳기 쉬우니, 먼저 한 발 물러나 말을 꺼내세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "土",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에서 묵은 문서와 약속이 서로 얽히는 {unit}.",
+   "tail": "미뤄 둔 서류가 한꺼번에 걸리기 쉬우니, 기한 있는 것부터 처리하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "土",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에서 맡은 책임들이 서로 얽히는 {unit}.",
+   "tail": "이 일 저 일에 묶여 몸이 눌리기 쉬우니, 일정을 줄이고 건강검진을 챙기세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "金",
+   "luck": "金",
+   "day": "木",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에서 기준을 스스로 높여 나를 조이는 {unit}.",
+   "tail": "작은 흠에 매여 지치기 쉬우니, 넘어갈 것은 넘어가는 선을 정하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "金",
+   "luck": "金",
+   "day": "火",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에서 따지고 또 따져 나를 조이는 {unit}.",
+   "tail": "계산에 매여 마음이 상하기 쉬우니, 정산은 한 번에 끝내고 덮으세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "金",
+   "luck": "金",
+   "day": "土",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에서 다듬고 또 다듬어 나를 조이는 {unit}.",
+   "tail": "완벽하게 하려다 손을 놓기 쉬우니, 이만하면 됐다는 선에서 내놓으세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "金",
+   "luck": "金",
+   "day": "金",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 사람들 자리에서 스스로 날을 세워 사이가 베이는 {unit}.",
+   "tail": "옳은 말이 상처가 되기 쉬우니, 지적은 한 가지만 부드럽게 하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "金",
+   "luck": "金",
+   "day": "水",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에서 스스로 따지고 들어 쉬지 못하는 {unit}.",
+   "tail": "분석만 하다 진이 빠지기 쉬우니, 생각을 멈추는 시간을 정해 두세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "木",
+   "day": "木",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리에 기대 오는 사람이 선을 넘는 {unit}.",
+   "tail": "봐주다 버릇이 되기 쉬우니, 도울 것과 스스로 하게 둘 것을 가르세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "木",
+   "day": "火",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리에서 문서와 절차를 두고 예의가 상하는 {unit}.",
+   "tail": "결재와 형식을 두고 감정이 상하기 쉬우니, 절차는 순서대로 밟으세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "木",
+   "day": "土",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리에 일터의 요구가 선을 넘어 들어오는 {unit}.",
+   "tail": "내 돈으로 일을 메우기 쉬우니, 개인 돈과 일의 돈을 섞지 마세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "木",
+   "day": "金",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리에서 돈 얘기로 예의가 상하는 {unit}.",
+   "tail": "값을 깎자는 말에 마음이 상하기 쉬우니, 기준 값을 미리 정해 두세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "木",
+   "day": "水",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 사람들 자리에서 벌인 일을 두고 말이 거칠어지는 {unit}.",
+   "tail": "편한 사이라 선을 넘기 쉬우니, 일 얘기는 감정이 식은 뒤에 하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "水",
+   "day": "木",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에서 생각이 깊어져 스스로 가라앉는 {unit}.",
+   "tail": "혼자 곱씹다 기운이 빠지기 쉬우니, 몸을 움직이는 시간을 먼저 정하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "水",
+   "day": "火",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에서 눈치를 살피다 스스로 지치는 {unit}.",
+   "tail": "이쪽저쪽 맞추다 결정을 놓치기 쉬우니, 기준 하나를 정하고 따르세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "水",
+   "day": "土",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에서 돈 걱정이 꼬리를 무는 {unit}.",
+   "tail": "걱정만 하다 손을 못 쓰기 쉬우니, 숫자를 적어 놓고 하나씩 정리하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "水",
+   "day": "金",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에서 말을 삼키다 속에 쌓이는 {unit}.",
+   "tail": "참다가 엉뚱한 데서 새기 쉬우니, 할 말은 짧게 그때 하세요."
+  },
+  {
+   "kind": "hyeong",
+   "seat": "水",
+   "luck": "水",
+   "day": "水",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 사람들 자리에서 서로 속을 감추다 멀어지는 {unit}.",
+   "tail": "짐작으로 오해가 쌓이기 쉬우니, 궁금한 것은 직접 물어보세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "木",
+   "luck": "火",
+   "day": "木",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 힘을 실어 주던 일에서 손발이 어긋나는 {unit}.",
+   "tail": "밀어 주던 일이 뜻대로 안 풀려 틈이 생기기 쉬우니, 맡길 일과 내가 할 일을 다시 나누세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "木",
+   "luck": "火",
+   "day": "火",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리에서 챙겨 주던 사람과 틈이 생기는 {unit}.",
+   "tail": "도와준 만큼 돌아오지 않아 서운하기 쉬우니, 해 줄 수 있는 선을 먼저 말해 두세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "木",
+   "luck": "火",
+   "day": "土",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리에서 받쳐 주던 문서와 약속이 어긋나는 {unit}.",
+   "tail": "믿고 넘긴 서류에서 구멍이 나기 쉬우니, 결재와 계약은 한 번 더 읽고 넘기세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "木",
+   "luck": "火",
+   "day": "金",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리에서 일터에 들이던 돈이 어긋나는 {unit}.",
+   "tail": "들인 만큼 인정으로 돌아오지 않기 쉬우니, 비용과 보상을 미리 적어 두고 맡으세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "木",
+   "luck": "火",
+   "day": "水",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리에서 해 온 일과 받는 돈 사이에 틈이 생기는 {unit}.",
+   "tail": "일한 만큼 정산이 안 맞기 쉬우니, 값과 기한을 먼저 정하고 시작하세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "火",
+   "luck": "木",
+   "day": "木",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리를 밀어 주던 사람과 손발이 어긋나는 {unit}.",
+   "tail": "같이 하던 일에 금이 가기 쉬우니, 역할과 몫을 다시 맞춘 뒤에 이어 가세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "火",
+   "luck": "木",
+   "day": "火",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 기세 자리를 받쳐 주던 도움에 틈이 생기는 {unit}.",
+   "tail": "기대던 곳이 예전 같지 않기 쉬우니, 혼자서도 굴러가게 준비해 두세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "火",
+   "luck": "木",
+   "day": "土",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리에 일터 일이 끼어들어 어긋나는 {unit}.",
+   "tail": "일 때문에 공부와 휴식이 깨지기 쉬우니, 쉬는 날과 배우는 시간을 먼저 못 박아 두세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "火",
+   "luck": "木",
+   "day": "金",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리를 받치던 돈과 조건이 어긋나는 {unit}.",
+   "tail": "약속받은 대우가 달라지기 쉬우니, 조건은 말이 아니라 글로 다시 확인하세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "火",
+   "luck": "木",
+   "day": "水",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리로 이어지던 일거리에 틈이 생기는 {unit}.",
+   "tail": "하던 일이 수입으로 안 이어지기 쉬우니, 돈 되는 일과 아닌 일을 갈라 보세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "土",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에서 쌓아 둔 것에 금이 가는 {unit}.",
+   "tail": "작은 지출과 수리가 이어지기 쉬우니, 새는 곳부터 찾아 막으세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "土",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에서 해 오던 방식에 금이 가는 {unit}.",
+   "tail": "익숙한 방식이 안 먹히기 쉬우니, 하나만 바꿔서 다시 해 보세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "土",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 사람들 자리에서 오래된 사이에 금이 가는 {unit}.",
+   "tail": "사소한 일로 틈이 벌어지기 쉬우니, 쌓아 두지 말고 그때그때 풀고 가세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "土",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에서 믿던 것에 금이 가는 {unit}.",
+   "tail": "알던 것이 틀렸다고 드러나기 쉬우니, 고집하지 말고 새로 확인하세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "土",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에서 맡아 온 일에 금이 가는 {unit}.",
+   "tail": "작은 빈틈이 책임 문제로 커지기 쉬우니, 보고와 기록을 빠뜨리지 마세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "金",
+   "luck": "水",
+   "day": "木",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리에서 넘겨준 문서와 결재가 새는 {unit}.",
+   "tail": "맡긴 일이 다르게 처리되기 쉬우니, 넘기기 전에 범위를 분명히 적어 주세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "金",
+   "luck": "水",
+   "day": "火",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리에서 일터로 나가는 돈이 새는 {unit}.",
+   "tail": "일 때문에 쓰는 돈이 조금씩 불어나기 쉬우니, 영수증부터 모아 두세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "金",
+   "luck": "水",
+   "day": "土",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리에서 해 준 일의 값이 새는 {unit}.",
+   "tail": "해 주고도 제값을 못 받기 쉬우니, 덤으로 해 주는 일의 선을 정하세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "金",
+   "luck": "水",
+   "day": "金",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 사람들 자리에서 힘을 보태던 일이 새는 {unit}.",
+   "tail": "같이 벌인 일에서 공이 흩어지기 쉬우니, 누가 무엇을 했는지 남겨 두세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "金",
+   "luck": "水",
+   "day": "水",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리에서 사람에게 내준 것이 새는 {unit}.",
+   "tail": "알려 준 것과 빌려준 것이 돌아오지 않기 쉬우니, 줄 것과 지킬 것을 가려 두세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "水",
+   "luck": "金",
+   "day": "木",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리로 오던 일터의 뒷받침이 새는 {unit}.",
+   "tail": "믿던 지원이 줄기 쉬우니, 회사 밖에서 받을 수 있는 도움도 알아 두세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "水",
+   "luck": "金",
+   "day": "火",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리로 들어오던 돈과 지원이 새는 {unit}.",
+   "tail": "예산과 대우가 깎이기 쉬우니, 꼭 필요한 것부터 순서를 정해 요청하세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "水",
+   "luck": "金",
+   "day": "土",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리로 이어지던 벌이가 새는 {unit}.",
+   "tail": "일은 하는데 손에 남는 것이 줄기 쉬우니, 수수료와 비용부터 따져 보세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "水",
+   "luck": "金",
+   "day": "金",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리로 오던 사람들의 도움이 새는 {unit}.",
+   "tail": "손을 보태던 사람이 빠지기 쉬우니, 혼자 할 수 있는 크기로 일을 줄이세요."
+  },
+  {
+   "kind": "pa",
+   "seat": "水",
+   "luck": "金",
+   "day": "水",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 사람들 자리로 오던 도움과 정보가 새는 {unit}.",
+   "tail": "믿던 소식이 어긋나기 쉬우니, 들은 말은 한 번 더 확인하고 움직이세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "木",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "비겁",
+   "luckGroup": "재성",
+   "head": "{when} 내 방식을 지키려다 들어온 돈과 일거리를 은근히 밀어내는 {unit}.",
+   "tail": "고집 때문에 실속을 놓치기 쉬우니, 싫어도 조건은 끝까지 들어 보세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "木",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "인성",
+   "luckGroup": "식상",
+   "head": "{when} 내 배움과 쉼 자리가 벌이려는 일을 은근히 가로막는 {unit}.",
+   "tail": "미루는 마음이 일을 식히기 쉬우니, 작게 시작할 날을 하나 잡으세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "木",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "관성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 일터 자리가 가까운 사람들을 은근히 밀어내는 {unit}.",
+   "tail": "일을 앞세우다 서운함을 사기 쉬우니, 고맙다는 말을 먼저 챙기세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "木",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "재성",
+   "luckGroup": "인성",
+   "head": "{when} 내 돈과 살림 자리가 문서와 도움을 은근히 밀어내는 {unit}.",
+   "tail": "돈 아끼려다 필요한 절차를 건너뛰기 쉬우니, 써야 할 비용은 쓰세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "木",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "식상",
+   "luckGroup": "관성",
+   "head": "{when} 내 활동 자리가 맡을 일과 규칙을 은근히 밀어내는 {unit}.",
+   "tail": "하기 싫은 티가 나 눈 밖에 나기 쉬우니, 맡은 일은 기한 안에 끝내세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "火",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리에서 해 주고도 값을 못 받아 속이 상하는 {unit}.",
+   "tail": "좋은 마음으로 해 준 일이 당연해지기 쉬우니, 값은 처음에 말하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "火",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 기세 자리에서 힘을 쏟고도 일이 더뎌 속이 상하는 {unit}.",
+   "tail": "애쓴 만큼 안 나와 조급해지기 쉬우니, 기한을 넉넉히 다시 잡으세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "火",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리에서 챙겨 주고도 서운한 말을 듣는 {unit}.",
+   "tail": "해 준 것이 당연해지기 쉬우니, 못 해 줄 때는 미리 말해 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "火",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리에서 문서에 공을 들이고도 인정이 더딘 {unit}.",
+   "tail": "한 일이 서류에 묻히기 쉬우니, 내가 한 부분을 따로 적어 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "火",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리에서 일터에 돈을 들이고도 속이 상하는 {unit}.",
+   "tail": "들인 돈이 알아주지 않고 묻히기 쉬우니, 쓴 내역을 남겨 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "木",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 돈과 살림 자리를 가까운 사람이 은근히 파고드는 {unit}.",
+   "tail": "작은 부탁이 쌓여 돈이 새기 쉬우니, 빌려줄 수 있는 선을 정해 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "木",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "인성",
+   "head": "{when} 내 활동 자리를 걱정과 잔소리가 은근히 파고드는 {unit}.",
+   "tail": "말리는 말에 손이 묶이기 쉬우니, 들을 말만 골라 듣고 하던 일을 이으세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "木",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "관성",
+   "head": "{when} 내 사람들 자리를 맡을 일과 눈치가 은근히 파고드는 {unit}.",
+   "tail": "모르는 사이 책임을 떠안기 쉬우니, 내 일이 아닌 것은 그 자리에서 가르세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "木",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "재성",
+   "head": "{when} 내 배움과 쉼 자리를 돈 걱정이 은근히 파고드는 {unit}.",
+   "tail": "쉬어도 쉰 것 같지 않기 쉬우니, 돈 생각은 정한 날에만 하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "木",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "식상",
+   "head": "{when} 내 일터 자리를 뒷말과 불만이 은근히 파고드는 {unit}.",
+   "tail": "무심코 한 말이 자리 문제로 돌아오기 쉬우니, 불만은 당사자에게 직접 말하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "火",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리에 벌인 일이 보태려다 도리어 손이 가는 {unit}.",
+   "tail": "버는 것보다 뒷일이 많기 쉬우니, 남는 일인지 먼저 따져 보세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "火",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리에 사람들이 도우려다 도리어 일이 꼬이는 {unit}.",
+   "tail": "손이 많아 방향이 갈리기 쉬우니, 정하는 사람을 한 명으로 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "火",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 사람들 자리에 도움이 오는데 마음이 불편한 {unit}.",
+   "tail": "받는 것이 부담이 되기 쉬우니, 필요한 만큼만 받고 고마움을 전하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "火",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리에 일터의 배려가 오는데 도리어 매이는 {unit}.",
+   "tail": "지원받은 만큼 쉬기 어렵기 쉬우니, 받을 때 조건을 확인하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "火",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리에 돈과 지원이 오는데 도리어 부담이 되는 {unit}.",
+   "tail": "받은 만큼 성과를 재촉받기 쉬우니, 할 수 있는 목표로 다시 맞추세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "金",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리에서 일터에 내주고도 서운한 {unit}.",
+   "tail": "회사 일에 내 것을 쓰고도 표가 안 나기 쉬우니, 청구할 것은 청구하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "金",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리에서 공들인 일이 값으로 안 돌아와 서운한 {unit}.",
+   "tail": "덤으로 해 준 일이 늘기 쉬우니, 추가 작업은 값을 따로 받으세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "金",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 사람들 자리에서 같이 한 일의 공이 흩어져 서운한 {unit}.",
+   "tail": "누가 했는지 흐려지기 쉬우니, 맡은 부분을 처음부터 적어 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "金",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리에서 가르쳐 주고도 서운한 말을 듣는 {unit}.",
+   "tail": "알려 준 사람이 먼저 앞서가기 쉬우니, 핵심은 내 이름으로 먼저 남기세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "金",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리에서 넘긴 문서가 다르게 쓰여 서운한 {unit}.",
+   "tail": "내 뜻과 다르게 처리되기 쉬우니, 넘길 때 쓰임새를 분명히 적으세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "水",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "인성",
+   "head": "{when} 내 돈과 살림 자리가 들어온 문서와 도움을 은근히 막는 {unit}.",
+   "tail": "손해 볼까 미루다 기회가 지나가기 쉬우니, 기한 있는 서류는 먼저 내세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "水",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "관성",
+   "head": "{when} 내 활동 자리가 맡을 일과 규칙을 은근히 막는 {unit}.",
+   "tail": "내 식대로 하다 눈총을 받기 쉬우니, 정해진 절차는 먼저 지키세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "水",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "재성",
+   "head": "{when} 내 사람들 자리가 들어온 돈을 은근히 막아서는 {unit}.",
+   "tail": "사람 눈치에 벌 기회를 놓치기 쉬우니, 내 몫은 내 판단으로 정하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "水",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "식상",
+   "head": "{when} 내 배움과 쉼 자리가 벌이려는 일을 은근히 막는 {unit}.",
+   "tail": "준비가 덜 됐다는 생각에 멈추기 쉬우니, 덜 됐어도 한 번 내보이세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "土",
+   "luck": "水",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 일터 자리가 가까운 사람들을 은근히 막아서는 {unit}.",
+   "tail": "일 때문에 사이가 멀어지기 쉬우니, 따로 시간을 내 얼굴을 보세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리에 돈과 지원이 오는데 도리어 답답해지는 {unit}.",
+   "tail": "지원에 조건이 붙어 움직이기 어렵기 쉬우니, 쓸 수 있는 범위를 확인하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리에 일이 보태려다 도리어 돈이 묻히는 {unit}.",
+   "tail": "일을 키우느라 돈이 잠기기 쉬우니, 회수되는 날을 먼저 따져 보세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리에 사람들이 받쳐 주는데 도리어 답답해지는 {unit}.",
+   "tail": "의견이 많아 내 색이 흐려지기 쉬우니, 정할 것은 내가 정한다고 말해 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 사람들 자리에 도움이 오는데 도리어 답답해지는 {unit}.",
+   "tail": "챙겨 주는 말이 묶는 말이 되기 쉬우니, 고맙다 하고 내 길은 내가 정하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리에 일터의 뒷받침이 오는데 도리어 매이는 {unit}.",
+   "tail": "지원받은 공부가 의무가 되기 쉬우니, 감당할 만큼만 신청하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "水",
+   "day": "木",
+   "seatGroup": "관성",
+   "luckGroup": "인성",
+   "head": "{when} 내 일터 자리에서 문서와 결재를 내주고도 서운한 {unit}.",
+   "tail": "애써 처리한 일이 당연하게 넘어가기 쉬우니, 한 일을 보고에 남기세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "水",
+   "day": "火",
+   "seatGroup": "재성",
+   "luckGroup": "관성",
+   "head": "{when} 내 돈과 살림 자리에서 일터로 돈이 흘러 서운한 {unit}.",
+   "tail": "일 때문에 쓴 돈을 못 돌려받기 쉬우니, 그때그때 정산을 요청하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "水",
+   "day": "土",
+   "seatGroup": "식상",
+   "luckGroup": "재성",
+   "head": "{when} 내 활동 자리에서 해 준 일의 값이 흘러가 서운한 {unit}.",
+   "tail": "입으로만 고맙다 하고 끝나기 쉬우니, 대가는 일 전에 정하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "水",
+   "day": "金",
+   "seatGroup": "비겁",
+   "luckGroup": "식상",
+   "head": "{when} 내 사람들 자리에서 밀어 준 일이 남의 공이 되어 서운한 {unit}.",
+   "tail": "뒤에서 한 일이 묻히기 쉬우니, 내 몫을 드러내는 것을 미안해하지 마세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "金",
+   "luck": "水",
+   "day": "水",
+   "seatGroup": "인성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 배움과 쉼 자리에서 내준 것이 돌아오지 않아 서운한 {unit}.",
+   "tail": "빌려준 것과 알려 준 것이 흘러가기 쉬우니, 돌려받을 날을 말해 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "인성",
+   "luckGroup": "재성",
+   "head": "{when} 내 배움과 쉼 자리를 돈 문제가 은근히 막아서는 {unit}.",
+   "tail": "돈 때문에 하고 싶은 공부를 미루기 쉬우니, 적은 돈으로 할 길부터 찾으세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "관성",
+   "luckGroup": "식상",
+   "head": "{when} 내 일터 자리를 벌이는 일과 뒷말이 은근히 막아서는 {unit}.",
+   "tail": "딴 일에 마음이 가 평가가 흐려지기 쉬우니, 본업의 기한부터 지키세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "재성",
+   "luckGroup": "비겁",
+   "head": "{when} 내 돈과 살림 자리를 가까운 사람이 은근히 막아서는 {unit}.",
+   "tail": "사람 사정에 돈이 묶이기 쉬우니, 정과 돈은 따로 두고 결정하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "식상",
+   "luckGroup": "인성",
+   "head": "{when} 내 활동 자리를 걱정과 허락이 은근히 막아서는 {unit}.",
+   "tail": "눈치 보다 때를 놓치기 쉬우니, 물어볼 것은 미리 묻고 움직이세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "비겁",
+   "luckGroup": "관성",
+   "head": "{when} 내 사람들 자리를 맡을 일과 규칙이 은근히 막아서는 {unit}.",
+   "tail": "일에 매여 사람을 놓치기 쉬우니, 약속 하나는 꼭 지켜 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "金",
+   "day": "木",
+   "seatGroup": "인성",
+   "luckGroup": "관성",
+   "head": "{when} 내 배움과 쉼 자리에 일터의 지원이 오는데 도리어 불편한 {unit}.",
+   "tail": "배려에 기대가 따라오기 쉬우니, 받은 만큼 무엇을 해야 하는지 확인하세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "金",
+   "day": "火",
+   "seatGroup": "관성",
+   "luckGroup": "재성",
+   "head": "{when} 내 일터 자리에 돈과 지원이 오는데 도리어 간섭이 따라붙는 {unit}.",
+   "tail": "돈 준 쪽의 말이 많아지기 쉬우니, 보고 주기를 정해 두세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "金",
+   "day": "土",
+   "seatGroup": "재성",
+   "luckGroup": "식상",
+   "head": "{when} 내 돈과 살림 자리에 벌이가 들어오는데 도리어 새는 곳이 생기는 {unit}.",
+   "tail": "버는 만큼 나가는 구멍이 생기기 쉬우니, 고정으로 나가는 것부터 줄이세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "金",
+   "day": "金",
+   "seatGroup": "식상",
+   "luckGroup": "비겁",
+   "head": "{when} 내 활동 자리에 사람들이 거드는데 도리어 손이 더 가는 {unit}.",
+   "tail": "도와준 것을 다시 손보기 쉬우니, 맡길 일은 방법까지 알려 주세요."
+  },
+  {
+   "kind": "hae",
+   "seat": "水",
+   "luck": "金",
+   "day": "水",
+   "seatGroup": "비겁",
+   "luckGroup": "인성",
+   "head": "{when} 내 사람들 자리에 조언이 오는데 도리어 마음이 상하는 {unit}.",
+   "tail": "바른 말이 아프게 들리기 쉬우니, 하루 두고 다시 들어 보세요."
+  },
+  {
+   "kind": "same",
+   "seat": "木",
+   "luck": "木",
+   "day": "木",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 방식대로 서 있는 자리에 같은 뜻의 사람이 한 번 더 서는 {unit}.",
+   "tail": "내 방식이 굳어 고집이 되기 쉬우니, 하던 일을 한 단계 키우는 데 힘을 쓰세요."
+  },
+  {
+   "kind": "same",
+   "seat": "木",
+   "luck": "木",
+   "day": "火",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에 새로 배울 것이 한 번 더 얹히는 {unit}.",
+   "tail": "시작만 늘고 끝이 없기 쉬우니, 하나를 끝낸 뒤에 다음 것을 펴세요."
+  },
+  {
+   "kind": "same",
+   "seat": "木",
+   "luck": "木",
+   "day": "土",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에 맡을 일이 한 번 더 얹히는 {unit}.",
+   "tail": "새 책임이 겹쳐 방향을 잃기 쉬우니, 먼저 할 일의 순서를 정하세요."
+  },
+  {
+   "kind": "same",
+   "seat": "木",
+   "luck": "木",
+   "day": "金",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에 키울 돈 일이 한 번 더 얹히는 {unit}.",
+   "tail": "벌이는 일이 늘어 돈이 묶이기 쉬우니, 들어갈 돈의 한도부터 정하세요."
+  },
+  {
+   "kind": "same",
+   "seat": "木",
+   "luck": "木",
+   "day": "水",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에 새로 벌일 일이 한 번 더 얹히는 {unit}.",
+   "tail": "하고 싶은 일이 넘치기 쉬우니, 키울 것 하나를 골라 거기에 힘을 모으세요."
+  },
+  {
+   "kind": "same",
+   "seat": "火",
+   "luck": "火",
+   "day": "木",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에 드러낼 일이 한 번 더 얹히는 {unit}.",
+   "tail": "말과 표현이 앞서 나가기 쉬우니, 보여 주기 전에 한 번 다듬으세요."
+  },
+  {
+   "kind": "same",
+   "seat": "火",
+   "luck": "火",
+   "day": "火",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 기세 자리에 같은 열기의 사람이 한 번 더 서는 {unit}.",
+   "tail": "서로 달아올라 부딪치기 쉬우니, 겨루기보다 무대를 나눠 쓰세요."
+  },
+  {
+   "kind": "same",
+   "seat": "火",
+   "luck": "火",
+   "day": "土",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에 눈에 띄는 도움이 한 번 더 얹히는 {unit}.",
+   "tail": "받는 데 익숙해지기 쉬우니, 받은 만큼 내 것으로 익혀 두세요."
+  },
+  {
+   "kind": "same",
+   "seat": "火",
+   "luck": "火",
+   "day": "金",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에 남들이 보는 책임이 한 번 더 얹히는 {unit}.",
+   "tail": "평판에 눌려 무리하기 쉬우니, 할 수 있는 만큼만 약속하세요."
+  },
+  {
+   "kind": "same",
+   "seat": "火",
+   "luck": "火",
+   "day": "水",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에 드러나는 돈 일이 한 번 더 얹히는 {unit}.",
+   "tail": "씀씀이가 눈에 띄게 커지기 쉬우니, 쓸 곳을 정해 두고 그 안에서 쓰세요."
+  },
+  {
+   "kind": "same",
+   "seat": "土",
+   "luck": "土",
+   "day": "木",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에 쌓을 것이 한 번 더 얹히는 {unit}.",
+   "tail": "모으는 데만 마음이 가기 쉬우니, 묶어 둘 돈과 쓸 돈을 나눠 두세요."
+  },
+  {
+   "kind": "same",
+   "seat": "土",
+   "luck": "土",
+   "day": "火",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에 쌓아 올릴 일이 한 번 더 얹히는 {unit}.",
+   "tail": "일이 무거워져 손이 느려지기 쉬우니, 하나씩 끝내며 가세요."
+  },
+  {
+   "kind": "same",
+   "seat": "土",
+   "luck": "土",
+   "day": "土",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 사람들 자리에 버티고 선 사람이 한 번 더 서는 {unit}.",
+   "tail": "서로 물러서지 않기 쉬우니, 각자의 몫과 자리를 먼저 정하세요."
+  },
+  {
+   "kind": "same",
+   "seat": "土",
+   "luck": "土",
+   "day": "金",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에 기댈 곳이 한 번 더 얹히는 {unit}.",
+   "tail": "편해서 움직임이 줄기 쉬우니, 쉬는 중에도 할 일 하나는 정해 두세요."
+  },
+  {
+   "kind": "same",
+   "seat": "土",
+   "luck": "土",
+   "day": "水",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에 오래 질 책임이 한 번 더 얹히는 {unit}.",
+   "tail": "짐이 겹쳐 몸이 먼저 눌리기 쉬우니, 덜어 낼 일을 먼저 고르세요."
+  },
+  {
+   "kind": "same",
+   "seat": "金",
+   "luck": "金",
+   "day": "木",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에 엄격한 기준이 한 번 더 얹히는 {unit}.",
+   "tail": "규칙에 묶여 숨이 차기 쉬우니, 지킬 것과 넘길 것을 가려 두세요."
+  },
+  {
+   "kind": "same",
+   "seat": "金",
+   "luck": "金",
+   "day": "火",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에 따질 돈 일이 한 번 더 얹히는 {unit}.",
+   "tail": "계산에 매여 기회를 놓치기 쉬우니, 따질 것은 한 번에 몰아서 정리하세요."
+  },
+  {
+   "kind": "same",
+   "seat": "金",
+   "luck": "金",
+   "day": "土",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에 다듬을 일이 한 번 더 얹히는 {unit}.",
+   "tail": "고치기만 하다 내놓지 못하기 쉬우니, 내놓을 날을 먼저 정하세요."
+  },
+  {
+   "kind": "same",
+   "seat": "金",
+   "luck": "金",
+   "day": "金",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 사람들 자리에 선이 분명한 사람이 한 번 더 서는 {unit}.",
+   "tail": "서로 날이 서기 쉬우니, 맞고 틀림보다 같이 갈 방법을 먼저 찾으세요."
+  },
+  {
+   "kind": "same",
+   "seat": "金",
+   "luck": "金",
+   "day": "水",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에 정리할 것이 한 번 더 얹히는 {unit}.",
+   "tail": "정리만 하다 때를 넘기기 쉬우니, 배운 것을 한 번은 써 보세요."
+  },
+  {
+   "kind": "same",
+   "seat": "水",
+   "luck": "水",
+   "day": "木",
+   "seatGroup": "인성",
+   "luckGroup": "인성",
+   "head": "{when} 내 배움과 쉼 자리에 깊이 파고들 것이 한 번 더 얹히는 {unit}.",
+   "tail": "생각에 잠겨 움직임이 줄기 쉬우니, 생각한 것을 하나씩 밖으로 꺼내 보세요."
+  },
+  {
+   "kind": "same",
+   "seat": "水",
+   "luck": "水",
+   "day": "火",
+   "seatGroup": "관성",
+   "luckGroup": "관성",
+   "head": "{when} 내 일터 자리에 조율할 일이 한 번 더 얹히는 {unit}.",
+   "tail": "이쪽저쪽 맞추다 지치기 쉬우니, 내가 정할 일과 남이 정할 일을 나누세요."
+  },
+  {
+   "kind": "same",
+   "seat": "水",
+   "luck": "水",
+   "day": "土",
+   "seatGroup": "재성",
+   "luckGroup": "재성",
+   "head": "{when} 내 돈과 살림 자리에 돌릴 돈 일이 한 번 더 얹히는 {unit}.",
+   "tail": "돈이 돌기만 하고 남지 않기 쉬우니, 들어오는 날에 일부를 떼어 두세요."
+  },
+  {
+   "kind": "same",
+   "seat": "水",
+   "luck": "水",
+   "day": "金",
+   "seatGroup": "식상",
+   "luckGroup": "식상",
+   "head": "{when} 내 활동 자리에 이어 줄 일이 한 번 더 얹히는 {unit}.",
+   "tail": "남의 일을 잇다 내 일이 밀리기 쉬우니, 내 일부터 끝내고 도우세요."
+  },
+  {
+   "kind": "same",
+   "seat": "水",
+   "luck": "水",
+   "day": "水",
+   "seatGroup": "비겁",
+   "luckGroup": "비겁",
+   "head": "{when} 내 사람들 자리에 속을 알기 어려운 사람이 한 번 더 서는 {unit}.",
+   "tail": "서로 눈치만 보다 엇갈리기 쉬우니, 필요한 말은 먼저 꺼내세요."
+  }
+ ],
+ "samhap": [
+  {
+   "frame": "木",
+   "day": "木",
+   "group": "비겁",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 내 편과 내 일이 가지를 치며 늘어나는 {unit}.",
+   "tail": "편이 생겨 밀어붙이기 쉬우니, 같이 가는 사람 몫을 먼저 정하세요."
+  },
+  {
+   "frame": "木",
+   "day": "火",
+   "group": "인성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 배울 것과 도와줄 사람이 가지를 치며 늘어나는 {unit}.",
+   "tail": "받는 것이 많아 느슨해지기 쉬우니, 배운 것은 그 주에 써 보세요."
+  },
+  {
+   "frame": "木",
+   "day": "土",
+   "group": "관성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 맡을 일과 책임이 가지를 치며 늘어나는 {unit}.",
+   "tail": "일이 불어나 몸이 따라가기 어렵기 쉬우니, 새 일은 하나씩만 받으세요."
+  },
+  {
+   "frame": "木",
+   "day": "金",
+   "group": "재성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 돈 되는 일거리가 가지를 치며 늘어나는 {unit}.",
+   "tail": "벌일 거리가 늘어 손이 모자라기 쉬우니, 거둘 수 있는 것부터 챙기세요."
+  },
+  {
+   "frame": "木",
+   "day": "水",
+   "group": "식상",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 하고 싶은 일과 할 말이 가지를 치며 늘어나는 {unit}.",
+   "tail": "일이 여러 갈래로 퍼지기 쉬우니, 끝낼 것 하나를 정하고 넓히세요."
+  },
+  {
+   "frame": "火",
+   "day": "木",
+   "group": "식상",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 내 재주와 말이 밖으로 환히 드러나는 {unit}.",
+   "tail": "말과 일이 빨리 퍼지기 쉬우니, 내놓기 전에 한 번 더 살피세요."
+  },
+  {
+   "frame": "火",
+   "day": "火",
+   "group": "비겁",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 내 기세와 내 사람들이 한꺼번에 달아오르는 {unit}.",
+   "tail": "기분에 일을 키우기 쉬우니, 큰 결정은 하루 식힌 뒤에 하세요."
+  },
+  {
+   "frame": "火",
+   "day": "土",
+   "group": "인성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 받는 관심과 도움이 눈에 띄게 커지는 {unit}.",
+   "tail": "기대가 함께 커지기 쉬우니, 할 수 있는 만큼만 약속하세요."
+  },
+  {
+   "frame": "火",
+   "day": "金",
+   "group": "관성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 일터의 요구와 평가가 눈에 띄게 뜨거워지는 {unit}.",
+   "tail": "보는 눈이 많아 긴장하기 쉬우니, 맡은 일의 기한부터 지키세요."
+  },
+  {
+   "frame": "火",
+   "day": "水",
+   "group": "재성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 돈이 오가는 판이 눈에 띄게 커지는 {unit}.",
+   "tail": "들뜬 분위기에 크게 쓰기 쉬우니, 넣을 돈의 상한을 먼저 정하세요."
+  },
+  {
+   "frame": "金",
+   "day": "木",
+   "group": "관성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 맡은 일의 기준과 규칙이 단단히 죄어 오는 {unit}.",
+   "tail": "빈틈을 지적받기 쉬우니, 서류와 절차를 먼저 맞춰 두세요."
+  },
+  {
+   "frame": "金",
+   "day": "火",
+   "group": "재성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 돈과 살림이 손에 잡히는 결과로 맺히는 {unit}.",
+   "tail": "거둔 것을 바로 쓰기 쉬우니, 들어온 날 일부를 따로 떼어 두세요."
+  },
+  {
+   "frame": "金",
+   "day": "土",
+   "group": "식상",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 해 온 일이 결과물로 단단히 맺히는 {unit}.",
+   "tail": "다듬다 내놓을 때를 놓치기 쉬우니, 마감 날을 먼저 정하세요."
+  },
+  {
+   "frame": "金",
+   "day": "金",
+   "group": "비겁",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 내 편과 내 고집이 단단히 뭉치는 {unit}.",
+   "tail": "우리끼리만 옳다 하기 쉬우니, 바깥 사람 말을 한 번은 들어 보세요."
+  },
+  {
+   "frame": "金",
+   "day": "水",
+   "group": "인성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 배운 것과 문서가 자격으로 단단히 맺히는 {unit}.",
+   "tail": "준비만 하다 해가 가기 쉬우니, 시험과 신청은 날짜를 잡아 두세요."
+  },
+  {
+   "frame": "水",
+   "day": "木",
+   "group": "인성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 생각과 배움이 깊이 고여 드는 {unit}.",
+   "tail": "생각에 잠겨 움직임이 줄기 쉬우니, 정한 것 하나는 바로 해 보세요."
+  },
+  {
+   "frame": "水",
+   "day": "火",
+   "group": "관성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 맡을 일과 눈치 볼 일이 여러 곳에서 모여드는 {unit}.",
+   "tail": "이 일 저 일에 끌려다니기 쉬우니, 급한 순서를 적어 놓고 따르세요."
+  },
+  {
+   "frame": "水",
+   "day": "土",
+   "group": "재성",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 돈과 살림거리가 여러 곳에서 흘러드는 {unit}.",
+   "tail": "들어온 만큼 여러 곳으로 새기 쉬우니, 통장을 쓰임새별로 나눠 두세요."
+  },
+  {
+   "frame": "水",
+   "day": "金",
+   "group": "식상",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 생각한 것이 말과 일로 술술 흘러나오는 {unit}.",
+   "tail": "말이 많아져 속을 다 내보이기 쉬우니, 아낄 얘기는 아껴 두세요."
+  },
+  {
+   "frame": "水",
+   "day": "水",
+   "group": "비겁",
+   "head": "{when} 내 자리와 들어온 운이 손잡아 비슷한 사람들이 내 쪽으로 모여드는 {unit}.",
+   "tail": "분위기에 섞여 내 일을 놓기 쉬우니, 내 몫의 일은 따로 적어 두세요."
+  }
+ ],
+ "stem": [
+  {
+   "kind": "hap",
+   "day": "甲",
+   "stem": "己",
+   "tenGod": "정재",
+   "head": "{when} 들어온 살림과 고정 수입에 마음이 먼저 가서 눌러앉는 {unit}.",
+   "tail": "안정에 붙들려 새로 뻗을 일을 미루기 쉬우니, 하던 계획 하나는 그대로 이어 가세요."
+  },
+  {
+   "kind": "hap",
+   "day": "丙",
+   "stem": "辛",
+   "tenGod": "정재",
+   "head": "{when} 눈에 든 값진 것 하나에 마음이 묶여 씀씀이가 꼼꼼해지는 {unit}.",
+   "tail": "하나에 마음을 뺏겨 평소의 기세가 잦아들기 쉬우니, 사람 만나는 일정은 그대로 두세요."
+  },
+  {
+   "kind": "hap",
+   "day": "戊",
+   "stem": "癸",
+   "tenGod": "정재",
+   "head": "{when} 조금씩 들어오는 돈과 살림에 마음이 묶여 자리를 지키는 {unit}.",
+   "tail": "잔돈을 챙기다 큰 그림을 놓치기 쉬우니, 한 달에 한 번은 전체를 펴 보세요."
+  },
+  {
+   "kind": "hap",
+   "day": "庚",
+   "stem": "乙",
+   "tenGod": "정재",
+   "head": "{when} 손이 가는 살림과 사람에 마음이 묶여 말과 태도가 부드러워지는 {unit}.",
+   "tail": "정에 끌려 결정을 늦추기 쉬우니, 끊을 것은 날짜를 정해 끊으세요."
+  },
+  {
+   "kind": "hap",
+   "day": "壬",
+   "stem": "丁",
+   "tenGod": "정재",
+   "head": "{when} 작아도 따뜻한 실속 하나에 마음이 묶여 한곳에 머무는 {unit}.",
+   "tail": "하나에 매여 다른 기회를 흘려보내기 쉬우니, 들어온 제안은 끝까지 들어 보세요."
+  },
+  {
+   "kind": "hap",
+   "day": "乙",
+   "stem": "庚",
+   "tenGod": "정관",
+   "head": "{when} 일터와 책임이 나를 단단히 붙들어 방향을 잡아 주는 {unit}.",
+   "tail": "맞추다 내 뜻이 꺾이기 쉬우니, 양보 못 할 한 가지는 먼저 말해 두세요."
+  },
+  {
+   "kind": "hap",
+   "day": "丁",
+   "stem": "壬",
+   "tenGod": "정관",
+   "head": "{when} 큰 조직과 큰 흐름에 마음이 끌려 묶이는 {unit}.",
+   "tail": "분위기에 휩쓸려 내 일을 놓기 쉬우니, 내 몫의 일은 따로 적어 두세요."
+  },
+  {
+   "kind": "hap",
+   "day": "己",
+   "stem": "甲",
+   "tenGod": "정관",
+   "head": "{when} 나를 곧게 세워 주는 자리와 책임에 마음이 묶이는 {unit}.",
+   "tail": "맡은 일에 매여 내 살림을 뒤로 미루기 쉬우니, 내 일 볼 시간을 먼저 빼 두세요."
+  },
+  {
+   "kind": "hap",
+   "day": "辛",
+   "stem": "丙",
+   "tenGod": "정관",
+   "head": "{when} 나를 드러내 주는 자리에 마음이 묶이는 {unit}.",
+   "tail": "눈에 띄는 만큼 평가도 따라오니, 보이는 일일수록 마무리를 챙기세요."
+  },
+  {
+   "kind": "hap",
+   "day": "癸",
+   "stem": "戊",
+   "tenGod": "정관",
+   "head": "{when} 든든한 울타리 같은 자리에 마음이 묶여 머무는 {unit}.",
+   "tail": "편해서 움직이기 싫어지기 쉬우니, 해 보고 싶던 일 하나는 따로 이어 가세요."
+  },
+  {
+   "kind": "chung",
+   "day": "甲",
+   "stem": "庚",
+   "tenGod": "편관",
+   "head": "{when} 밖에서 오는 압박이 내 뜻과 정면으로 부딪치는 {unit}.",
+   "tail": "맞서다 내 쪽이 꺾이기 쉬우니, 받을 것은 받고 지킬 한 가지만 지키세요."
+  },
+  {
+   "kind": "chung",
+   "day": "乙",
+   "stem": "辛",
+   "tenGod": "편관",
+   "head": "{when} 날 선 지적과 잔압박이 내 일을 파고드는 {unit}.",
+   "tail": "작은 말에 마음이 베이기 쉬우니, 고칠 것만 추려 받고 나머지는 흘리세요."
+  },
+  {
+   "kind": "chung",
+   "day": "丙",
+   "stem": "壬",
+   "tenGod": "편관",
+   "head": "{when} 큰 흐름의 압박이 내 기세와 정면으로 맞서는 {unit}.",
+   "tail": "드러내고 싸우면 힘만 빠지기 쉬우니, 속도를 낮추고 때를 고르세요."
+  },
+  {
+   "kind": "chung",
+   "day": "丁",
+   "stem": "癸",
+   "tenGod": "편관",
+   "head": "{when} 잔잔하게 이어지는 압박이 내 의욕을 조금씩 적시는 {unit}.",
+   "tail": "모르는 사이 지치기 쉬우니, 쉬는 날을 일정에 먼저 넣으세요."
+  },
+  {
+   "kind": "chung",
+   "day": "庚",
+   "stem": "甲",
+   "tenGod": "편재",
+   "head": "{when} 큰 돈거리와 새 판에 내가 먼저 치고 들어가는 {unit}.",
+   "tail": "세게 밀다 판을 깨기 쉬우니, 조건을 다 듣고 나서 움직이세요."
+  },
+  {
+   "kind": "chung",
+   "day": "辛",
+   "stem": "乙",
+   "tenGod": "편재",
+   "head": "{when} 눈앞의 벌이 기회를 내가 깐깐하게 가려 잘라 내는 {unit}.",
+   "tail": "고르다 다 놓치기 쉬우니, 괜찮은 것 하나는 잡고 가세요."
+  },
+  {
+   "kind": "chung",
+   "day": "壬",
+   "stem": "丙",
+   "tenGod": "편재",
+   "head": "{when} 눈에 띄는 큰 판에 내가 뛰어들어 맞붙는 {unit}.",
+   "tail": "판을 키우다 감당이 어려워지기 쉬우니, 넣을 돈의 상한을 정해 두세요."
+  },
+  {
+   "kind": "chung",
+   "day": "癸",
+   "stem": "丁",
+   "tenGod": "편재",
+   "head": "{when} 작은 벌이와 지출에 내가 일일이 손을 대는 {unit}.",
+   "tail": "하나하나 간섭하다 기회를 꺼뜨리기 쉬우니, 맡길 것은 맡기세요."
+  }
+ ]
+}

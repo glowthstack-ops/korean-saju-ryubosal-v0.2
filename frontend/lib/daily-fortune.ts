@@ -68,6 +68,8 @@ export interface DailyMonthStemFlow {
   same_group_note?: string | null; // 단식 같은 결 강조(docs/17 §26) — 같은 군인 달에만, 과거 계약은 null
   brief?: DailyFlowBrief | null; // 요약 칸(docs/17 §39)
   conditions?: string[] | null; // 조건 줄(docs/17 §52) — 12신살 관점의 로또 풀이, 구 서버 응답은 없음
+  /** 천간 줄(docs/17 §53 2층) — 이 일간이 월운 천간과 합하거나 충하는 달에만. 구 서버 응답은 없음. */
+  stem_relation?: string | null;
 }
 
 /** 올해의 결(단식, docs/17 §26) — 일간 1개. 길흉 없음(양면 어휘). */
@@ -89,6 +91,8 @@ export interface DailyYearStemFlow {
   conditions?: string[];
   /** 요약 칸(docs/17 §39). */
   brief?: DailyFlowBrief | null;
+  /** 천간 줄(docs/17 §53 2층) — 이 일간이 세운 천간과 합하거나 충하는 해에만. 구 서버 응답은 없음. */
+  stem_relation?: string | null;
 }
 
 /** 일주 성향의 상황 갈래 — 급할 때 / 무리 안에서 / 가까운 사람에게. */

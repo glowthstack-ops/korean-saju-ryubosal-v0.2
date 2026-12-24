@@ -15,6 +15,11 @@
 - 운 천간 역할 줄(`stem_role`, docs/17 §53 — 2026-12-24): 결론 줄 아래 한 줄. 세운·월운 천간이 그
   일간에게 하는 십성 역할을 그 글자의 방식으로 적은 문장(일간 10 × 운 천간 10)이다. 세 칸·할 일은
   십성 이름으로만 골라 같은 문장이 여러 일간에 나가므로, 글자 차이는 이 줄이 싣는다.
+- 관계의 발현(docs/17 §53 2층 — 2026-12-24): 일주 줄과 천간 줄을 `ilju_luck_relation` 의 칸으로
+  덮는다. 종전 일주 줄은 관계 종류 하나로만 골라 충이면 어느 일주에나 같은 문장이었다 — 이제
+  관계 종류 × 내 자리 십성군 × 들어오는 십성군 × 오행 쌍으로 갈린다(파·해 포함). 올해 패널은 두
+  문장(벌어지는 일 + 조언), 이번 달 패널과 요약 칸은 첫 문장만. 엔진 보드(날짜 계약)의 문장은 그대로
+  두고 응답 직전에만 덮으므로 사전 버전·스냅샷·캐시가 바뀌지 않는다.
 - 이번 달 패널의 조건 줄(`conditions`, docs/17 §52 — 2026-12-24)도 여기서 채운다: 12신살 관점의 로또
   풀이 한 줄(`windfall_sinsal.daily_month_condition_lines`). 요약 칸과 같이 응답 직전에만 붙는다.
 """
@@ -41,6 +46,7 @@ from saju_shared_types.enums import Branch, Stem
 
 from . import daily_ilju_fortune as v1
 from . import daily_month_layer as _month
+from . import ilju_luck_relation as _relation
 from . import simple_reading as _simple
 from .windfall_condition import load_windfall_condition_text
 from .windfall_sinsal import daily_month_condition_lines
@@ -138,13 +144,20 @@ def year_brief(
     for ilju_stem, ilju_branch in map(ganzi_from_index, range(60)):
         if ilju_stem != day_master:
             continue
-        kind = _simple.year_ilju_kind(ilju_branch, year_branch)
-        if kind == "none" or kind not in pool:
-            continue  # 걸리는 것이 없는 일주는 요약에 싣지 않는다('해당 없음' 줄이 자리만 차지했다)
+        # 관계의 발현(§53 2층) — 칸이 있으면 그 첫 문장(파·해 포함), 없으면 종전 관계 종류 문장.
+        note = _relation.relation_line(
+            day_master, ilju_branch, year_branch, "year", with_tail=False,
+        )
+        if note is None:
+            kind = _simple.year_ilju_kind(ilju_branch, year_branch)
+            if kind == "none" or kind not in pool:
+                # 걸리는 것이 없는 일주는 요약에 싣지 않는다('해당 없음' 줄이 자리만 차지했다).
+                continue
+            note = first_sentence(str(pool[kind]))
         notes.append(DailyMonthIljuFlow(
             ilju=f"{ilju_stem.value}{ilju_branch.value}",
             ilju_ko=f"{STEM_KO[ilju_stem]}{BRANCH_KO[ilju_branch]}",
-            note=first_sentence(str(pool[kind])),
+            note=note,
         ))
     return DailyFlowBrief(
         headline=first_sentence(sr.tone),
@@ -172,6 +185,33 @@ def month_brief(
     )
 
 
+def apply_relation_layer(
+    day_master: Stem, notes: list[DailyMonthIljuFlow], luck_branch: Branch,
+    simple: dict[str, Any], horizon: str,
+) -> None:
+    """일주 줄을 관계의 발현 칸으로 덮는다(§53 2층) — 관계가 없는 일주와 층이 꺼진 때는 그대로.
+
+    올해 줄은 두 문장(벌어지는 일 + 조언), 이번 달 줄은 첫 문장만 싣는다 — 이번 달 줄은 요약 칸에
+    그대로 나가 분량 상한(§40)에 걸린다. 종전 줄 뒤에 붙던 12신살 흐름 문장(§37)은 그대로 잇는다.
+
+    Args:
+        day_master: 그 탭의 일간.
+        notes: 그 일간의 일주 줄 목록(제자리에서 고친다).
+        luck_branch: 운 지지(세운 또는 월운).
+        simple: 사전의 `simple_layer`(12신살 흐름 문장).
+        horizon: 'year' | 'month'.
+    """
+    for row in notes:
+        ilju_branch = Branch(row.ilju[1])
+        line = _relation.relation_line(
+            day_master, ilju_branch, luck_branch, horizon, with_tail=horizon == "year",
+        )
+        if line is None:
+            continue
+        sinsal_note = _simple.luck_sinsal_note(ilju_branch, luck_branch, simple, horizon)
+        row.note = f"{line} {sinsal_note}" if sinsal_note else line
+
+
 def build_current_panels(
     ctx: v1.DayGanjiContext, templates: dict[str, Any], brief: dict[str, Any],
 ) -> dict[str, Any]:
@@ -192,11 +232,18 @@ def build_current_panels(
     preview_ctx = _month.next_month_preview_context(ctx)
     months: list[DailyMonthStemFlow] = _month.month_flow(ctx, layer, preview_ctx, simple)
     years: list[DailyYearStemFlow] = _month.year_flow(ctx, simple, layer)
+    month_stem, month_branch = Stem(ctx.month_stem), Branch(ctx.month_branch)
+    year_stem, year_branch = Stem(ctx.year_stem), Branch(ctx.year_branch)
     for stem, month_row, year_row in zip(Stem, months, years, strict=True):
+        # 관계의 발현(§53 2층) — 일주 줄(지지 관계)과 천간 줄(일간과 운 천간의 합·충).
+        apply_relation_layer(stem, month_row.ilju_notes, month_branch, simple, "month")
+        apply_relation_layer(stem, year_row.ilju_notes, year_branch, simple, "year")
+        month_row.stem_relation = _relation.stem_relation_line(stem, month_stem, "month")
+        year_row.stem_relation = _relation.stem_relation_line(stem, year_stem, "year")
         month_row.brief = month_brief(stem, ctx, simple, layer, brief)
         # 12신살 관점의 로또 풀이 조건 줄(docs/17 §52) — 寅·申·巳·亥 달, 음양이 맞는 일간 탭에만.
         month_row.conditions = daily_month_condition_lines(
-            stem, Branch(ctx.month_branch), load_windfall_condition_text(),
+            stem, month_branch, load_windfall_condition_text(),
         )
         year_row.brief = year_brief(stem, ctx, simple, layer, brief)
     return {

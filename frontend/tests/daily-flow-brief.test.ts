@@ -140,3 +140,41 @@ describe("운 천간 역할 줄", () => {
     expect(year({ ...yearBrief, stem_role: ROLE }, null)).not.toBe(base);
   });
 });
+
+// 천간 줄(docs/17 §53 2층, 2026-12-24) — 일간이 운 천간과 합하거나 충하는 기간에만 접힌 영역에
+// 두 문장이 나온다. 구 서버 응답(필드 없음)은 종전 그대로다.
+describe("천간 줄", () => {
+  const LINE = "올해는 밖에서 오는 압박이 내 뜻과 정면으로 부딪치는 해예요. 지킬 한 가지만 지키세요.";
+  it("올해·이번 달 패널 모두 접힌 영역에만 나온다", () => {
+    for (const html of [
+      renderToStaticMarkup(
+        createElement(YearFlowPanel, {
+          flow: { ...yearFlow(yearBrief), stem_relation: LINE },
+          myIlju: null,
+        }),
+      ),
+      renderToStaticMarkup(
+        createElement(MonthFlowPanel, {
+          flow: { ...monthFlow(yearBrief), stem_relation: LINE },
+          myIlju: null,
+        }),
+      ),
+    ]) {
+      const { top, folded } = parts(html);
+      expect(top).not.toContain(LINE);
+      expect(folded).toContain(LINE);
+    }
+  });
+  it("필드가 없거나 비면 줄을 만들지 않는다", () => {
+    const base = month(yearBrief, null);
+    for (const value of [null, "", undefined]) {
+      const html = renderToStaticMarkup(
+        createElement(MonthFlowPanel, {
+          flow: { ...monthFlow(yearBrief), stem_relation: value },
+          myIlju: null,
+        }),
+      );
+      expect(html).toBe(base);
+    }
+  });
+});

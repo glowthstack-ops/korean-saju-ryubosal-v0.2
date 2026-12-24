@@ -94,6 +94,10 @@ function MonthFlowDetail({
         {flow.same_group_note && (
           <p className="mt-1 text-sm leading-relaxed text-gray-700">{flow.same_group_note}</p>
         )}
+        {/* 천간 줄(docs/17 §53 2층) — 이 일간이 월운 천간과 합하거나 충하는 달에만. */}
+        {flow.stem_relation && (
+          <p className="mt-1 text-sm leading-relaxed text-gray-700">{flow.stem_relation}</p>
+        )}
       </div>
       <div className="mt-3">
         <p className="text-xs font-semibold text-gray-500">일주별 흐름</p>
