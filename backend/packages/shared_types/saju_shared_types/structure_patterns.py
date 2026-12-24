@@ -89,14 +89,21 @@ class DetectedPattern(BaseModel):
     #: P0 세력 보정 2중 판정 근거(억부 6종만) — "표면 29%·보정 세력 37%·신약 — 뚜렷한 성립".
     #: 화면 줄 끝과 llm_line 끝에 붙는다. 길흉이 아니라 성립 강도의 근거다(2026-10-17).
     basis_note: str = ""
+    #: 오행으로 적힌 구조의 오행이 이 명식에서 어느 십성군인지 — "火=비겁 · 金=재성"(2026-12-24).
+    #: 오행과 십성은 별개 축이라 같은 '화다금삭'도 일간에 따라 비겁이 재성을 녹이는 구조가 되기도,
+    #: 관성이 일간을 녹이는 구조가 되기도 한다. 사전 문구는 오행만 말하고 십성은 엔진이 여기 채운다
+    #: (일간 오행 기준 계산값 — 점수·성립 판정 불변). 오행이 둘 이상 적힌 구조에만 채운다.
+    chart_note: str = ""
 
     @property
     def llm_line(self) -> str:
-        """LLM 주입 한 줄 = llm_tag + 별칭 병기 + P0 근거.
+        """LLM 주입 한 줄 = llm_tag + 이 명식의 십성 + 별칭 병기 + P0 근거.
 
-        둘 다 없으면 llm_tag 그대로(기존 바이트 불변).
+        모두 없으면 llm_tag 그대로(기존 바이트 불변).
         """
         line = self.llm_tag
+        if self.chart_note:
+            line = f"{line} [이 명식: {self.chart_note}]"
         if self.aliases:
             line = f"{line} [별칭: {'·'.join(self.aliases)}]"
         if self.basis_note:

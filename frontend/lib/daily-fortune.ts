@@ -65,6 +65,7 @@ export interface DailyMonthStemFlow {
   next_preview?: string | null; // 다음 달 미리보기 — 월운 전환 7일 전부터, 그 밖은 null
   same_group_note?: string | null; // 단식 같은 결 강조(docs/17 §26) — 같은 군인 달에만, 과거 계약은 null
   brief?: DailyFlowBrief | null; // 요약 칸(docs/17 §39)
+  conditions?: string[] | null; // 조건 줄(docs/17 §52) — 12신살 관점의 로또 풀이, 구 서버 응답은 없음
 }
 
 /** 올해의 결(단식, docs/17 §26) — 일간 1개. 길흉 없음(양면 어휘). */

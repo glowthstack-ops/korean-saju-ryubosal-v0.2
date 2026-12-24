@@ -64,3 +64,33 @@ class WindfallMonthLine(BaseModel):
     grade: WindfallMonthGrade
     support: WindfallSupport = "none"  # 인성·비겁이 든 자리
     notes: list[str] = Field(default_factory=list)  # 그 달의 이유(유입·받침·주의)
+    # 12신살 관점의 달 표지(2026-12-24) — 천살 대운 안의 망신 달. 등급·순서와 무관한 표지다.
+    sinsal_mark: bool = False
+
+
+#: 12신살 관점 — 질문이 다루는 해가 천살 대운 안인가('in'), 그 대운이 앞으로 오는가('ahead').
+WindfallSinsalState = Literal["in", "ahead"]
+
+
+class WindfallSinsalView(BaseModel):
+    """12신살 관점의 로또 풀이 판정(일지 삼합 기준, 서술 전용 — 2026-12-24 데굴님 제공 풀이).
+
+    풀이: 천살에 해당하는 대운에, 반안살 방향에서 꾸준히 사면, 망신살에 해당하는 달에 당첨
+    가능성이 높다. 엔진 `saju_engines.windfall_sinsal` 이 채운다. 사건 점수·달 등급·택일·후보
+    선별에 쓰지 않는다. 규격: doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §12.
+    """
+
+    day_branch: str  # 기준 일지(한자)
+    trine: str  # 일지가 속한 삼합국('亥卯未')
+    daewoon_branch: str  # 천살에 해당하는 지지 — 대운 지지와 맞춘다
+    direction_branch: str  # 반안살에 해당하는 지지 — 구입 방향
+    direction_ko: str  # 그 지지의 방위 이름('동남동')
+    month_branch: str  # 망신살에 해당하는 지지 — 월운 지지와 맞춘다
+    month_no: int = Field(ge=1, le=12)  # 그 월운이 시작하는 양력 달(寅 = 2)
+    state: WindfallSinsalState
+    daewoon_ganji: str  # 천살 대운의 간지
+    daewoon_span: str  # '2035–2045년'
+    daewoon_start_age: int
+    # 질문 기간의 망신 달 라벨('YYYY-MM') — 천살 대운인 해의 달만. 달을 묻지 않았으면 빈 목록.
+    months: list[str] = Field(default_factory=list)
+    months_asked: bool = False  # 달별 대조를 요청한 질문인가(월운 간지를 받았는가)

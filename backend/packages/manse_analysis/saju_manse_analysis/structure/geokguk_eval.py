@@ -10,13 +10,14 @@ from collections import Counter
 from dataclasses import dataclass
 
 from saju_shared_types.constants import STEM_ELEMENT, ten_god
-from saju_shared_types.enums import Branch, Stem, TenGod
+from saju_shared_types.enums import Branch, Element, Stem, TenGod
 from saju_shared_types.pillars import FourPillarsResult
 from saju_shared_types.structure import GeokgukEvaluation, StructureAnalysis
 
 # 종격 전제 점수 임계는 strength_score 가 SSOT(C1-c C안 2026-10-08: 사본 상수 제거, 판정 임계
 # 자체는 불변).
 from ..relations.hap_modes import detect_hwagi
+from ..strength.dominant_check import dominant_kind
 from ..strength.follow_check import detect_follow
 
 # 십성 → 그룹(family) key.
@@ -494,7 +495,12 @@ def candidate_dict(cand: GeokCandidate, confidence: int, status: str) -> dict:
     }
 
 
+# 일행득기(一行得氣) 이름 — 일간 오행이 압도 오행과 같을 때만 쓴다.
 _DOMINANT_NAME = {"木": "곡직격", "火": "염상격", "土": "가색격", "金": "종혁격", "水": "윤하격"}
+# 인성이 압도해 일간이 그 세력을 따르는 구조의 이름(2026-12-24 데굴님 승인). 일행득기 이름은
+# 일간이 그 오행일 때의 이름이라, 癸 일간에 金이 압도한 명식을 '종혁격'이라 부르면 틀린다.
+_RESOURCE_DOMINANT_NAME = "종강격"
+
 _FOLLOW_NAME = {"wealth": "종재격", "officer": "종살격", "output": "종아격"}
 
 
@@ -523,12 +529,27 @@ def special_signal(force, pillars: FourPillarsResult) -> dict | None:
     if pct:
         strongest = max(pct, key=lambda e: pct[e])
         maxp = pct[strongest]
-        if maxp >= 60.0 and band in ("신강", "태신강"):
+        # 이름은 일간 기준으로 가른다(2026-12-24): 일간 오행 = 압도 오행이면 일행득기 이름,
+        # 인성이 압도하면 종강격. 문턱(60%·신강 계열)과 신뢰도 식은 그대로다.
+        kind = (
+            dominant_kind(STEM_ELEMENT[Stem(pillars.day.stem)], Element(strongest))
+            if maxp >= 60.0 and band in ("신강", "태신강") else None
+        )
+        if kind is not None:
             return {
-                "name": _DOMINANT_NAME.get(strongest, "전왕격"),
+                "name": (
+                    _DOMINANT_NAME.get(strongest, "전왕격") if kind == "peer"
+                    else _RESOURCE_DOMINANT_NAME
+                ),
                 "type": "dominant",
                 "confidence": round(min((maxp - 50) / 50, 0.95), 3),
-                "reason": f"{strongest} {maxp}% 압도 + {band} → 전왕/일행득기 가능",
+                "reason": (
+                    f"{strongest} {maxp}% 압도 + {band} → 전왕/일행득기 가능" if kind == "peer"
+                    else f"인성 {strongest} {maxp}% 압도 + {band} → 종강(從强) 가능"
+                ),
+                # 이름과 무관하게 압도 오행을 읽을 수 있게 한다(운의 특수격 역행 판정 등).
+                "dominant_element": str(strongest),
+                "dominant_kind": kind,
             }
     # 종격(2026-10-08 데굴님 결정): 격국·용신 공통 판정기. 진종 → conf 0.85(override 게이트 0.70
     # 통과, 주격 치환), 가종 → conf 0.5(신호만). 옛 root_score<8·십성 개수 명칭 기준은 폐기(세력

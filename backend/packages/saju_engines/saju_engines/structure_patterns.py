@@ -59,6 +59,7 @@ from .pattern_conditions import (
     natal_condition_input,
 )
 from .relationship_relative_sinsal import get_relative_sinsal
+from .ten_god_element import chain_chart_note
 
 _DICTS_DEFAULT = Path(__file__).resolve().parents[3] / "dictionaries"
 _LEG_GROUP_KO: dict[str, str] = {
@@ -100,11 +101,51 @@ def _hidden_only_leg_notes(pid: str, main_tgs: frozenset[str] | None) -> list[st
 _STORAGE_CLASH_PAIRS = (("辰", "戌"), ("丑", "未"))  # 묘고 충 지지쌍(충개고)
 _STORAGE_PUNISH_PAIRS = (("丑", "戌"), ("戌", "未"))  # 묘고 형 지지쌍(충이 아닌 쌍 — 약한 개고)
 _COMPILED_DEFAULT = Path(__file__).resolve().parents[3] / "compiled"
-STRUCTURE_PATTERNS_VERSION = "1.4.2"  # 1.4.2: 식신견관(정관격 원국 파격) 항목(2026-12-08)
+STRUCTURE_PATTERNS_VERSION = "1.4.3"  # 1.4.3: 종강격(인성 압도) 항목(2026-12-24)
 #: 살중(殺重) 계열 — 관살 전체의 압력으로 서는 패턴(드러난 편관이 없을 수 있다).
 _SALJUNG_IDS: frozenset[str] = frozenset({"SALJUNG_YONGIN", "SALJUNG_YONGSIK"})
 #: 살중 계열이 편관 없이 섰을 때 근거 줄에 붙는 문구(화면 근거 — 판정·세기 불변).
 NO_REVEALED_KILLING_NOTE = "드러난 편관(칠살) 없음 — 정관이 겹쳐 생긴 압박"
+
+
+#: 오행 순서(상생 순) — 일간 오행에서 몇 칸 뒤인지가 십성군을 정한다.
+_ELEMENT_CYCLE: tuple[str, ...] = ("木", "火", "土", "金", "水")
+_GROUP_BY_STEP: tuple[str, ...] = ("비겁", "식상", "재성", "관성", "인성")
+#: 몸의 부담을 말하는 구조(열조·한습 등)는 십성으로 옮기지 않는다 — 십성 풀이의 재료가 아니다.
+_CHART_NOTE_SKIP_FAMILY = "health_burden"
+
+
+def element_group(day_element: str, element: str) -> str | None:
+    """일간 오행 기준으로 그 오행이 어느 십성군인지(비겁·식상·재성·관성·인성). 모르면 None."""
+    if day_element not in _ELEMENT_CYCLE or element not in _ELEMENT_CYCLE:
+        return None
+    step = (_ELEMENT_CYCLE.index(element) - _ELEMENT_CYCLE.index(day_element)) % 5
+    return _GROUP_BY_STEP[step]
+
+
+def element_chart_note(entry: StructurePatternEntry, day_element: str) -> str:
+    """오행으로 적힌 구조의 오행을 이 명식의 십성군으로 옮긴 표기 — "火=비겁 · 金=재성".
+
+    사전의 정규화 관계식(`structure`)에 오행 글자가 둘 이상 적힌 오행 구조(family 에
+    `element_image`)에만 붙인다. 천간 글자로 적힌 구조(丁·庚 등)와 몸의 부담 구조는 붙이지 않는다.
+    일간 오행에서 바로 나오는 계산값이며 성립·강도·길흉 판정에는 쓰지 않는다.
+
+    Args:
+        entry: 사전 항목.
+        day_element: 일간 오행 글자(木·火·土·金·水). 그 밖의 값이면 빈 문자열.
+
+    Returns:
+        "火=비겁 · 金=재성" 꼴 문자열(관계식에 나온 순서). 붙일 것이 없으면 빈 문자열.
+    """
+    if "element_image" not in entry.family or _CHART_NOTE_SKIP_FAMILY in entry.family:
+        return ""
+    elements = list(dict.fromkeys(ch for ch in entry.structure if ch in _ELEMENT_CYCLE))
+    if len(elements) < 2:
+        return ""
+    groups = [(e, element_group(day_element, e)) for e in elements]
+    if any(g is None for _, g in groups):
+        return ""
+    return " · ".join(f"{e}={g}" for e, g in groups)
 
 
 @lru_cache(maxsize=8)
@@ -153,6 +194,8 @@ _RESCUE_DERIVED: dict[str, list[tuple[str, str]]] = {
 _DOMINANT_NAME_TO_PID: dict[str, str] = {
     "곡직격": "GOKJIK_GYEOK", "염상격": "YEOMSANG_GYEOK", "가색격": "GASAEK_GYEOK",
     "종혁격": "JONGHYEOK_GYEOK", "윤하격": "YUNHA_GYEOK",
+    # 인성이 압도해 일간이 그 세력을 따르는 구조(일간 오행 ≠ 압도 오행, 2026-12-24).
+    "종강격": "JONGGANG_GYEOK",
 }
 
 # 오행 극제 물상(A多B): (과다 원소, 극/설 당하는 원소, pattern_id) (P1, F3).
@@ -396,6 +439,7 @@ def detect_structure_patterns(
     cond_in = natal_condition_input(result)
     hour_known = result.pillars is not None and result.pillars.hour is not None
     main_tgs = _natal_main_ten_gods(result)
+    day_element = str(result.pillars.day.stem_element) if result.pillars is not None else ""
 
     def emit(pid: str, strength: float, scope: str, extra: tuple[str, ...] = ()) -> None:
         if pid in seen:
@@ -434,6 +478,10 @@ def detect_structure_patterns(
                 domain_hints=list(entry.domain_hints),
                 evidence=ev,
                 llm_tag=entry.llm_tag,
+                chart_note=(
+                    element_chart_note(entry, day_element)
+                    or chain_chart_note(entry.structure, entry.family, day_element)
+                ),
                 classical_note=entry.classical_note,
                 aliases=list(entry.aliases),
                 # 일간이 힘을 쓰는 구조가 신약·태신약 원국에 서면 근거 줄에 신약형을 밝힌다

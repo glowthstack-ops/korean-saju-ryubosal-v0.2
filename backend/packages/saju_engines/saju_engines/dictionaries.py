@@ -1027,7 +1027,14 @@ WINDFALL_CONDITION_TEXT_IDS: tuple[str, ...] = (
     # 달별 대조(2026-12-20 실답 교정 — 달을 묻는 횡재 질문)
     "month_header", "month_rule", "month_support_both", "month_support_stem",
     "month_support_branch", "month_inflow_bad", "month_stem_bad", "month_pick_none",
+    # 12신살 관점의 로또 풀이(2026-12-24 데굴님 제공 풀이 — 일지 기준 천살 대운·반안살 방향·망신 달)
+    "sinsal_header", "sinsal_rule", "sinsal_in", "sinsal_ahead", "sinsal_direction",
+    "sinsal_month", "sinsal_month_outside", "sinsal_daily_month",
 )
+#: 지시문 항목 — '확정이 아니다'·'안 된다고 말하지 말 것'처럼 부정문으로 쓰므로 금지 어휘 검사 제외.
+_WINDFALL_CONDITION_RULE_IDS: frozenset[str] = frozenset({"rule", "month_rule", "sinsal_rule"})
+#: 오늘의 운세 조건 줄(sinsal_daily_month)이 가져야 하는 자리표.
+_WINDFALL_SINSAL_DAILY_SLOTS: tuple[str, ...] = ("{iljus}", "{daewoon}", "{direction}")
 
 
 class WindfallConditionTextFile(_AliasModel):
@@ -1573,20 +1580,76 @@ class ElementTraitsFile(_AliasModel):
 
 
 class ElementTenGodStyleItem(_AliasModel):
-    """십성군이 어떤 오행으로 서 있느냐에 따른 결 1건(오행=성향, 십성=드러나는 방식)."""
+    """십성군이 어떤 오행으로 서 있느냐에 따른 결 1건(오행=성향, 십성=드러나는 방식).
+
+    text = 성격이 드러나는 모습(십성군 글자가 많을 때 장면 발췌에 붙는다), mode = 그 십성군이 맡은
+    일을 하는 방식(1.2.0, 2026-12-24 — 글자 수와 상관없이 질문 주제의 십성군·운에서 온 십성군에
+    붙는다). 둘 다 서술 전용이며 직업·업종·자산 종류를 정하지 않는다.
+    """
 
     element: _ElementChar
     group: _GroupName
     text: str = Field(min_length=20)
+    mode: str = Field(min_length=20)
 
 
 class ElementTenGodStyleFile(_AliasModel):
-    """오행 × 십성군 결 사전 (interpretations/element_ten_god_style.json, 2026-11-30) — 25칸."""
+    """오행 × 십성군 결 사전 (interpretations/element_ten_god_style.json, 2026-11-30) — 25칸.
+
+    mode_labels(1.2.0) = 십성군별 mode 칸 머리("벌고 관리하는 방식" 등) — 5군을 빠짐없이.
+    """
 
     version: str
     note: str | None = None
     reviewed: bool
+    mode_labels: dict[_GroupName, Annotated[str, Field(min_length=4)]] = Field(alias="modeLabels")
     items: list[ElementTenGodStyleItem] = Field(min_length=25, max_length=25)
+
+
+class ElementPairFlowItem(_AliasModel):
+    """오행 쌍 1건 — 앞 오행이 뒤 오행에 하는 일(生=generate, 克=control).
+
+    verb = 한 낱말("흘러 쓰인다"·"식힌다"), text = 풀이 한 구절, over = 克 쌍에서 누르는 쪽이
+    지나칠 때의 모습(克 쌍만), basis = 뜻을 가져온 오행 구조 이름(structure_patterns.json).
+    """
+
+    from_element: _ElementChar = Field(alias="from")
+    to_element: _ElementChar = Field(alias="to")
+    kind: Literal["generate", "control"]
+    verb: str = Field(min_length=2, max_length=12)
+    text: str = Field(min_length=10)
+    over: str | None = Field(default=None, min_length=2)
+    basis: str = Field(min_length=2)
+
+
+class ElementPairFlowFile(_AliasModel):
+    """오행 쌍 결 사전 (interpretations/element_pair_flow.json, 2026-12-24) — 生 5쌍·克 5쌍."""
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    items: list[ElementPairFlowItem] = Field(min_length=10, max_length=10)
+
+
+class RelationTenGodPairItem(_AliasModel):
+    """십성군 쌍 1건 — 두 글자 사이 관계가 '무엇과 무엇 사이의 일인가'(순서 없는 쌍).
+
+    kind: same=같은 군, generate=서로 낳는 군, control=서로 누르는 군. 관계의 결(부딪힘·묶임)은
+    relations_text.json 이 맡고 여기서는 두 영역의 이름만 준다.
+    """
+
+    groups: list[_GroupName] = Field(min_length=2, max_length=2)
+    kind: Literal["same", "generate", "control"]
+    text: str = Field(min_length=8)
+
+
+class RelationTenGodPairsFile(_AliasModel):
+    """십성군 쌍 사전 (interpretations/relation_ten_god_pairs.json, 2026-12-24) — 15쌍."""
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    items: list[RelationTenGodPairItem] = Field(min_length=15, max_length=15)
 
 
 class SpousePalaceFourFactor(_AliasModel):
@@ -3860,6 +3923,8 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/strength_traits.json": StrengthTraitsFile,
     "interpretations/element_traits.json": ElementTraitsFile,
     "interpretations/element_ten_god_style.json": ElementTenGodStyleFile,
+    "interpretations/element_pair_flow.json": ElementPairFlowFile,
+    "interpretations/relation_ten_god_pairs.json": RelationTenGodPairsFile,
     "interpretations/spouse_palace_tendency.json": SpousePalaceTendencyFile,
     "interpretations/contrast_scenes.json": ContrastScenesFile,
     "interpretations/scene_bank.json": SceneBankFile,
@@ -4746,6 +4811,9 @@ def _lint_wealth_storage_text(file: WealthStorageTextFile) -> list[str]:
 def _lint_windfall_condition_text(file: WindfallConditionTextFile) -> list[str]:
     """windfall_condition_text.json — id 정확 커버리지·수익/횡재 확정 어휘 금지·부재 선언 금지.
 
+    12신살 풀이 항목(`sinsal_*`, 2026-12-24)은 '당첨'을 '당첨 가능성' 꼴로만 쓰고, 오늘의 운세
+    조건 줄은 자리표 셋과 해요체를 본다.
+
     금지 어휘는 재물 창고 사전과 같다(`rule` 은 '확정이 아니다'처럼 부정문으로 쓰므로 제외).
     갖추지 않은 조건을 '기회가 없다'로 읽히게 쓰는 낱말도 막는다(부재 선언 금지 — 2026-11-20).
     """
@@ -4758,11 +4826,23 @@ def _lint_windfall_condition_text(file: WindfallConditionTextFile) -> list[str]:
             f"{sorted(set(ids) ^ set(WINDFALL_CONDITION_TEXT_IDS))}"
         )
     for it in file.items:
-        if it.id in ("rule", "month_rule"):
+        if it.id in _WINDFALL_CONDITION_RULE_IDS:
             continue
+        # 12신살 풀이 항목은 풀이의 말('당첨 가능성이 높다')을 옮기므로 '당첨'을 쓰되 가능성형만.
+        sinsal = it.id.startswith("sinsal_")
         for bad in (*_WEALTH_STORAGE_BANNED, *_WINDFALL_CONDITION_ABSENCE):
+            if sinsal and bad == "당첨":
+                continue
             if bad in it.text:
                 errors.append(f"{head}: {it.id} 문구에 금지 어휘 '{bad}'")
+        if sinsal and it.text.count("당첨") != it.text.count("당첨 가능성"):
+            errors.append(f"{head}: {it.id} — '당첨'은 '당첨 가능성' 꼴로만 쓴다")
+        if it.id == "sinsal_daily_month":
+            missing = [slot for slot in _WINDFALL_SINSAL_DAILY_SLOTS if slot not in it.text]
+            if missing:
+                errors.append(f"{head}: {it.id} 자리표 누락 {missing}")
+            if not it.text.rstrip().endswith("요."):
+                errors.append(f"{head}: {it.id} 는 화면 문장이라 해요체로 맺는다")
     return errors
 
 
@@ -6020,6 +6100,11 @@ _SCENE_STIGMA_WORDS: tuple[str, ...] = (
     *_LOVE_TYPE_BANNED, "남자", "여자", "남성", "여성", "남편", "아내", "시집", "장가",
 )
 _ELEMENT_ORDER: tuple[str, ...] = ("木", "火", "土", "金", "水")
+#: 오행 × 십성군 mode 칸에 쓰지 않는 낱말(2026-12-24) — "金 재성이니 금융업"처럼 오행으로 직업·
+#: 업종·자산 종류를 정하는 문장을 막는다. mode 는 '어떤 방식으로'만 말한다.
+_ELEMENT_MODE_FIXED_WORDS: tuple[str, ...] = (
+    "업종", "직종", "직업", "천직", "적성", "종사", "금융", "부동산", "주식", "코인", "무역",
+)
 
 
 #: '아내'는 "찾아내다"·"깎아내리다"처럼 다른 낱말 속에 흔히 들어 있어, 낱말 첫머리일 때만 잡는다.
@@ -6073,10 +6158,78 @@ def _lint_element_ten_god_style(file: ElementTenGodStyleFile) -> list[str]:
     expected = {(e, g) for e in _ELEMENT_ORDER for g in _DOHWA_GROUP_TEN_GODS}
     if set(keys) != expected or len(keys) != len(set(keys)):
         errors.append(f"{head}: (오행, 십성군) 25칸을 한 번씩 덮어야 한다")
+    if set(file.mode_labels) != set(_DOHWA_GROUP_TEN_GODS):
+        errors.append(f"{head}: modeLabels 가 십성군 5종을 한 번씩 덮어야 한다")
     for it in file.items:
-        fields: list[tuple[str, str | None]] = [("text", it.text)]
+        fields: list[tuple[str, str | None]] = [("text", it.text), ("mode", it.mode)]
         errors.extend(_scene_text_errors(head, f"{it.element}·{it.group}", fields))
         errors.extend(_stigma_errors(head, f"{it.element}·{it.group}", fields))
+        # mode 는 '어떤 방식으로'만 말한다 — 오행으로 직업·업종·자산 종류를 정하지 않는다.
+        for bad in _ELEMENT_MODE_FIXED_WORDS:
+            if bad in it.mode:
+                errors.append(
+                    f"{head}: {it.element}·{it.group} mode 에 직업·자산 확정 낱말 '{bad}'"
+                )
+    return errors
+
+
+#: 오행 생(生)·극(克) 쌍 — 앞 오행이 뒤 오행을 낳는다/누른다(상생 순 木火土金水 기준 +1/+2칸).
+_ELEMENT_GENERATE_PAIRS: frozenset[tuple[str, str]] = frozenset(
+    (_ELEMENT_ORDER[i], _ELEMENT_ORDER[(i + 1) % 5]) for i in range(5)
+)
+_ELEMENT_CONTROL_PAIRS: frozenset[tuple[str, str]] = frozenset(
+    (_ELEMENT_ORDER[i], _ELEMENT_ORDER[(i + 2) % 5]) for i in range(5)
+)
+#: 십성군 순서(상생 순) — 이웃한 군은 서로 낳고, 한 칸 건넌 군은 서로 누른다.
+_GROUP_CYCLE: tuple[str, ...] = ("비겁", "식상", "재성", "관성", "인성")
+
+
+def _lint_element_pair_flow(file: ElementPairFlowFile) -> list[str]:
+    """element_pair_flow.json — 生 5쌍·克 5쌍을 한 번씩, kind 와 방향 일치, over 는 克 쌍만,
+    단정·진단명 어휘 금지."""
+    head = "interpretations/element_pair_flow.json"
+    errors: list[str] = []
+    keys = [(it.from_element, it.to_element) for it in file.items]
+    if set(keys) != _ELEMENT_GENERATE_PAIRS | _ELEMENT_CONTROL_PAIRS or len(keys) != len(set(keys)):
+        errors.append(f"{head}: 生 5쌍·克 5쌍을 한 번씩 덮어야 한다")
+    for it in file.items:
+        name = f"{it.from_element}→{it.to_element}"
+        pair = (it.from_element, it.to_element)
+        expected = (
+            "generate" if pair in _ELEMENT_GENERATE_PAIRS
+            else "control" if pair in _ELEMENT_CONTROL_PAIRS else None
+        )
+        if expected is not None and it.kind != expected:
+            errors.append(f"{head}: {name} kind 는 {expected} 여야 한다")
+        if (it.over is not None) != (it.kind == "control"):
+            errors.append(f"{head}: {name} over 는 克(control) 쌍에만 적는다")
+        errors.extend(_scene_text_errors(
+            head, name, [("verb", it.verb), ("text", it.text), ("over", it.over)],
+        ))
+    return errors
+
+
+def _lint_relation_ten_god_pairs(file: RelationTenGodPairsFile) -> list[str]:
+    """relation_ten_god_pairs.json — 순서 없는 십성군 쌍 15종을 한 번씩, kind 와 두 군의 거리
+    일치, 단정·낙인·성별 어휘 금지(육친은 명식 머리의 육친 줄이 맡는다)."""
+    head = "interpretations/relation_ten_god_pairs.json"
+    errors: list[str] = []
+    keys = [frozenset(it.groups) for it in file.items]
+    expected = {
+        frozenset((a, b)) for i, a in enumerate(_GROUP_CYCLE) for b in _GROUP_CYCLE[i:]
+    }
+    if set(keys) != expected or len(keys) != len(set(keys)):
+        errors.append(f"{head}: 십성군 쌍 15종을 한 번씩 덮어야 한다")
+    for it in file.items:
+        a, b = it.groups
+        name = f"{a}–{b}"
+        gap = (_GROUP_CYCLE.index(b) - _GROUP_CYCLE.index(a)) % 5
+        want = "same" if gap == 0 else "generate" if gap in (1, 4) else "control"
+        if it.kind != want:
+            errors.append(f"{head}: {name} kind 는 {want} 여야 한다")
+        fields: list[tuple[str, str | None]] = [("text", it.text)]
+        errors.extend(_scene_text_errors(head, name, fields))
+        errors.extend(_stigma_errors(head, name, fields))
     return errors
 
 
@@ -6718,6 +6871,10 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_element_traits(parsed))
         elif isinstance(parsed, ElementTenGodStyleFile):
             errors.extend(_lint_element_ten_god_style(parsed))
+        elif isinstance(parsed, ElementPairFlowFile):
+            errors.extend(_lint_element_pair_flow(parsed))
+        elif isinstance(parsed, RelationTenGodPairsFile):
+            errors.extend(_lint_relation_ten_god_pairs(parsed))
         elif isinstance(parsed, SpousePalaceTendencyFile):
             errors.extend(_lint_spouse_palace_tendency(parsed))
         elif isinstance(parsed, FlowBriefFile):

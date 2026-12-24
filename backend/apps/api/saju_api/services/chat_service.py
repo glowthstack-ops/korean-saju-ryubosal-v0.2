@@ -328,6 +328,7 @@ from saju_engines.task_procedures import (
     detect_task_pack,
     procedure_reference_block,
 )
+from saju_engines.ten_god_element import element_mode_block
 from saju_engines.ten_god_label_audit import audit_ten_god_labels, facts_from_pillar_details
 from saju_engines.ten_god_slang import (
     SLANG_ASIDE_TOPICS,
@@ -4881,6 +4882,19 @@ _WINDFALL_YEAR_PICK_DIRECTIVE = (
     "없으면 표지 없는 해를 횡재의 해로 지어내지 말고, 그 사실을 한 번 짚은 뒤 받침이 드는 대운과 "
     "기반이 좋은 해를 들어 말할 것."
 )
+# 로또를 사는 방향을 물은 질문 전용(2026-12-24 데굴님 제공 풀이) — 방향 질문은 [방향 질문 답 구성]이
+# 연지 기준 방위판의 목적별 표로 답을 짜게 하는데, 그 표에는 로또 목적이 없다. 천살 대운 안이라
+# [12신살 관점의 로또 풀이]에 구입 방향 줄이 실렸을 때만 붙여, 그 줄(일지 기준)이 답의 첫 자리에
+# 오게 한다. 천살 대운이 아닌 명식의 방향 질문은 종전 그대로다(이 지시가 붙지 않는다).
+_LOTTO_DIRECTION_DIRECTIVE = (
+    "[로또 구입 방향 — 답 구성] 사용자는 로또를 사는 방향을 물었다. 첫 문장은 위 [12신살 관점의 "
+    "로또 풀이]의 '구입 방향' 줄(일지 기준)로 답하고, [방향 질문 답 구성]의 ①기본 방향 자리에도 이 "
+    "방향을 쓴다. 연지 기준 방위판의 목적별 표에는 로또 목적이 없으니 그 표의 다른 목적 방향을 "
+    "로또 방향으로 옮겨 말하지 말 것. 이 방향은 12신살 풀이 한 가지의 방법이며 당첨의 확정이 "
+    "아니다 — 소액·재미의 범위로 말할 것."
+)
+#: `windfall_sinsal_lines` 의 구입 방향 줄 머리 — 천살 대운 안('in')일 때만 선다.
+_LOTTO_DIRECTION_LINE_HEAD = "- 구입 방향: "
 
 
 # 투자·자산 운용 질문 전용 — 횡재에서 빠진 주식·코인·펀드 질문이 일반 재물 풀이로 떨어지면
@@ -9223,11 +9237,19 @@ def chat(
                 row.period: row.ganji for row in payload.monthly_overview
                 if len(row.period) == 7 and len(row.ganji) == 2
             } if _wc_month_level else None,
+            # 12신살 관점의 로또 풀이(2026-12-24) — 날을 고르는 질문에도 구입 방향 줄은 쓸모가
+            # 있어 대운·세운 줄과 따로 싣는다(천살 대운 안이거나 앞으로 올 때만 줄이 선다).
+            sinsal=True,
         )
         trailing.extend(_wc_lines)
         # 해를 묻는 횡재 질문(연 단위 탐색 지평)에는 해 고르기 지시를 블록 바로 뒤에 붙인다.
         if _wc_lines and horizon is not None and horizon.kind == "year_when":
             trailing.append(_WINDFALL_YEAR_PICK_DIRECTIVE)
+        # 로또를 사는 방향을 물은 질문 — 구입 방향 줄이 실렸을 때만 답 구성 지시를 붙인다.
+        if intent.direction_question and any(
+            line.startswith(_LOTTO_DIRECTION_LINE_HEAD) for line in _wc_lines
+        ):
+            trailing.append(_LOTTO_DIRECTION_DIRECTIVE)
     # 연애·관계 운 결 — 이별운 강의 번역층(2026-10-29 데굴님 결정 ③: 관계 질문일 때만).
     if intent.domain is Domain.RELATIONSHIP and result is not None:
         trailing.extend(love_separation_block(
@@ -9315,6 +9337,25 @@ def chat(
                 "axis_lens lens=%s lines=%d periods=%d thread=%s",
                 _ax_lens, len(_ax_lines), len(_ax_periods), thread_id,
             )
+    # 십성의 오행 결(2026-12-24 십성×오행 정리 글 대조) — 질문 주제의 십성군(재물=재성, 직업=관성·
+    # 식상, 사업=재성·식상, 학업=인성)과 질문 기간의 운(대운·세운)에서 온 십성군이 이 명식에서 어느
+    # 오행으로 서 있고 어떤 방식으로 일하는지를 싣는다. 종전에는 십성군 글자가 3개 이상일 때만
+    # 오행 결 문장이 붙었고 운에서 온 십성에는 붙지 않았다. 관계·건강·이사 질문은 대상 밖(그
+    # 도메인에서 재성·관성은 사람·몸의 뜻으로 읽힌다). 서술 전용(점수·판정 불변).
+    if result is not None and period_v2_config.TEN_GOD_ELEMENT_LAYER_ENABLED:
+        _em_periods = [(c.period, c.ganji) for c in payload.event_candidates]
+        _em_span = tr_year_span(intent.time_range)
+        if _em_span is not None:
+            _em_periods += [(str(y), "") for y in range(_em_span[0], _em_span[1] + 1)]
+        _em_lines = element_mode_block(
+            result, _em_periods, intent.domain.value,
+            event_key=intent.event_key.value if intent.event_key is not None else None,
+        )
+        trailing.extend(_em_lines)
+        _logger.info(
+            "element_mode domain=%s lines=%d periods=%d thread=%s",
+            intent.domain.value, len(_em_lines), len(_em_periods), thread_id,
+        )
     # 합격 형태 층(2026-12-05 일간×세운 합격운 강의 대조) — 시험·자격·취업·공모 질문(자리·자격
     # 렌즈와 같은 대상, 승진 제외)에 그 해 세운 글자와 결이 맞는 전형의 형태(필기·작품 심사·면접·
     # 조직·자격증·특수 직렬)를 싣는다. 후보 기간 + 질문 기간의 해를 본다(서술 전용, 점수·표지

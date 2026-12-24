@@ -1813,7 +1813,7 @@
       ],
       "detector_source": "new:five_elements(土 과다+金 존재)",
       "llm_usage": "explanation_tag_only",
-      "llm_tag": "토다금매: 토(土)가 많아 금(金)이 묻히는 구조 — 인성·현실 과다로 재능·판단·결단이 가려질 수 있음",
+      "llm_tag": "토다금매: 토(土)가 많아 금(金)이 묻히는 구조 — 토기·현실 과다로 금 기운(재능·판단·결단)이 가려질 수 있음",
       "classical_note": null,
       "aliases": [
         "토중금매(土重金埋)"
@@ -1850,7 +1850,7 @@
       ],
       "detector_source": "new:five_elements(水 과다+木 존재)",
       "llm_usage": "explanation_tag_only",
-      "llm_tag": "수다목부: 물(水)이 많아 나무(木)가 뜨는 구조 — 인성·생각 과다로 기반이 흔들리고 실행이 부유할 수 있음",
+      "llm_tag": "수다목부: 물(水)이 많아 나무(木)가 뜨는 구조 — 수기·생각 과다로 목 기운의 기반이 흔들리고 실행이 부유할 수 있음",
       "classical_note": null,
       "aliases": [
         "수다목표(水多木漂)"
@@ -1887,7 +1887,7 @@
       ],
       "detector_source": "new:five_elements(木 과다+土 존재)",
       "llm_usage": "explanation_tag_only",
-      "llm_tag": "목다토붕: 나무(木)가 많아 흙(土)이 무너지는 구조 — 관성·압박 과다로 일간 기반이 눌릴 수 있음",
+      "llm_tag": "목다토붕: 나무(木)가 많아 흙(土)이 무너지는 구조 — 목기 과다로 토 기운(기반·안정)이 눌릴 수 있음",
       "classical_note": null,
       "aliases": []
     },
@@ -1922,7 +1922,7 @@
       ],
       "detector_source": "new:five_elements(火 과다+金 존재)",
       "llm_usage": "explanation_tag_only",
-      "llm_tag": "화다금삭: 불(火)이 많아 금(金)이 녹는 구조 — 관살·열기 과다로 금 기운(결단·수렴)이 약해질 수 있음",
+      "llm_tag": "화다금삭: 불(火)이 많아 금(金)이 녹는 구조 — 열기 과다로 금 기운(결단·수렴)이 약해질 수 있음",
       "classical_note": null,
       "aliases": []
     },
@@ -1957,7 +1957,7 @@
       ],
       "detector_source": "new:five_elements(金 과다+木 존재)",
       "llm_usage": "explanation_tag_only",
-      "llm_tag": "금다목절: 금(金)이 많아 나무(木)가 꺾이는 구조 — 관살·금기 과다로 목 기운(성장·추진)이 눌릴 수 있음",
+      "llm_tag": "금다목절: 금(金)이 많아 나무(木)가 꺾이는 구조 — 금기 과다로 목 기운(성장·추진)이 눌릴 수 있음",
       "classical_note": null,
       "aliases": []
     },
@@ -1992,7 +1992,7 @@
       ],
       "detector_source": "new:five_elements(土 과다+水 존재)",
       "llm_usage": "explanation_tag_only",
-      "llm_tag": "토다수탁: 흙(土)이 많아 물(水)이 탁해지는 구조 — 관성·토기 과다로 수 기운(지혜·유연)이 흐려질 수 있음",
+      "llm_tag": "토다수탁: 흙(土)이 많아 물(水)이 탁해지는 구조 — 토기 과다로 수 기운(지혜·유연)이 흐려질 수 있음",
       "classical_note": null,
       "aliases": []
     },
@@ -2027,7 +2027,7 @@
       ],
       "detector_source": "new:five_elements(水 과다+火 존재)",
       "llm_usage": "explanation_tag_only",
-      "llm_tag": "수다화멸: 물(水)이 많아 불(火)이 꺼지는 구조 — 관살·수기 과다로 화 기운(열정·표현)이 약해질 수 있음",
+      "llm_tag": "수다화멸: 물(水)이 많아 불(火)이 꺼지는 구조 — 수기 과다로 화 기운(열정·표현)이 약해질 수 있음",
       "classical_note": null,
       "aliases": []
     },
@@ -2232,6 +2232,43 @@
       "detector_source": "adapter:special_pattern(dominant/水)",
       "llm_usage": "explanation_tag_only",
       "llm_tag": "윤하격: 수(水) 기운이 압도적으로 전왕한 격국 — 지혜·유연·확장을 한 방향으로 밀고 가는 구조(성립 강도 별도)",
+      "classical_note": null,
+      "aliases": []
+    },
+    {
+      "pattern_id": "JONGGANG_GYEOK",
+      "name_ko": "종강격",
+      "name_hanja": "從强格",
+      "family": [
+        "geguk"
+      ],
+      "structure": "dominant: resource",
+      "ten_god_chain": [
+        "ZHENGYIN",
+        "PIANYIN"
+      ],
+      "evidence": [
+        "인성 오행 극왕(압도 오행이 일간을 생함)",
+        "신강계"
+      ],
+      "domain_hints": [
+        "education_admission",
+        "contract_document"
+      ],
+      "polarity_mode": "context_only",
+      "severity_inputs": [
+        "신강약",
+        "용기신",
+        "월령",
+        "투간",
+        "통근",
+        "합충",
+        "공망",
+        "operability"
+      ],
+      "detector_source": "adapter:special_pattern(dominant/resource)",
+      "llm_usage": "explanation_tag_only",
+      "llm_tag": "종강격: 일간을 생하는 인성 기운이 압도해 일간이 그 세력을 따르는 격국 — 배움·자격·받쳐 주는 힘을 한 방향으로 밀고 가는 구조(성립 강도 별도)",
       "classical_note": null,
       "aliases": []
     },
@@ -5692,6 +5729,6 @@
       "aliases": []
     }
   ],
-  "compiled_at": "2026-12-08T07:41:04.255558+00:00",
-  "snapshot_version": "1.4.2"
+  "compiled_at": "2026-12-24T08:44:31.140017+00:00",
+  "snapshot_version": "1.4.3"
 }

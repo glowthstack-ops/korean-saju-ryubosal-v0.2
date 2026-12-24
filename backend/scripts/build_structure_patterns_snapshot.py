@@ -24,7 +24,7 @@ from saju_shared_types.structure_patterns import StructurePatternDict
 _BACKEND = Path(__file__).resolve().parent.parent
 _DEFAULT_DICTS = _BACKEND / "dictionaries"
 _DEFAULT_COMPILED = _BACKEND / "compiled"
-STRUCTURE_PATTERNS_VERSION = "1.4.2"  # 1.4.2: 식신견관(정관격 원국 파격) 항목(2026-12-08)
+STRUCTURE_PATTERNS_VERSION = "1.4.3"  # 1.4.3: 종강격(인성 압도) 항목(2026-12-24)
 
 
 def build(dictionaries_dir: Path, compiled_dir: Path) -> int:

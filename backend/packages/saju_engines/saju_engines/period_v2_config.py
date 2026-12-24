@@ -188,6 +188,17 @@ AXIS_LENS_BLOCK_ENABLED: bool = (
     os.environ.get("SAJU_AXIS_LENS_BLOCK_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 십성 × 오행 풀이 층(2026-12-24 데굴님 "모두 제안대로 진행해" — 십성×오행 정리 글 대조) — 같은
+# 십성도 어느 오행으로 서 있느냐에 따라 일하는 방식이 다르다는 점을 세 자리에 싣는다: ①질문 주제의
+# 십성군과 질문 기간의 운(대운·세운)에서 온 십성군의 '일하는 방식' 블록(채팅 말미·리포트 섹션)
+# ②원국 관계 줄의 두 글자 관계에 십성·오행 구절("亥 정재(水) ↔ 巳 정인(火): … 사이") ③원국 천간충
+# 표기(코어가 내보내지 않던 것을 표기 전용 어댑터로). 구조 배합의 사슬 표기(`chart_note`)는 감지
+# 결과의 계산값이라 이 플래그와 무관하게 붙는다. 서술 전용(점수·판정 불변), 기본 ON(문구·기능층은
+# 노출해야 감수 가능). 'false'면 세 자리 모두 종전 그대로.
+TEN_GOD_ELEMENT_LAYER_ENABLED: bool = (
+    os.environ.get("SAJU_TEN_GOD_ELEMENT_LAYER_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 합격 형태 층(2026-12-05 데굴님 "모두 제안대로 진행" — 일간×세운 합격운 강의 대조) — 그 해 세운
 # 한 기둥의 십성 조합·지지 12운성(관대)·천을귀인으로 결이 맞는 전형의 형태(필기·작품 심사·면접·
 # 조직·자격증·특수 직렬)를 합격·취업 질문과 직업·학업 리포트 기간 섹션에 싣는다. 서술 전용(점수·
@@ -278,6 +289,14 @@ WEALTH_STORAGE_ENABLED: bool = (
 # 끄면 채팅 횡재 질문 말미 블록과 리포트 재물 섹션 줄이 붙지 않아 종전 프롬프트와 같다.
 WINDFALL_CONDITION_ENABLED: bool = (
     os.environ.get("SAJU_WINDFALL_CONDITION_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 12신살 관점의 로또 풀이(2026-12-24 데굴님 제공 풀이, doc/v2_2/WINDFALL_SIGNAL_REVIEW.md §12) —
+# 일지 기준 천살 대운·반안살 방향·망신 달을 횡재 조건 블록 뒤에 서술한다(달별 대조 줄에는 표지만).
+# 오늘의 운세 이번 달 패널의 조건 줄도 이 플래그를 본다. 서술 전용(점수·달 등급·택일 불변).
+# 끄면 줄·표지·조건 줄이 붙지 않아 종전 프롬프트·패널과 같다.
+WINDFALL_SINSAL_ENABLED: bool = (
+    os.environ.get("SAJU_WINDFALL_SINSAL_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
 # 십성 속칭 확인(2026-12-10, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_SERIES_20261203.md §15) — 질문이
@@ -521,6 +540,7 @@ def active_versions() -> dict[str, str | bool]:
         "period_other_signals_enabled": PERIOD_OTHER_SIGNALS_ENABLED,
         "natal_luck_role_block_enabled": NATAL_LUCK_ROLE_BLOCK_ENABLED,
         "axis_lens_block_enabled": AXIS_LENS_BLOCK_ENABLED,
+        "ten_god_element_layer_enabled": TEN_GOD_ELEMENT_LAYER_ENABLED,
         "exam_form_lens_enabled": EXAM_FORM_LENS_ENABLED,
         "exam_caution_lens_enabled": EXAM_CAUTION_LENS_ENABLED,
         "study_structure_enabled": STUDY_STRUCTURE_ENABLED,
@@ -534,6 +554,7 @@ def active_versions() -> dict[str, str | bool]:
         "wealth_growth_enabled": WEALTH_GROWTH_ENABLED,
         "wealth_storage_enabled": WEALTH_STORAGE_ENABLED,
         "windfall_condition_enabled": WINDFALL_CONDITION_ENABLED,
+        "windfall_sinsal_enabled": WINDFALL_SINSAL_ENABLED,
         "scene_bank_enabled": SCENE_BANK_ENABLED,
         "ten_god_slang_enabled": TEN_GOD_SLANG_ENABLED,
         "palace_life_scope_enabled": PALACE_LIFE_SCOPE_ENABLED,

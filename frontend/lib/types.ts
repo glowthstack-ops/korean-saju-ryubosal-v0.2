@@ -747,6 +747,8 @@ export interface StructurePatternItem {
   evidence: string[];
   // P0 세력 보정 근거(억부 6종만, 구버전 응답에는 없음) — "표면 29%·보정 세력 37%·신약 — 뚜렷한 성립".
   basis_note?: string;
+  // 오행으로 적힌 구조의 오행이 이 명식에서 어느 십성군인지(구버전 응답에는 없음) — "火=비겁 · 金=재성".
+  chart_note?: string;
 }
 
 // 구조 배합 흐름(원국→대운→세운→월) 종합 — POST /manse/luck/pattern-timeline (F8-P1, 2026-10-17)
