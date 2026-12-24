@@ -20,6 +20,11 @@
    (일간 10 × 운 천간 10, `luck_stem_role.json`). 같은 정재도 戊 일간에게는 癸(조금씩 자주), 己
    일간에게는 壬(굵은 줄기)이다. 오늘의 운세 패널·단식 인용 문단·오행 결 블록이 같이 쓴다.
 
+5. `luck_pillar_pair` — 운 기둥 안에서 천간 군과 지지 군이 그 일간 오행에게 이어지는 모양을 적은
+   화면 문장(십성군 순서쌍 25 × 일간 오행 5, `luck_pillar_pair.json`). 같은 '식상+재성' 운도 土
+   일간에게는 金→水(다듬은 것이 흘러 돈이 됨), 木 일간에게는 火→土(드러낸 것이 굳어 돈이 됨)다.
+   오늘의 운세 패널(접힌 영역)과 단식 인용 문단이 같이 쓴다.
+
 원칙:
 - 오행 특성은 십성 해석을 **대체하지 않고** 구체성을 보태는 재료다. 25칸은 해석 후보이지 길흉
   판정표가 아니다 — 유불리는 역할(용·희·기·구신)과 후보 줄이 정한다(판정 우선순위 원칙).
@@ -175,6 +180,29 @@ def luck_stem_role(day_master: Stem | str, stem: Stem | str) -> str | None:
     """
     key = (str(getattr(day_master, "value", day_master)), str(getattr(stem, "value", stem)))
     return luck_stem_roles().get(key)
+
+
+def luck_pillar_pairs() -> dict[tuple[str, str, str], str]:
+    """(일간 오행, 운 천간 군, 운 지지 군) → 운 기둥 안의 쌍 문장(`luck_pillar_pair.json` 125칸)."""
+    return {
+        (it["day"], it["stemGroup"], it["branchGroup"]): it["text"]
+        for it in _load("luck_pillar_pair.json")["items"]
+    }
+
+
+def luck_pillar_pair(day_element: str, stem_group: str, branch_group: str) -> str | None:
+    """운의 천간 군과 지지 군이 그 일간 오행에게 이어지는 모양 한 문장 — 없으면 None.
+
+    십성군 쌍의 뜻(식상+재성 = 벌인 일이 돈으로)은 일간과 무관하게 같지만, 두 군이 서는 오행은
+    일간 오행이 정한다(土 일간 = 金→水, 木 일간 = 火→土). 이 문장은 그 오행 쌍의 모양을 싣는다.
+    화면에 그대로 나가는 해요체 문장이며 좋고 나쁨을 가르지 않는다(서술 전용).
+
+    Args:
+        day_element: 일간 오행(한자 한 글자).
+        stem_group: 운 천간의 십성군 이름(비겁·식상·재성·관성·인성).
+        branch_group: 운 지지 본기의 십성군 이름.
+    """
+    return luck_pillar_pairs().get((day_element, stem_group, branch_group))
 
 
 def group_element(day_element: str, group: str) -> str | None:

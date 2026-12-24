@@ -178,3 +178,42 @@ describe("천간 줄", () => {
     }
   });
 });
+
+// 운 기둥 안의 쌍(docs/17 §53 3층, 2026-12-24) — 같은 결론 줄을 받는 일간이라도 천간과 지지가
+// 이어지는 모양은 일간 오행마다 다르다. 접힌 영역에 한 줄, 구 서버 응답(필드 없음)은 종전 그대로다.
+describe("운 기둥 안의 쌍 줄", () => {
+  const SHAPE = "다듬어 낸 결과물이 여러 곳으로 흘러 돈이 돼요.";
+  it("올해·이번 달 패널 모두 접힌 영역에만 나온다", () => {
+    for (const html of [
+      renderToStaticMarkup(
+        createElement(YearFlowPanel, {
+          flow: { ...yearFlow(yearBrief), pair_shape: SHAPE },
+          myIlju: null,
+        }),
+      ),
+      renderToStaticMarkup(
+        createElement(MonthFlowPanel, {
+          flow: { ...monthFlow(yearBrief), pair_shape: SHAPE },
+          myIlju: null,
+        }),
+      ),
+    ]) {
+      const { top, folded } = parts(html);
+      expect(top).not.toContain(SHAPE);
+      expect(folded).toContain(SHAPE);
+    }
+  });
+  it("필드가 없거나 비면 줄을 만들지 않는다", () => {
+    const base = year(yearBrief, null);
+    for (const value of [null, "", undefined]) {
+      const html = renderToStaticMarkup(
+        createElement(YearFlowPanel, {
+          flow: { ...yearFlow(yearBrief), pair_shape: value },
+          myIlju: null,
+          yearLabel: "병오년",
+        }),
+      );
+      expect(html).toBe(base);
+    }
+  });
+});

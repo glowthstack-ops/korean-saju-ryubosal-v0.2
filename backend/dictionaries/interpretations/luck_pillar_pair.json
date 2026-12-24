@@ -1,0 +1,1007 @@
+{
+ "version": "1.0.0",
+ "note": "운 기둥 안의 쌍 125칸(docs/17 §53, 3층) — 운의 천간(겉으로 온 것)과 지지(바탕으로 온 것)가 그 일간에게 어떤 모양으로 이어지는가. 십성군 순서쌍 25 × 일간 오행 5. 같은 '식상+재성' 운도 土 일간에게는 金→水, 木 일간에게는 火→土 라 이어지는 모양이 다르다. 지지의 군은 본기 기준. stemElement·branchElement 는 검산용(일간 오행과 군으로 계산한 값과 같아야 한다). 해요체 한 문장, 좋고 나쁨을 가르지 않는다. 오늘의 운세 올해·이번 달 패널(접힌 영역)과 채팅·리포트 단식 인용 문단 공용. 서술 전용 — 점수·판정 불변.",
+ "reviewed": false,
+ "items": [
+  {
+   "day": "木",
+   "stemGroup": "비겁",
+   "branchGroup": "비겁",
+   "stemElement": "木",
+   "branchElement": "木",
+   "text": "같이 크자는 사람들이 겹쳐 서로 먼저 뻗으려 해요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "비겁",
+   "branchGroup": "식상",
+   "stemElement": "木",
+   "branchElement": "火",
+   "text": "사람들과 짠 계획이 말과 발표로 환히 드러나요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "비겁",
+   "branchGroup": "재성",
+   "stemElement": "木",
+   "branchElement": "土",
+   "text": "사람들과 벌인 일이 모아 둔 돈을 헤치고 들어가요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "비겁",
+   "branchGroup": "관성",
+   "stemElement": "木",
+   "branchElement": "金",
+   "text": "앞장서려는 뜻이 엄격한 기준에 잘려 다듬어져요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "비겁",
+   "branchGroup": "인성",
+   "stemElement": "木",
+   "branchElement": "水",
+   "text": "깊이 배워 둔 것이 받쳐 줘서 내 계획이 쑥쑥 자라요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "식상",
+   "branchGroup": "비겁",
+   "stemElement": "火",
+   "branchElement": "木",
+   "text": "사람들이 밀어 줘서 보여 주는 일에 불이 붙어요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "식상",
+   "branchGroup": "식상",
+   "stemElement": "火",
+   "branchElement": "火",
+   "text": "말하고 보여 줄 일이 겹쳐 한꺼번에 달아올라요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "식상",
+   "branchGroup": "재성",
+   "stemElement": "火",
+   "branchElement": "土",
+   "text": "드러내 보인 일이 손에 잡히는 돈으로 굳어요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "식상",
+   "branchGroup": "관성",
+   "stemElement": "火",
+   "branchElement": "金",
+   "text": "드러내 놓고 하는 말이 엄격한 기준을 달궈 흔들어요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "식상",
+   "branchGroup": "인성",
+   "stemElement": "火",
+   "branchElement": "水",
+   "text": "보여 주려는 마음을 깊은 생각이 식혀 가라앉혀요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "재성",
+   "branchGroup": "비겁",
+   "stemElement": "土",
+   "branchElement": "木",
+   "text": "모아 둔 돈에 사람들이 파고들어 자리가 흔들려요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "재성",
+   "branchGroup": "식상",
+   "stemElement": "土",
+   "branchElement": "火",
+   "text": "보여 주는 활동이 받쳐 줘서 모이는 돈이 단단해져요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "재성",
+   "branchGroup": "재성",
+   "stemElement": "土",
+   "branchElement": "土",
+   "text": "쌓아 둘 돈거리가 겹쳐 살림이 무거워져요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "재성",
+   "branchGroup": "관성",
+   "stemElement": "土",
+   "branchElement": "金",
+   "text": "모은 돈과 실적이 반듯한 자리로 다듬어져요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "재성",
+   "branchGroup": "인성",
+   "stemElement": "土",
+   "branchElement": "水",
+   "text": "돈을 지키려는 마음이 배움과 쉼의 흐름을 가둬요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "관성",
+   "branchGroup": "비겁",
+   "stemElement": "金",
+   "branchElement": "木",
+   "text": "엄격한 기준이 뻗어 가는 사람과 계획을 쳐서 다듬어요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "관성",
+   "branchGroup": "식상",
+   "stemElement": "金",
+   "branchElement": "火",
+   "text": "굳은 규정이 드러내 놓는 말에 달궈져 모양이 바뀌어요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "관성",
+   "branchGroup": "재성",
+   "stemElement": "金",
+   "branchElement": "土",
+   "text": "쌓아 둔 살림이 받쳐 줘서 맡은 자리가 단단해져요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "관성",
+   "branchGroup": "관성",
+   "stemElement": "金",
+   "branchElement": "金",
+   "text": "따질 기준과 심사가 겹쳐 날이 바짝 서요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "관성",
+   "branchGroup": "인성",
+   "stemElement": "金",
+   "branchElement": "水",
+   "text": "엄격하게 맡은 일이 정보와 자격으로 풀려 나가요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "인성",
+   "branchGroup": "비겁",
+   "stemElement": "水",
+   "branchElement": "木",
+   "text": "깊이 배운 것이 사람들과 벌이는 새 일의 싹이 돼요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "인성",
+   "branchGroup": "식상",
+   "stemElement": "水",
+   "branchElement": "火",
+   "text": "오래 한 생각이 보여 주려는 마음을 가라앉혀 골라요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "인성",
+   "branchGroup": "재성",
+   "stemElement": "水",
+   "branchElement": "土",
+   "text": "깊이 파려는 공부에 돈 챙길 일이 둑을 쌓아요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "인성",
+   "branchGroup": "관성",
+   "stemElement": "水",
+   "branchElement": "金",
+   "text": "엄격한 심사를 거친 것이 내 자격과 정보로 흘러와요."
+  },
+  {
+   "day": "木",
+   "stemGroup": "인성",
+   "branchGroup": "인성",
+   "stemElement": "水",
+   "branchElement": "水",
+   "text": "생각과 정보가 겹쳐 속이 더 깊어져요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "비겁",
+   "branchGroup": "비겁",
+   "stemElement": "火",
+   "branchElement": "火",
+   "text": "기세 센 사람들이 겹쳐 서로 달아올라요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "비겁",
+   "branchGroup": "식상",
+   "stemElement": "火",
+   "branchElement": "土",
+   "text": "달아오른 뜻이 손에 잡히는 결과물로 굳어요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "비겁",
+   "branchGroup": "재성",
+   "stemElement": "火",
+   "branchElement": "金",
+   "text": "사람들의 열기가 꼼꼼히 챙기던 돈을 달궈 움직여요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "비겁",
+   "branchGroup": "관성",
+   "stemElement": "火",
+   "branchElement": "水",
+   "text": "달아오른 기세를 조율하는 자리가 식혀 골라요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "비겁",
+   "branchGroup": "인성",
+   "stemElement": "火",
+   "branchElement": "木",
+   "text": "읽고 배운 것이 땔감이 돼서 내 기세가 살아나요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "식상",
+   "branchGroup": "비겁",
+   "stemElement": "土",
+   "branchElement": "火",
+   "text": "사람들의 열기가 받쳐 줘서 만들던 것이 모양을 갖춰요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "식상",
+   "branchGroup": "식상",
+   "stemElement": "土",
+   "branchElement": "土",
+   "text": "만들고 쌓을 일이 겹쳐 손이 무거워져요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "식상",
+   "branchGroup": "재성",
+   "stemElement": "土",
+   "branchElement": "金",
+   "text": "묵묵히 만든 결과물이 값과 계약으로 다듬어져요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "식상",
+   "branchGroup": "관성",
+   "stemElement": "土",
+   "branchElement": "水",
+   "text": "손에 잡히는 결과물이 흐르던 조직 일에 둑을 쌓아요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "식상",
+   "branchGroup": "인성",
+   "stemElement": "土",
+   "branchElement": "木",
+   "text": "만들어 가던 일을 새로 배운 것이 헤쳐 길을 바꿔요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "재성",
+   "branchGroup": "비겁",
+   "stemElement": "金",
+   "branchElement": "火",
+   "text": "꼼꼼히 챙기던 돈이 사람들의 열기에 달궈져 모양이 바뀌어요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "재성",
+   "branchGroup": "식상",
+   "stemElement": "金",
+   "branchElement": "土",
+   "text": "쌓아 온 결과물이 받쳐 줘서 정산과 계약이 단단해져요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "재성",
+   "branchGroup": "재성",
+   "stemElement": "金",
+   "branchElement": "金",
+   "text": "따지고 맞출 돈 일이 겹쳐 계산이 날카로워져요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "재성",
+   "branchGroup": "관성",
+   "stemElement": "金",
+   "branchElement": "水",
+   "text": "꼼꼼히 맞춘 돈과 계약이 조직 안의 자리로 풀려 나가요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "재성",
+   "branchGroup": "인성",
+   "stemElement": "金",
+   "branchElement": "木",
+   "text": "손익을 따지는 마음이 자라려던 공부를 쳐서 줄여요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "관성",
+   "branchGroup": "비겁",
+   "stemElement": "水",
+   "branchElement": "火",
+   "text": "조율하는 자리의 일이 달아오른 사람들을 식혀 골라요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "관성",
+   "branchGroup": "식상",
+   "stemElement": "水",
+   "branchElement": "土",
+   "text": "흘러가던 조직 일에 내가 만든 결과물이 둑을 세워요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "관성",
+   "branchGroup": "재성",
+   "stemElement": "水",
+   "branchElement": "金",
+   "text": "꼼꼼한 정산과 계약이 받쳐 줘서 맡은 일이 술술 풀려요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "관성",
+   "branchGroup": "관성",
+   "stemElement": "水",
+   "branchElement": "水",
+   "text": "맞춰 줘야 할 사람과 일이 겹쳐 물밀듯 불어나요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "관성",
+   "branchGroup": "인성",
+   "stemElement": "水",
+   "branchElement": "木",
+   "text": "맞춰 가며 맡은 일이 배움과 자격의 싹으로 자라요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "인성",
+   "branchGroup": "비겁",
+   "stemElement": "木",
+   "branchElement": "火",
+   "text": "읽고 배운 것이 사람들 앞에서 말과 기세로 드러나요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "인성",
+   "branchGroup": "식상",
+   "stemElement": "木",
+   "branchElement": "土",
+   "text": "새로 배운 것이 굳어 있던 작업 방식을 헤쳐 길을 내요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "인성",
+   "branchGroup": "재성",
+   "stemElement": "木",
+   "branchElement": "金",
+   "text": "자라려던 공부가 손익 계산에 잘려 쓸모 있게 다듬어져요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "인성",
+   "branchGroup": "관성",
+   "stemElement": "木",
+   "branchElement": "水",
+   "text": "조직의 뒷받침이 물이 돼서 배움과 자격이 자라요."
+  },
+  {
+   "day": "火",
+   "stemGroup": "인성",
+   "branchGroup": "인성",
+   "stemElement": "木",
+   "branchElement": "木",
+   "text": "배우고 읽을 것이 겹쳐 가지처럼 뻗어 나가요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "비겁",
+   "branchGroup": "비겁",
+   "stemElement": "土",
+   "branchElement": "土",
+   "text": "제 몫을 지키는 사람들이 겹쳐 서로 버티고 서요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "비겁",
+   "branchGroup": "식상",
+   "stemElement": "土",
+   "branchElement": "金",
+   "text": "쌓아 온 내 경험이 기술과 솜씨로 벼려져요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "비겁",
+   "branchGroup": "재성",
+   "stemElement": "土",
+   "branchElement": "水",
+   "text": "사람들과 내 고집이 돌던 돈의 흐름에 둑을 쌓아요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "비겁",
+   "branchGroup": "관성",
+   "stemElement": "土",
+   "branchElement": "木",
+   "text": "버티던 내 자리를 새 규칙과 제도가 헤치고 들어와요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "비겁",
+   "branchGroup": "인성",
+   "stemElement": "土",
+   "branchElement": "火",
+   "text": "따뜻한 도움과 배움이 받쳐 줘서 내 자리가 굳어져요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "식상",
+   "branchGroup": "비겁",
+   "stemElement": "金",
+   "branchElement": "土",
+   "text": "사람들과 쌓은 경험이 받쳐 줘서 다듬는 솜씨에 날이 서요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "식상",
+   "branchGroup": "식상",
+   "stemElement": "金",
+   "branchElement": "金",
+   "text": "다듬고 고칠 일이 겹쳐 손끝이 날카로워져요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "식상",
+   "branchGroup": "재성",
+   "stemElement": "金",
+   "branchElement": "水",
+   "text": "다듬어 낸 결과물이 여러 곳으로 흘러 돈이 돼요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "식상",
+   "branchGroup": "관성",
+   "stemElement": "金",
+   "branchElement": "木",
+   "text": "따지고 고치는 말이 새로 만든 규칙을 쳐서 다듬어요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "식상",
+   "branchGroup": "인성",
+   "stemElement": "金",
+   "branchElement": "火",
+   "text": "다듬던 솜씨가 배움과 윗사람 말에 달궈져 모양이 바뀌어요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "재성",
+   "branchGroup": "비겁",
+   "stemElement": "水",
+   "branchElement": "土",
+   "text": "돌던 돈의 흐름을 사람들과 내 고집이 가둬 세워요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "재성",
+   "branchGroup": "식상",
+   "stemElement": "水",
+   "branchElement": "金",
+   "text": "다듬어 온 기술이 샘이 돼서 돈이 흘러 들어와요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "재성",
+   "branchGroup": "재성",
+   "stemElement": "水",
+   "branchElement": "水",
+   "text": "돌고 도는 돈 일이 겹쳐 흐름이 크게 불어나요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "재성",
+   "branchGroup": "관성",
+   "stemElement": "水",
+   "branchElement": "木",
+   "text": "돌리던 돈이 새 자리와 일거리의 싹으로 자라요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "재성",
+   "branchGroup": "인성",
+   "stemElement": "水",
+   "branchElement": "火",
+   "text": "돈 계산이 배우고 알리려던 열기를 식혀 가라앉혀요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "관성",
+   "branchGroup": "비겁",
+   "stemElement": "木",
+   "branchElement": "土",
+   "text": "새 규칙과 새 일이 버티던 내 자리를 헤쳐 길을 내요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "관성",
+   "branchGroup": "식상",
+   "stemElement": "木",
+   "branchElement": "金",
+   "text": "뻗어 오는 새 일과 규칙을 내 솜씨가 쳐서 쓸 만하게 다듬어요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "관성",
+   "branchGroup": "재성",
+   "stemElement": "木",
+   "branchElement": "水",
+   "text": "돌던 돈이 물이 돼서 맡은 자리와 일이 쑥쑥 자라요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "관성",
+   "branchGroup": "관성",
+   "stemElement": "木",
+   "branchElement": "木",
+   "text": "새로 맡을 일과 고칠 제도가 겹쳐 한꺼번에 뻗어요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "관성",
+   "branchGroup": "인성",
+   "stemElement": "木",
+   "branchElement": "火",
+   "text": "맡아서 키운 일이 인정과 이름으로 환히 드러나요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "인성",
+   "branchGroup": "비겁",
+   "stemElement": "火",
+   "branchElement": "土",
+   "text": "받은 도움과 배움이 내 자리와 사람들 속에 자리 잡아요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "인성",
+   "branchGroup": "식상",
+   "stemElement": "火",
+   "branchElement": "金",
+   "text": "새로 배운 것이 다듬던 솜씨를 달궈 쓸모 있는 모양으로 바꿔요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "인성",
+   "branchGroup": "재성",
+   "stemElement": "火",
+   "branchElement": "水",
+   "text": "배우고 알리려는 열기를 돈 걱정이 식혀 골라요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "인성",
+   "branchGroup": "관성",
+   "stemElement": "火",
+   "branchElement": "木",
+   "text": "맡은 일과 자리가 땔감이 돼서 인정과 배움이 살아나요."
+  },
+  {
+   "day": "土",
+   "stemGroup": "인성",
+   "branchGroup": "인성",
+   "stemElement": "火",
+   "branchElement": "火",
+   "text": "알아듣고 알려 줄 것이 겹쳐 머리가 달아올라요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "비겁",
+   "branchGroup": "비겁",
+   "stemElement": "金",
+   "branchElement": "金",
+   "text": "선이 분명한 사람들이 겹쳐 서로 날을 세워요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "비겁",
+   "branchGroup": "식상",
+   "stemElement": "金",
+   "branchElement": "水",
+   "text": "다져 둔 내 기준이 말과 연결하는 일로 풀려 나가요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "비겁",
+   "branchGroup": "재성",
+   "stemElement": "金",
+   "branchElement": "木",
+   "text": "사람들과 내 기준이 키우던 돈줄을 쳐서 가려내요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "비겁",
+   "branchGroup": "관성",
+   "stemElement": "金",
+   "branchElement": "火",
+   "text": "굳은 내 방식이 남들 보는 자리의 압박에 달궈져요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "비겁",
+   "branchGroup": "인성",
+   "stemElement": "金",
+   "branchElement": "土",
+   "text": "쌓아 온 경험이 받쳐 줘서 내 기준이 단단해져요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "식상",
+   "branchGroup": "비겁",
+   "stemElement": "水",
+   "branchElement": "金",
+   "text": "선이 분명한 사람들이 샘이 돼서 이어 주는 일이 흘러나와요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "식상",
+   "branchGroup": "식상",
+   "stemElement": "水",
+   "branchElement": "水",
+   "text": "듣고 이어 줄 일이 겹쳐 말과 소식이 불어나요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "식상",
+   "branchGroup": "재성",
+   "stemElement": "水",
+   "branchElement": "木",
+   "text": "이어 주고 흘려보낸 일이 길게 크는 수입의 싹이 돼요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "식상",
+   "branchGroup": "관성",
+   "stemElement": "水",
+   "branchElement": "火",
+   "text": "돌려서 하는 말이 드러난 자리의 열기를 식혀요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "식상",
+   "branchGroup": "인성",
+   "stemElement": "水",
+   "branchElement": "土",
+   "text": "흘러가던 내 활동을 쌓아 둔 경험과 문서가 가둬 세워요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "재성",
+   "branchGroup": "비겁",
+   "stemElement": "木",
+   "branchElement": "金",
+   "text": "키우던 돈줄이 사람들과 내 기준에 잘려 다듬어져요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "재성",
+   "branchGroup": "식상",
+   "stemElement": "木",
+   "branchElement": "水",
+   "text": "이어 주고 흘려보낸 일이 물이 돼서 돈줄이 자라요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "재성",
+   "branchGroup": "재성",
+   "stemElement": "木",
+   "branchElement": "木",
+   "text": "키울 돈거리가 겹쳐 여러 갈래로 뻗어요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "재성",
+   "branchGroup": "관성",
+   "stemElement": "木",
+   "branchElement": "火",
+   "text": "키워 온 돈과 실적이 평판과 자리로 환히 드러나요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "재성",
+   "branchGroup": "인성",
+   "stemElement": "木",
+   "branchElement": "土",
+   "text": "돈을 키우려는 마음이 쌓아 둔 경험과 쉼을 헤치고 들어가요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "관성",
+   "branchGroup": "비겁",
+   "stemElement": "火",
+   "branchElement": "金",
+   "text": "남들 보는 자리의 압박이 굳은 내 방식을 달궈 모양을 바꿔요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "관성",
+   "branchGroup": "식상",
+   "stemElement": "火",
+   "branchElement": "水",
+   "text": "드러난 자리의 열기를 내가 돌려서 하는 말이 식혀요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "관성",
+   "branchGroup": "재성",
+   "stemElement": "火",
+   "branchElement": "木",
+   "text": "키워 온 돈과 실적이 땔감이 돼서 자리와 평판이 살아나요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "관성",
+   "branchGroup": "관성",
+   "stemElement": "火",
+   "branchElement": "火",
+   "text": "남들 보는 책임이 겹쳐 평판의 열기가 달아올라요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "관성",
+   "branchGroup": "인성",
+   "stemElement": "火",
+   "branchElement": "土",
+   "text": "드러난 자리에서 한 일이 경력과 문서로 굳어요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "인성",
+   "branchGroup": "비겁",
+   "stemElement": "土",
+   "branchElement": "金",
+   "text": "쌓아 온 경험과 배움이 내 기준과 사람들 속에서 벼려져요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "인성",
+   "branchGroup": "식상",
+   "stemElement": "土",
+   "branchElement": "水",
+   "text": "쌓아 둔 경험과 문서가 흘러가던 활동에 둑을 쌓아 쓰이게 해요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "인성",
+   "branchGroup": "재성",
+   "stemElement": "土",
+   "branchElement": "木",
+   "text": "쌓아 둔 경험과 쉼을 돈 키울 일이 헤치고 들어와요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "인성",
+   "branchGroup": "관성",
+   "stemElement": "土",
+   "branchElement": "火",
+   "text": "드러난 자리의 일이 받쳐 줘서 경력과 자격이 굳어요."
+  },
+  {
+   "day": "金",
+   "stemGroup": "인성",
+   "branchGroup": "인성",
+   "stemElement": "土",
+   "branchElement": "土",
+   "text": "써먹을 배움과 문서가 겹쳐 차곡차곡 쌓여요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "비겁",
+   "branchGroup": "비겁",
+   "stemElement": "水",
+   "branchElement": "水",
+   "text": "속 깊은 사람들이 겹쳐 서로 눈치만 살펴요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "비겁",
+   "branchGroup": "식상",
+   "stemElement": "水",
+   "branchElement": "木",
+   "text": "속에 모아 둔 생각이 새 기획의 싹으로 자라요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "비겁",
+   "branchGroup": "재성",
+   "stemElement": "水",
+   "branchElement": "火",
+   "text": "사람들과 내 망설임이 달아오른 돈 판을 식혀요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "비겁",
+   "branchGroup": "관성",
+   "stemElement": "水",
+   "branchElement": "土",
+   "text": "흘러가던 내 방식을 오래된 자리와 규칙이 가둬 세워요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "비겁",
+   "branchGroup": "인성",
+   "stemElement": "水",
+   "branchElement": "金",
+   "text": "정리해 둔 배움이 샘이 돼서 내 힘이 흘러나와요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "식상",
+   "branchGroup": "비겁",
+   "stemElement": "木",
+   "branchElement": "水",
+   "text": "속 깊은 사람들이 물이 돼서 기획하던 일이 자라요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "식상",
+   "branchGroup": "식상",
+   "stemElement": "木",
+   "branchElement": "木",
+   "text": "기획하고 키울 일이 겹쳐 여러 갈래로 뻗어요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "식상",
+   "branchGroup": "재성",
+   "stemElement": "木",
+   "branchElement": "火",
+   "text": "키워 온 기획이 사람들 눈에 띄어 돈으로 드러나요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "식상",
+   "branchGroup": "관성",
+   "stemElement": "木",
+   "branchElement": "土",
+   "text": "새로 벌이는 기획이 굳어 있던 자리와 규칙을 헤쳐 길을 내요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "식상",
+   "branchGroup": "인성",
+   "stemElement": "木",
+   "branchElement": "金",
+   "text": "뻗어 가던 기획이 따지고 정리하는 말에 잘려 다듬어져요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "재성",
+   "branchGroup": "비겁",
+   "stemElement": "火",
+   "branchElement": "水",
+   "text": "달아오른 돈 판을 사람들과 내 망설임이 식혀 가라앉혀요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "재성",
+   "branchGroup": "식상",
+   "stemElement": "火",
+   "branchElement": "木",
+   "text": "키워 온 기획이 땔감이 돼서 돈 판에 불이 붙어요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "재성",
+   "branchGroup": "재성",
+   "stemElement": "火",
+   "branchElement": "火",
+   "text": "사람 만나 벌일 돈 일이 겹쳐 판이 달아올라요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "재성",
+   "branchGroup": "관성",
+   "stemElement": "火",
+   "branchElement": "土",
+   "text": "벌여서 번 돈과 실적이 오래 갈 자리로 굳어요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "재성",
+   "branchGroup": "인성",
+   "stemElement": "火",
+   "branchElement": "金",
+   "text": "돈 벌려는 열기가 정리해 둔 배움과 문서를 달궈 흔들어요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "관성",
+   "branchGroup": "비겁",
+   "stemElement": "土",
+   "branchElement": "水",
+   "text": "오래된 자리와 규칙이 흘러가던 내 방식에 둑을 쌓아요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "관성",
+   "branchGroup": "식상",
+   "stemElement": "土",
+   "branchElement": "木",
+   "text": "굳어 있던 자리와 규칙을 내가 벌이는 기획이 헤치고 들어가요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "관성",
+   "branchGroup": "재성",
+   "stemElement": "土",
+   "branchElement": "火",
+   "text": "벌여서 번 돈과 실적이 받쳐 줘서 맡은 자리가 굳어요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "관성",
+   "branchGroup": "관성",
+   "stemElement": "土",
+   "branchElement": "土",
+   "text": "오래 질 책임이 겹쳐 어깨가 무거워져요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "관성",
+   "branchGroup": "인성",
+   "stemElement": "土",
+   "branchElement": "金",
+   "text": "묵묵히 지킨 자리가 자격과 체계로 벼려져요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "인성",
+   "branchGroup": "비겁",
+   "stemElement": "金",
+   "branchElement": "水",
+   "text": "정리해 둔 배움이 내 판단과 사람들 사이로 풀려 나가요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "인성",
+   "branchGroup": "식상",
+   "stemElement": "金",
+   "branchElement": "木",
+   "text": "따지고 정리하는 공부가 뻗어 가던 기획을 쳐서 다듬어요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "인성",
+   "branchGroup": "재성",
+   "stemElement": "金",
+   "branchElement": "火",
+   "text": "정리해 둔 배움과 문서가 돈 벌려는 열기에 달궈져요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "인성",
+   "branchGroup": "관성",
+   "stemElement": "金",
+   "branchElement": "土",
+   "text": "오래 지킨 자리가 받쳐 줘서 자격과 체계가 단단해져요."
+  },
+  {
+   "day": "水",
+   "stemGroup": "인성",
+   "branchGroup": "인성",
+   "stemElement": "金",
+   "branchElement": "金",
+   "text": "정리하고 따질 공부가 겹쳐 생각이 날카로워져요."
+  }
+ ]
+}

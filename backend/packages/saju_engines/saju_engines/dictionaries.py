@@ -1680,6 +1680,28 @@ class LuckStemRoleFile(_AliasModel):
     items: list[LuckStemRoleItem] = Field(min_length=100, max_length=100)
 
 
+class LuckPillarPairItem(_AliasModel):
+    """운 기둥 안의 쌍 1칸 — 일간 오행(day)에게 운의 천간 군(stemGroup)과 지지 군(branchGroup)이
+    이어지는 모양을 적은 화면 문장. stemElement·branchElement 는 검산용."""
+
+    day: _ElementChar
+    stem_group: _GroupName = Field(alias="stemGroup")
+    branch_group: _GroupName = Field(alias="branchGroup")
+    stem_element: _ElementChar = Field(alias="stemElement")
+    branch_element: _ElementChar = Field(alias="branchElement")
+    text: str = Field(min_length=15, max_length=45)
+
+
+class LuckPillarPairFile(_AliasModel):
+    """운 기둥 안의 쌍 사전 (interpretations/luck_pillar_pair.json, 2026-12-24) — 십성군 순서쌍
+    25 × 일간 오행 5."""
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    items: list[LuckPillarPairItem] = Field(min_length=125, max_length=125)
+
+
 class IljuLuckRelationBranchItem(_AliasModel):
     """일주 × 운 지지 관계 1칸 — 관계 종류 × (내 자리 오행, 운 지지 오행) × 일간 오행.
 
@@ -4004,6 +4026,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/relation_ten_god_pairs.json": RelationTenGodPairsFile,
     "interpretations/luck_stem_role.json": LuckStemRoleFile,
     "interpretations/ilju_luck_relation.json": IljuLuckRelationFile,
+    "interpretations/luck_pillar_pair.json": LuckPillarPairFile,
     "interpretations/spouse_palace_tendency.json": SpousePalaceTendencyFile,
     "interpretations/contrast_scenes.json": ContrastScenesFile,
     "interpretations/scene_bank.json": SceneBankFile,
@@ -6479,6 +6502,47 @@ def _lint_ilju_luck_relation(file: IljuLuckRelationFile) -> list[str]:
     return errors
 
 
+def _lint_luck_pillar_pair(file: LuckPillarPairFile) -> list[str]:
+    """luck_pillar_pair.json — 일간 오행 5 × 십성군 순서쌍 25 를 한 번씩, 두 군이 서는 오행 표기가
+    계산값과 일치, 해요체 한 문장, 문장 중복 금지(같은 문장이 다른 일간 오행·다른 쌍에 나가면 칸을
+    가른 뜻이 없다), 명리 용어·오행 이름·근거 구절·단정 어휘 금지."""
+    head = "interpretations/luck_pillar_pair.json"
+    errors: list[str] = []
+    keys = [(it.day, it.stem_group, it.branch_group) for it in file.items]
+    expected = {
+        (day, sg, bg)
+        for day in _ILJU_LUCK_RELATION_CYCLE
+        for sg in _ILJU_LUCK_RELATION_GROUPS
+        for bg in _ILJU_LUCK_RELATION_GROUPS
+    }
+    if set(keys) != expected or len(keys) != len(set(keys)):
+        errors.append(f"{head}: 일간 오행 5 × 십성군 순서쌍 25 를 한 번씩 덮어야 한다")
+    seen: dict[str, str] = {}
+    for it in file.items:
+        name = f"{it.day}일간 {it.stem_group}+{it.branch_group}"
+        want = tuple(
+            _ILJU_LUCK_RELATION_CYCLE[
+                (
+                    _ILJU_LUCK_RELATION_CYCLE.index(it.day)
+                    + _ILJU_LUCK_RELATION_GROUPS.index(group)
+                ) % 5
+            ]
+            for group in (it.stem_group, it.branch_group)
+        )
+        if (it.stem_element, it.branch_element) != want:
+            errors.append(f"{head}: {name} 오행 표기는 {want[0]}·{want[1]} 여야 한다")
+        if not it.text.endswith("요.") or it.text.count(".") != 1:
+            errors.append(f"{head}: {name} 문장은 해요체 한 문장이어야 한다")
+        if it.text in seen:
+            errors.append(f"{head}: {name} 문장이 {seen[it.text]} 칸과 같다")
+        seen.setdefault(it.text, name)
+        for term in (*_FLOW_BRIEF_TERMS, *_LUCK_STEM_ROLE_BANNED):
+            if term in it.text:
+                errors.append(f"{head}: {name} 문장에 쓰지 않는 낱말 '{term}'")
+        errors.extend(_scene_text_errors(head, name, [("text", it.text)]))
+    return errors
+
+
 def _lint_spouse_palace_tendency(file: SpousePalaceTendencyFile) -> list[str]:
     """spouse_palace_tendency.json — 십성 절은 10십성을 빠짐없이 한 번씩, 금지 어휘 검사."""
     head = "interpretations/spouse_palace_tendency.json"
@@ -7125,6 +7189,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_luck_stem_role(parsed))
         elif isinstance(parsed, IljuLuckRelationFile):
             errors.extend(_lint_ilju_luck_relation(parsed))
+        elif isinstance(parsed, LuckPillarPairFile):
+            errors.extend(_lint_luck_pillar_pair(parsed))
         elif isinstance(parsed, SpousePalaceTendencyFile):
             errors.extend(_lint_spouse_palace_tendency(parsed))
         elif isinstance(parsed, FlowBriefFile):

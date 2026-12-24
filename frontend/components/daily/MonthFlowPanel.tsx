@@ -80,6 +80,10 @@ function MonthFlowDetail({
     <>
       <div className="mt-3">
         <p className="text-xs font-semibold text-gray-500">천간 공통 흐름</p>
+        {/* 운 기둥 안의 쌍(docs/17 §53 3층) — 이번 달 천간과 지지가 이 일간에게 이어지는 모양. */}
+        {flow.pair_shape && (
+          <p className="mt-1 text-sm leading-relaxed text-gray-700">{flow.pair_shape}</p>
+        )}
         {split ? (
           <ul className="mt-1 space-y-1">
             {splitSentences(flow.common).map((line) => (

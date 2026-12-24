@@ -456,6 +456,9 @@ class DailyMonthStemFlow(BaseModel):
     # 천간 줄(docs/17 §53 2층 — 2026-12-24) — 일간이 월운 천간과 합하거나 충하는 달에만 두 문장.
     # 요약 칸과 같이 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 None.
     stem_relation: str | None = None
+    # 운 기둥 안의 쌍(docs/17 §53 3층 — 2026-12-24) — 월운 천간 군과 지지 군이 이 일간 오행에게
+    # 이어지는 모양 한 문장. 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 None.
+    pair_shape: str | None = None
     # 조건 줄('이런 명식이라면', docs/17 §52 — 2026-12-24) — 12신살 관점의 로또 풀이 한 줄.
     # 요약 칸과 같이 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 빈 목록(날짜 계약 불변).
     conditions: list[str] = Field(default_factory=list)
@@ -483,6 +486,9 @@ class DailyYearStemFlow(BaseModel):
     # 천간 줄(docs/17 §53 2층 — 2026-12-24) — 일간이 세운 천간과 합하거나 충하는 해에만 두 문장.
     # 요약 칸과 같이 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 None.
     stem_relation: str | None = None
+    # 운 기둥 안의 쌍(docs/17 §53 3층 — 2026-12-24) — 세운 천간 군과 지지 군이 이 일간 오행에게
+    # 이어지는 모양 한 문장. 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 None.
+    pair_shape: str | None = None
 
 
 class DailyIljuSituation(BaseModel):
