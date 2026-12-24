@@ -6,13 +6,14 @@
 from __future__ import annotations
 
 from saju_shared_types.analysis import ForceAnalysis
-from saju_shared_types.constants import CONTROLS, GENERATES
-from saju_shared_types.enums import Element
+from saju_shared_types.constants import CONTROLS, GENERATES, STEM_ELEMENT
+from saju_shared_types.enums import Element, Stem
 from saju_shared_types.pillars import FourPillarsResult
 from saju_shared_types.structure import StructureAnalysis
 from saju_shared_types.yongsin import SpecialCaseCheck
 
 from ..relations.hap_modes import detect_hwagi
+from ..strength.dominant_check import dominant_kind as day_master_side_kind
 from ..strength.follow_check import detect_follow
 from .operational_role_config import DOMINANT_CONTROLLER_PRESENT_PCT
 
@@ -46,6 +47,12 @@ def detect_special_cases(
     strongest_el = max(pct, key=lambda e: pct[e])
     maxpct = pct[strongest_el]
     dominant_detected = maxpct >= 60.0 and band in ("신강", "태신강")  # 7단계(2026-10-07)
+    # 격국 신호와 같은 전제(2026-12-24): 압도 오행이 일간 쪽 세력(비겁·인성)일 때만 전왕이다.
+    # 식상·재성·관살이 60%를 넘으면서 신강인 명식에 '가전왕' 후보와 경고가 붙던 것을 막는다.
+    if dominant_detected and pillars is not None and day_master_side_kind(
+        STEM_ELEMENT[Stem(pillars.day.stem)], Element(strongest_el)
+    ) is None:
+        dominant_detected = False
     # E(2026-10-01): 압도 오행을 극하는 오행이 분포 임계 이상 남아 있으면 기세 집중이 깨져 진전왕이
     # 아니다 → detail 을 'pseudo:'로 표기(플래그 ON 시 build_yongsin 이 억부와 경쟁시킨다). 플래그
     # OFF 면 detail 표기만 바뀌고 판정은 기존과 같다.

@@ -508,6 +508,13 @@ export function GeokgukPanel({ result }: { result: ManseResult }) {
   // 파격은 코드 대신 한글 근거(evidence)+구제 여부로 표시.
   const failures = ((e?.failures as Array<Record<string, unknown>> | undefined) ?? []).filter((f) => f.active);
   const sfGrade = String(e?.success_failure_grade ?? "");
+  // 특수격으로 치환된 명식의 성패 평가는 밀려난 정격 후보를 잰 값이다 — 무엇을 잰 값인지 밝힌다.
+  const sfBasis = special?.override && special.jeonggyeok ? `정격 ${String(special.jeonggyeok)} 기준: ` : "";
+  // 전왕 신호 가운데 인성이 압도한 구조(종강격)는 일행득기와 따로 부른다.
+  const specialTypeKo =
+    special?.type === "dominant" && special.dominant_kind === "resource"
+      ? "종강"
+      : (SPECIAL_TYPE_KO[String(special?.type)] ?? "특수격");
   const hu = hourUnknownOf(result);
   const geokUnconfirmed = hu?.unconfirmed.includes("geokguk") ?? false;
   const mainName = geokUnconfirmed ? (
@@ -524,14 +531,14 @@ export function GeokgukPanel({ result }: { result: ManseResult }) {
         <ConsensusBadge hu={hu} item="geokguk" />
         {e && (
           <span className={`rounded px-1.5 py-0.5 text-[11px] ${SF_BADGE[sfGrade] ?? "bg-gray-100 text-gray-600"}`}>
-            {String(e.success_failure_label)}
+            {sfBasis}{String(e.success_failure_label)}
           </span>
         )}
       </p>
       {special && (
         <div className="mt-1.5 rounded border border-violet-200 bg-violet-50 p-2 text-xs text-violet-700">
           <b>{special.override ? "특수격: " : "특수격 가능성: "}{String(special.name)}</b>
-          <span className="text-violet-500"> ({SPECIAL_TYPE_KO[String(special.type)] ?? "특수격"})</span>
+          <span className="text-violet-500"> ({specialTypeKo})</span>
           <div className="text-violet-500">
             {String(special.reason)}
             {special.override ? ` — 정격(${String(special.jeonggyeok)})과 병행 해석` : " — 정격과 병행 검토"}
@@ -553,7 +560,7 @@ export function GeokgukPanel({ result }: { result: ManseResult }) {
           <div className="text-gray-500">{String(e.clarity_policy)}</div>
           {failures.length > 0 && (
             <div className="text-amber-700">
-              병(파격): {failures.map((f) => `${String(f.evidence)}${f.rescued ? "(구제 있음)" : "(구제 없음)"}`).join(" · ")}
+              {sfBasis ? "정격 기준 " : ""}병(파격): {failures.map((f) => `${String(f.evidence)}${f.rescued ? "(구제 있음)" : "(구제 없음)"}`).join(" · ")}
             </div>
           )}
         </div>
@@ -774,7 +781,9 @@ function patternLine(p: StructurePatternItem): string {
   const desc = p.llm_tag.replace(/^[^:]+:\s*/, "");
   const alias = p.aliases.length ? ` (별칭: ${p.aliases.join("·")})` : "";
   const basis = p.basis_note ? ` · ${p.basis_note}` : "";
-  return `${p.name_ko}(${p.name_hanja}) — ${desc}${alias}${basis}`;
+  // 오행 구조는 이 명식에서 그 오행이 어느 십성인지 함께 적는다(백엔드 계산값).
+  const chart = p.chart_note ? ` (이 명식: ${p.chart_note})` : "";
+  return `${p.name_ko}(${p.name_hanja}) — ${desc}${chart}${alias}${basis}`;
 }
 
 export function StructurePanel({ result }: { result: ManseResult }) {

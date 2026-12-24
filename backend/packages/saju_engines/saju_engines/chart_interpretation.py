@@ -32,7 +32,10 @@ from saju_manse_analysis.yongsin.operational_role_config import (
 from saju_manse_core.pillars.twelve_unseong import twelve_unseong
 from saju_shared_types.constants import (
     BRANCH_ELEMENT,
+    BRANCH_KO,
+    STEM_CLASHES,
     STEM_ELEMENT,
+    STEM_KO,
     main_hidden_stem,
     ten_god,
 )
@@ -48,8 +51,10 @@ from saju_shared_types.manse_result import ManseV2Result
 from saju_shared_types.palace_scope import palace_column
 from saju_shared_types.twelve_sinsal import TWELVE_SINSAL_POSITIONAL
 
+from . import period_v2_config
 from .clash_relief import natal_clash_relief_by_name
 from .dohwa import analyze_luck_dohwa
+from .ten_god_element import PAIR_PHRASE_RELATIONS, relation_pair_phrase
 
 _DICT_DIR = Path(__file__).resolve().parents[3] / "dictionaries"
 _PALACE_KO = {"year": "연주", "month": "월주", "day": "일주", "hour": "시주"}
@@ -60,16 +65,41 @@ _PALACE_ROLE = palace_column("kin_role")
 _PALACE_SCOPE = palace_column("relation_scope")
 # 원국 관계 중 명식 구조에 표기할 가시 관계 — 지장간 암합류는 보조라 제외(다이어그램 정책 동일).
 _HIDDEN_RELATION_PREFIX = "hidden_"
+_BRANCH_VALUES: frozenset[str] = frozenset(b.value for b in Branch)
+_STEM_VALUES: frozenset[str] = frozenset(s.value for s in Stem)
 # relations.json에 participants가 없는 패턴형 관계의 표시명.
 _PATTERN_RELATION_KO = {
     "gan_yeo_ji_dong": "간여지동", "ganyeojidong": "간여지동",
     "byeongjon": "병존", "bokeum": "복음",
+    # 엔진(manse_core)이 내보내는 병존 종류(2026-12-24 — 영문 종류명이 그대로 나가던 것 교정).
+    "stem_duplication": "천간 병존", "branch_duplication": "지지 병존",
 }
 _MAX_RELATION_LINES = 8  # 원국 관계 표기 상한(고정 prefix 토큰 절제)
 _MAX_RELATION_EXCERPTS = 4
 _PATTERN_RELATION_TEXT_ID = {
     "gan_yeo_ji_dong": "rel_간여지동", "ganyeojidong": "rel_간여지동",
     "byeongjon": "rel_병존", "bokeum": "rel_복음",
+    "stem_duplication": "rel_병존", "branch_duplication": "rel_병존",
+}
+#: 엔진(manse_core) 관계 종류 → relations.json 의 type 후보(2026-12-24).
+#: 두 쪽의 종류 이름이 다르다(`clash` ↔ `branch_clash`, `punishment` ↔ `punishment_triple`).
+#: 글자 쌍만으로 항목을 고르면, 같은 두 글자에 충·파·해와 형이 함께 서는 명식에서 형이 충·파·해
+#: 이름으로 한 번 더 표시되고 형이라는 사실은 프롬프트에서 사라진다(丑未·未戌·寅申·寅巳).
+#: 여기 있는 종류는 type 이 맞는 항목만 고르고, 맞는 항목이 없으면 한글 이름 조립으로 넘긴다.
+_ENGINE_RELATION_DICT_TYPES: dict[str, tuple[str, ...]] = {
+    "clash": ("branch_clash", "stem_clash"),
+    "break": ("branch_break",),
+    "harm": ("harm",),
+    "punishment": ("punishment_triple", "punishment_mutual"),
+    "self_punishment": ("self_punishment",),
+    "six_combination": ("six_combination",),
+    "three_harmony": ("three_harmony",),
+    "directional": ("directional",),
+    "stem_combination": ("stem_combination",),
+    # 반합·병존은 relations.json 에 글자 쌍 항목이 없다 — 같은 글자 쌍의 다른 이름을 빌리지 않는다.
+    "half_harmony": (),
+    "stem_duplication": (),
+    "branch_duplication": (),
 }
 
 
@@ -577,14 +607,58 @@ def _first_sentence(text: str, limit: int = 160) -> str:
 
 
 def _match_relation_item(relation_type: str, members: list[str]) -> dict | None:
-    """원국 상호작용 → relations.json 항목 매칭(동일 글자쌍의 합/파 동명이인은 type으로 변별)."""
+    """원국 상호작용 → relations.json 항목 매칭(같은 글자 쌍의 여러 관계는 type 으로 가린다).
+
+    엔진 종류가 `_ENGINE_RELATION_DICT_TYPES` 에 있으면 그 type 후보에 맞는 항목만 돌려준다 —
+    맞는 것이 없으면 None(같은 글자 쌍의 다른 관계 이름을 빌리지 않는다). 표에 없는 종류는 종전대로
+    type 이 같은 항목, 없으면 글자 쌍의 유일한 항목을 돌려준다.
+    """
     candidates = _relation_items_by_members().get(frozenset(members), [])
     if not candidates:
         return None
+    allowed = _ENGINE_RELATION_DICT_TYPES.get(relation_type)
+    if allowed is not None:
+        return next((item for item in candidates if item["type"] in allowed), None)
     for item in candidates:
         if item["type"] == relation_type:
             return item
     return candidates[0] if len(candidates) == 1 else None
+
+
+def _glyph_reading(glyphs: list[str]) -> str:
+    """간지 글자 목록의 한글 읽기 — 관계 이름 조립용.
+
+    겹친 글자는 한 번만 쓰고 순서는 子丑寅…·甲乙丙… 정의 순으로 맞춘다(relations.json 의 이름이
+    `축미충`·`축사유삼합` 처럼 이 순서를 쓰므로 조립한 이름도 같은 순서여야 같은 글자 쌍이 같은
+    읽기로 보인다).
+    """
+    branches = sorted(
+        {Branch(g) for g in glyphs if g in _BRANCH_VALUES}, key=list(Branch).index,
+    )
+    stems = sorted({Stem(g) for g in glyphs if g in _STEM_VALUES}, key=list(Stem).index)
+    return "".join([*(STEM_KO[s] for s in stems), *(BRANCH_KO[b] for b in branches)])
+
+
+def _composed_relation_label(relation_type: str, members: list[str]) -> str | None:
+    """relations.json 에 글자 쌍 항목이 없는 관계의 한글 이름(없으면 None).
+
+    - 반합: `유축반합` 처럼 두 글자 읽기 + 반합.
+    - 삼형의 두 글자: `축미형(축술미삼형 중 두 글자)` — 세 글자가 다 모인 삼형과 구분해 적는다.
+      엔진은 삼형 세 글자 중 둘이 있으면 형으로 본다(manse_core relations — 판정은 그대로).
+    """
+    reading = _glyph_reading(members)
+    if not reading:
+        return None
+    if relation_type == "half_harmony":
+        return f"{reading}반합"
+    if relation_type == "punishment":
+        have = frozenset(members)
+        for participants, items in _relation_items_by_members().items():
+            triple = next((it for it in items if it["type"] == "punishment_triple"), None)
+            if triple is not None and have < participants:
+                return f"{reading}형({triple['name']} 중 두 글자)"
+        return f"{reading}형"
+    return None
 
 
 #: 서술 블록에서 생략하는 재물 주장 유형(2026-10-13 데굴님 확정 — ilju.json wealth_claims).
@@ -857,14 +931,107 @@ def _repetition_excerpts(result: ManseV2Result) -> list[InterpretationExcerpt]:
 _MAX_AMHAP_LINES = 3  # 원국 암합 보조 표기 상한(항목 9)
 
 
+def relation_label(relation_type: str, members: list[str]) -> tuple[str, str | None]:
+    """원국 관계 1건의 표시 이름과 해석 사전 id.
+
+    이름은 ① relations.json 의 같은 종류 항목 ② 글자 읽기로 조립한 이름(반합·삼형의 두 글자)
+    ③ 병존·간여지동 같은 패턴 이름 순으로 고른다. 삼형의 두 글자와 반합은 그 글자 쌍만의 해석
+    문장이 사전에 없어 id 를 주지 않는다(세 글자가 다 모인 삼형·삼합의 문장을 빌리지 않는다).
+
+    Args:
+        relation_type: 엔진(manse_core)의 관계 종류.
+        members: 관계에 든 간지 글자.
+
+    Returns:
+        (표시 이름, relations_text.json id 또는 None).
+    """
+    item = _match_relation_item(relation_type, members)
+    if item is not None:
+        return item["name"], item["id"]
+    label = (
+        _composed_relation_label(relation_type, members)
+        or _PATTERN_RELATION_KO.get(relation_type, relation_type)
+    )
+    return label, _PATTERN_RELATION_TEXT_ID.get(relation_type)
+
+
+#: 원국 천간충 줄 상한 — 지지 관계 줄 상한(`_MAX_RELATION_LINES`)과 따로 센다(글자 쌍당 1줄).
+_MAX_STEM_CLASH_LINES = 2
+#: 기둥 → 궁 라벨(구조 분석 interactions 의 palaces 와 같은 낱말).
+_PILLAR_PALACE_LABEL: dict[str, str] = {
+    "year": "뿌리·가족궁", "month": "직업·환경궁", "day": "배우자궁", "hour": "자녀·결과궁",
+}
+
+
+def natal_stem_clashes(result: ManseV2Result) -> list[tuple[list[str], list[str], int | None]]:
+    """원국 네 천간 사이의 천간충(甲庚·乙辛·丙壬·丁癸) — (두 글자, 궁 라벨, 일간 글자의 위치) 목록.
+
+    만세력 코어의 원국 관계 목록은 천간충을 내보내지 않아(운 쪽만 판정) 원국 관계 줄에 빠져 있었다
+    (2026-12-24 점검 — 글자 쌍 보유 38.3%). 천간합과 같은 자리 규칙(네 천간의 모든 쌍, 이웃 조건
+    없음)으로 여기서 찾는다. 표기 전용 어댑터다 — 구조 점수·안정도·판정에는 쓰지 않는다.
+
+    같은 글자 쌍은 한 번만 싣고 궁 라벨을 모은다. 일간이 낀 쌍은 일간 글자의 위치(0 또는 1)를
+    함께 준다(십성 구절이 그 글자를 '일간'으로 적는다).
+    """
+    pillars = result.pillars
+    if pillars is None:
+        return []
+    stems = [
+        (name, str(getattr(pillars, name).stem))
+        for name in ("year", "month", "day", "hour")
+        if getattr(pillars, name) is not None
+    ]
+    found: dict[frozenset[str], tuple[list[str], list[str], int | None]] = {}
+    for i, (pa, sa) in enumerate(stems):
+        for pb, sb in stems[i + 1:]:
+            key = frozenset((sa, sb))
+            if key not in STEM_CLASHES:
+                continue
+            members, palaces, self_index = found.get(key, ([sa, sb], [], None))
+            for pos in (pa, pb):
+                label = _PILLAR_PALACE_LABEL[pos]
+                if label not in palaces:
+                    palaces.append(label)
+            if "day" in (pa, pb):
+                self_index = members.index(sa if pa == "day" else sb)
+            found[key] = (members, palaces, self_index)
+    order = list(_PILLAR_PALACE_LABEL.values())  # 궁 라벨은 연 → 월 → 일 → 시 순으로 싣는다
+    return [
+        (members, sorted(palaces, key=order.index), self_index)
+        for members, palaces, self_index in found.values()
+    ]
+
+
 def _natal_relations(result: ManseV2Result) -> tuple[list[str], list[str]]:
-    """원국 내 가시 관계 + 병존/간여지동/복음 + 암합(보조) → (표시 줄, 해석 사전 id)."""
+    """원국 내 가시 관계 + 병존/간여지동/복음 + 천간충 + 암합(보조) → (표시 줄, 해석 사전 id).
+
+    서로 다른 두 글자 사이의 관계(충·형·파·해·육합·천간합·천간충)에는 그 두 글자가 이 명식에서
+    무슨 십성·오행인지와 '무엇과 무엇 사이의 일인가'를 한 번 덧붙인다(2026-12-24 십성×오행 풀이
+    층, `TEN_GOD_ELEMENT_LAYER_ENABLED`). 같은 글자 쌍이 다른 자리·다른 관계로 다시 나오면
+    되풀이하지 않는다.
+    """
     lines: list[str] = []
     amhap: list[str] = []  # 암합류 — 보조 라벨로 분리 수집(항목 9)
     ids: list[str] = []
     if result.structure_analysis is None:
         return lines, ids
     sa = result.structure_analysis
+    layer_on = period_v2_config.TEN_GOD_ELEMENT_LAYER_ENABLED and result.pillars is not None
+    day_master = str(result.pillars.day.stem) if result.pillars is not None else ""
+    phrased: set[frozenset[str]] = set()
+
+    def _phrase(relation_type: str, members: list[str], self_index: int | None) -> str:
+        """두 글자 관계의 십성·오행 구절(글자 쌍당 1회). 붙일 것이 없으면 빈 문자열."""
+        if not layer_on or relation_type not in PAIR_PHRASE_RELATIONS or len(members) != 2:
+            return ""
+        key = frozenset(members)
+        if key in phrased:
+            return ""
+        phrase = relation_pair_phrase(day_master, members, self_index=self_index)
+        if phrase:
+            phrased.add(key)
+        return f" — {phrase}" if phrase else ""
+
     for inter in [*sa.interactions, *sa.amplifiers]:
         if inter.relation_type.startswith(_HIDDEN_RELATION_PREFIX):
             # 암합(천간-지장간/지장간-지장간) — 보조 자료로만, 단독 결론 금지.
@@ -873,22 +1040,30 @@ def _natal_relations(result: ManseV2Result) -> tuple[list[str], list[str]]:
                 palaces = "·".join(dict.fromkeys(inter.palaces)) if inter.palaces else ""
                 amhap.append(f"{members}" + (f" ({palaces})" if palaces else ""))
             continue
-        item = _match_relation_item(inter.relation_type, inter.members)
-        label = (
-            item["name"] if item
-            else _PATTERN_RELATION_KO.get(inter.relation_type, inter.relation_type)
-        )
+        label, text_id = relation_label(inter.relation_type, inter.members)
         palaces = "·".join(dict.fromkeys(inter.palaces)) if inter.palaces else ""
         members = "·".join(inter.members)
-        lines.append(f"{label}: {members}" + (f" ({palaces})" if palaces else ""))
-        text_id = (
-            item["id"] if item
-            else _PATTERN_RELATION_TEXT_ID.get(inter.relation_type)
+        line = f"{label}: {members}" + (f" ({palaces})" if palaces else "")
+        if line in lines:  # 같은 관계가 같은 자리로 두 번 실리지 않게
+            continue
+        # 천간 관계에서 일간이 낀 글자는 '일간'으로 적는다(positions 는 members 와 같은 순서).
+        self_index = (
+            inter.positions.index("day")
+            if inter.scope == "stem" and "day" in inter.positions
+            and len(inter.positions) == len(inter.members) else None
         )
+        lines.append(line + _phrase(inter.relation_type, list(inter.members), self_index))
         if text_id and text_id not in ids:
             ids.append(text_id)
         if len(lines) >= _MAX_RELATION_LINES:
             break
+    if layer_on:
+        for stems, palace_labels, self_index in natal_stem_clashes(result)[:_MAX_STEM_CLASH_LINES]:
+            label, text_id = relation_label("clash", stems)
+            line = f"{label}: {'·'.join(stems)} ({'·'.join(palace_labels)})"
+            lines.append(line + _phrase("stem_clash", stems, self_index))
+            if text_id and text_id not in ids:
+                ids.append(text_id)
     if amhap:
         lines.append("암합(보조·단독 판정 금지): " + " / ".join(amhap))
     return lines, ids

@@ -75,6 +75,7 @@ function MonthFlowDetail({
   split: boolean;
 }) {
   const myNote = myIlju ? flow.ilju_notes.find((n) => n.ilju === myIlju) : undefined;
+  const conditions = flow.conditions ?? [];
   return (
     <>
       <div className="mt-3">
@@ -120,6 +121,19 @@ function MonthFlowDetail({
           </p>
         )}
       </div>
+      {/* 조건 줄(docs/17 §52) — 대운처럼 일주만으로 알 수 없는 조건이 붙는 줄. 있는 달에만. */}
+      {conditions.length > 0 && (
+        <div className="mt-3">
+          <p className="text-xs font-semibold text-gray-500">이런 명식이라면</p>
+          <ul className="mt-1 space-y-1">
+            {conditions.map((line) => (
+              <li key={line} className="text-sm leading-relaxed text-gray-700">
+                · {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {flow.next_preview && (
         <div className="mt-3 border-t pt-3">
           <p className="text-xs font-semibold text-gray-500">

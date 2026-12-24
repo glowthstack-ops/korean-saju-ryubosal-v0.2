@@ -1,6 +1,6 @@
 {
   "version": "1.2.0",
-  "updated_at": "2026-12-08T08:59:25.804595+00:00",
+  "updated_at": "2026-12-24T08:44:31.985715+00:00",
   "nodes": [
     {
       "id": "element_木",
@@ -4366,6 +4366,17 @@
       "id": "pattern_YUNHA_GYEOK",
       "type": "structure_pattern",
       "label": "윤하격",
+      "attrs": {
+        "family": [
+          "geguk"
+        ],
+        "polarityMode": "context_only"
+      }
+    },
+    {
+      "id": "pattern_JONGGANG_GYEOK",
+      "type": "structure_pattern",
+      "label": "종강격",
       "attrs": {
         "family": [
           "geguk"
@@ -9740,6 +9751,20 @@
     {
       "from": "pattern_YUNHA_GYEOK",
       "to": "event_education_admission",
+      "type": "manifests_as",
+      "weight": null,
+      "modes": []
+    },
+    {
+      "from": "pattern_JONGGANG_GYEOK",
+      "to": "event_education_admission",
+      "type": "manifests_as",
+      "weight": null,
+      "modes": []
+    },
+    {
+      "from": "pattern_JONGGANG_GYEOK",
+      "to": "event_contract_document",
       "type": "manifests_as",
       "weight": null,
       "modes": []

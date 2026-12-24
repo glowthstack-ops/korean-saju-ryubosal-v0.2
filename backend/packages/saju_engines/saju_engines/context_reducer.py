@@ -158,6 +158,7 @@ from .structural_context import (
     partner_star_daewoon_tag,
 )
 from .structure_patterns import detect_structure_patterns, select_llm_patterns
+from .ten_god_element import chain_note_legend
 from .year_sinsal_flow import YEAR_SINSAL_INSTRUCTION, format_year_sinsal_lines
 from .yongsin_color import (
     YONGSIN_COLOR_INSTRUCTION,
@@ -1833,7 +1834,15 @@ def build_birth_summary(result: ManseV2Result) -> BirthChartSummary:
     if g is not None and g.main_structure:
         parts = [g.main_structure, g.formation_level]
         if g.evaluation is not None:
-            parts.append(g.evaluation.success_failure_label)
+            # 특수격으로 치환된 명식의 성패 평가는 밀려난 정격 후보를 잰 값이다. 무엇을 잰 값인지
+            # 밝혀 적는다(2026-12-24) — 그대로 붙이면 '염상격 · 특수격 · 명확한 패격'처럼 성립시킨
+            # 격을 스스로 깨졌다고 말하는 줄이 된다. 성패 점수·등급은 그대로다.
+            sp = g.special_pattern or {}
+            jeong = str(sp.get("jeonggyeok") or "")
+            label = g.evaluation.success_failure_label
+            parts.append(
+                f"정격 {jeong} 기준: {label}" if sp.get("override") and jeong and label else label
+            )
         geokguk = " · ".join(part for part in parts if part)
     # 출생시간 미상(2026-10-06): 12시진 후보가 갈리는 항목은 확정값이 아니다 — 강약·격국은
     # '미확정'으로 바꾸고 용희신은 비워 LLM 이 길흉·처방에 쓰지 못하게 한다(미상≠없음).
@@ -3363,10 +3372,22 @@ def _append_structure_patterns(lines: list[str], patterns: list[DetectedPattern]
         ]
         for p in patterns:
             lines.append(_pattern_four_stage_line(p))
+        _append_chain_note_legend(lines, patterns)
         return
     lines += ["", "[구조 패턴 — 의미 설명 태그(구조 라벨일 뿐, 사건·길흉 확정 아님·도메인은 후보)]"]
     for p in patterns:
         lines.append(p.llm_line)  # llm_tag + 별칭 병기(F6, 별칭 없으면 바이트 동일)
+    _append_chain_note_legend(lines, patterns)
+
+
+def _append_chain_note_legend(lines: list[str], patterns: list[DetectedPattern]) -> None:
+    """사슬 구조의 '[이 명식: 金 식상 → 水 재성 — …]' 표기를 읽는 법 한 줄(2026-12-24).
+
+    실린 패턴에 사슬 표기가 하나도 없으면 아무것도 붙이지 않는다(기존 블록 바이트 불변).
+    """
+    legend = chain_note_legend(patterns)
+    if legend:
+        lines.append(legend)
 
 
 _POLARITY_MODE_KO = {
@@ -3398,8 +3419,9 @@ def _pattern_four_stage_line(p: DetectedPattern) -> str:
     mode = _POLARITY_MODE_KO.get(p.polarity_mode or "", "길흉 별도")
     conds = " · ".join(dict.fromkeys(p.evidence)) or "사전 성립 조건 없음"
     alias = f" [별칭: {'·'.join(p.aliases)}]" if p.aliases else ""
+    chart = f" [이 명식: {p.chart_note}]" if p.chart_note else ""
     return (
-        f"{p.name_ko}: [작용] {tag} [영역·후보] {areas} [양상] {mode} "
+        f"{p.name_ko}: [작용] {tag}{chart} [영역·후보] {areas} [양상] {mode} "
         f"[성립 조건] {conds}{alias}"
     )
 

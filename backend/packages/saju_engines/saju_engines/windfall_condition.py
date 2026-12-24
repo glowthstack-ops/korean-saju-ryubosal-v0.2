@@ -22,6 +22,10 @@
 - 채택하지 않은 것: 자형(같은 글자가 오는 해는 재성 유입과 겹친다), 재성의 육합·겁재와의 천간합
   (강의에 세부가 없다), 복성귀인(판정 표가 자료마다 다르다 — 보류), 점수·택일 반영.
 
+- **12신살 관점의 로또 풀이(2026-12-24 데굴님 제공 풀이)**: 일지 기준 천살 대운·반안살 방향·
+  망신 달은 `windfall_sinsal` 이 판정해 규칙 줄 뒤에 따로 붙는다. 달별 대조 줄에는 표지만 붙고
+  달 등급은 그대로다(편재 = 유입 표지 원칙과 다른 관점이라 합산하지 않는다).
+
 순수 함수다. 점수·사건 선발·택일·길흉 판정에 관여하지 않는다. 시주 미상이면 판정하지 않는다.
 문구는 사전 `interpretations/windfall_condition_text.json` 에서 고르기만 한다.
 """
@@ -62,6 +66,8 @@ from . import period_v2_config
 from .storage_gates import _POS_BRANCH_KO, _POS_STEM_KO, _Chart
 from .wealth_storage import _year_ganji, wealth_element_of
 from .windfall_lens import BODY_WEAK, body_side
+from .windfall_sinsal import MONTH_MARK as SINSAL_MONTH_MARK
+from .windfall_sinsal import windfall_sinsal_lines, windfall_sinsal_view
 
 _TEXT_PATH = (
     Path(__file__).resolve().parents[3]
@@ -345,8 +351,10 @@ def windfall_condition_block(
     period: bool = True,
     months: Mapping[str, str] | None = None,
     max_years: int = MAX_YEARS,
+    sinsal: bool | None = None,
 ) -> list[str]:
-    """LLM 입력 블록 — 머리말 + 원국 조건 + 대운 줄 + 해마다의 줄 (+ 달별 대조) + 규칙.
+    """LLM 입력 블록 — 머리말 + 원국 조건 + 대운 줄 + 해마다의 줄 (+ 달별 대조) + 규칙
+    (+ 12신살 관점의 로또 풀이).
 
     채팅의 횡재 질문 말미와 리포트 재물 섹션이 같은 함수를 쓴다.
 
@@ -358,6 +366,9 @@ def windfall_condition_block(
         months: 달을 묻는 질문일 때 월운 라벨('YYYY-MM') → 간지. 주면 달별 대조 줄과 '달 고르기'
             줄, 달 고르기 지시 줄을 덧붙인다(`period` 가 False 면 싣지 않는다).
         max_years: 해마다의 줄을 내는 해의 상한(기본 `MAX_YEARS`, 채팅은 `CHAT_MAX_YEARS`).
+        sinsal: 12신살 관점의 로또 풀이 줄(`windfall_sinsal`, 2026-12-24)을 규칙 줄 뒤에 싣는가.
+            None 이면 `period` 를 따른다 — 원국 전용 섹션에는 싣지 않는다. 날을 고르는 채팅
+            질문은 대운·세운 줄 없이(`period=False`) 이 줄만 싣도록 True 를 넘긴다.
 
     Returns:
         플래그가 꺼져 있거나 판정이 없으면(시주 미상) 빈 목록.
@@ -379,7 +390,13 @@ def windfall_condition_block(
             month_lines = windfall_month_lines(
                 windfall_condition_months(result, months, daewoon_by_year)
             )
-    return [*lines, *month_lines, text["rule"]]
+    sinsal_lines: list[str] = []
+    if period if sinsal is None else sinsal:
+        sinsal_lines = windfall_sinsal_lines(
+            windfall_sinsal_view(result, years, daewoon_by_year, months if period else None),
+            text,
+        )
+    return [*lines, *month_lines, text["rule"], *sinsal_lines]
 
 
 def windfall_condition_months(
@@ -417,6 +434,11 @@ def windfall_condition_months(
     role_of = _Chart(result).role_of
     natal_glyphs = _natal_glyphs(pillars)
     weak = natal.body == BODY_WEAK
+    # 12신살 관점의 달 표지(2026-12-24) — 천살 대운인 해의 망신 달. 등급에는 관여하지 않는다.
+    sinsal_view = windfall_sinsal_view(
+        result, sorted({int(lb[:4]) for lb in months if len(lb) == 7}), daewoon_by_year, months,
+    )
+    sinsal_months = set(sinsal_view.months) if sinsal_view is not None else set()
     out: list[WindfallMonthLine] = []
     labels = sorted(lb for lb, gj in months.items() if len(lb) == 7 and len(gj) == 2)
     for label in labels[:MAX_MONTHS]:
@@ -450,6 +472,7 @@ def windfall_condition_months(
         out.append(WindfallMonthLine(
             label=label, ganji=ganji, stem_god=glyphs[0].god, branch_god=glyphs[1].god,
             stem_role=stem_role, grade=grade, support=support, notes=[*notes, *cautions],
+            sinsal_mark=label in sinsal_months,
         ))
     return out
 
@@ -467,7 +490,10 @@ def windfall_month_lines(rows: Sequence[WindfallMonthLine]) -> list[str]:
     for r in rows:
         role = f"·{r.stem_role}" if r.stem_role else ""
         head = f"- {r.label} {r.ganji}(천간 {r.stem_god}{role} · 지지 {r.branch_god})"
-        parts = [head, _GRADE_KO.get(r.grade, ""), " / ".join(r.notes)]
+        parts = [
+            head, _GRADE_KO.get(r.grade, ""), " / ".join(r.notes),
+            SINSAL_MONTH_MARK if r.sinsal_mark else "",
+        ]
         out.append(" ".join(x for x in parts if x))
     rec = [r.label for r in rows if r.grade == "recommended"]
     fair_rows = [r for r in rows if r.grade == "fair"]

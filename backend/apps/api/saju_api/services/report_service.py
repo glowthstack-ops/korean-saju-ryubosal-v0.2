@@ -255,6 +255,7 @@ from saju_engines.structure_patterns import (
 )
 from saju_engines.study_structure import study_structure_block
 from saju_engines.task_procedures import TASK_PACKS, procedure_reference_block
+from saju_engines.ten_god_element import chain_note_legend
 from saju_engines.ten_god_label_audit import audit_ten_god_labels, facts_from_pillars
 from saju_engines.topic_builder import MODULES as _TOPIC_MODULES
 from saju_engines.topic_builder import build_topic_context
@@ -955,6 +956,12 @@ _SECTION_DOMAIN: dict[str, str] = {
     "R-06": "relationship",
     "RP-06": "relationship",
     "RP-07": "relationship",
+}
+# 십성의 오행 결(원국 줄)을 싣는 성향 섹션(2026-12-24) — 주제는 `spec.topic` 으로 가른다.
+_ELEMENT_MODE_NATAL_SECTIONS = {"W-02", "J-02", "C-02"}
+# 총운의 원국 섹션 가운데 십성의 오행 결(원국 줄)을 싣는 섹션 → 주제 십성군(2026-12-24).
+_ELEMENT_MODE_FULL_SECTION_GROUPS: dict[str, tuple[str, ...]] = {
+    "F-06c": ("관성", "식상", "재성"),
 }
 # 월별 흐름 표(예측 창 각 해 12개월 전체, 연도별 그룹)를 부착하는 섹션 — 좋은·주의·평범 달
 # 누락 없이. 한해풀이 Y-05 + 테마 FOCUS '주목할 달' + generic FOCUS 타임라인(2026-06-23 보강).
@@ -2007,6 +2014,32 @@ class _ReportData:
             self.result, periods, lens_key, natal_patterns=self.detected_patterns,
         )
 
+    def element_mode_lines(
+        self,
+        labels: list[str],
+        domain: str | None,
+        *,
+        event_key: str | None = None,
+        groups: tuple[str, ...] | None = None,
+    ) -> list[str]:
+        """십성의 오행 결 블록 — 채팅 말미와 같은 엔진 함수(2026-12-24 십성×오행 정리 글 대조).
+
+        섹션 주제의 십성군(재물 = 재성, 직업 = 관성·식상, 사업 = 재성·식상, 학업 = 인성)과 섹션 후보
+        기간의 운(대운·세운)에서 온 십성군이 이 명식에서 어느 오행으로 서 있고 어떤 방식으로
+        일하는지를 싣는다. labels 가 비면 원국 줄만 만든다(원국 섹션). groups 를 주면 주제 군을
+        그 군들로 정한다(총운 F-06c 처럼 한 섹션이 두 주제를 다룰 때). 플래그 OFF·시주 미상·실을
+        군이 없으면 빈 목록. 서술 전용(점수·판정 불변).
+        """
+        from saju_engines.ten_god_element import element_mode_block
+
+        if not period_v2_config.TEN_GOD_ELEMENT_LAYER_ENABLED:
+            return []
+        periods = [(lb, self._ganji_by_label.get(lb, "")) for lb in sorted(set(labels))]
+        return element_mode_block(
+            self.result, periods, domain,
+            event_key=event_key, natal_patterns=self.detected_patterns, groups=groups,
+        )
+
     def exam_form_lines(self, labels: list[str]) -> list[str]:
         """합격 형태 블록 — 채팅 말미와 같은 엔진 함수(2026-12-05 일간×세운 합격운 강의 대조).
 
@@ -2157,6 +2190,14 @@ class _ReportData:
                     [c.period for c in cands if str(c.event_key) == "job_gain"]
                 ),
                 *self.axis_lens_lines(_biz, "business"),
+                # 십성의 오행 결(2026-12-24) — 관성·식상 + 이 기간의 운에서 온 십성군. 사업 후보만
+                # 실린 섹션이면 재성·식상.
+                *self.element_mode_lines(
+                    _labels, "career",
+                    event_key=(
+                        "business_start" if _biz and len(_biz) == len(_labels) else None
+                    ),
+                ),
                 *relief,
             ]
         if domain == "wealth":
@@ -2176,6 +2217,8 @@ class _ReportData:
                     if period_v2_config.INVEST_MONTH_ADVICE_ENABLED else []
                 ),
                 *self.axis_lens_lines(_labels, "wealth"),
+                # 십성의 오행 결(2026-12-24) — 재성 + 이 기간의 운에서 온 십성군.
+                *self.element_mode_lines(_labels, "wealth"),
                 *relief,
             ]
         _child = [c.period for c in cands if str(c.event_key) == CHILDBIRTH_EVENT_KEY]
@@ -5012,6 +5055,28 @@ def build_section_context(
                 *[p.llm_line for p in _patterns],  # 별칭 병기(F6)
                 _STRUCTURE_PATTERN_INSTRUCTION,
             ]
+            # 사슬 구조의 '[이 명식: 金 식상 → 水 재성 — …]' 표기를 읽는 법(2026-12-24) — 실린
+            # 패턴에 사슬 표기가 없으면 미주입(기존 섹션 프롬프트 byte 불변).
+            _chain_legend = chain_note_legend(_patterns)
+            if _chain_legend:
+                lines.append(_chain_legend)
+    # 십성의 오행 결(2026-12-24) — 재물·직업·학업 주제 집중 리포트의 성향 섹션(W-02 나의 재물 성향·
+    # J-02 나의 직업 성향·C-02 명식 속 주제 구조)에 주제 십성군이 어느 오행으로 서 있고 어떤
+    # 방식으로 일하는지(원국 줄만 — 기간 섹션은 말미 lecture_block 이 운에서 온 십성군과 함께
+    # 싣는다). 드러난 글자가 없으면 미주입(기존 섹션 프롬프트 byte 불변).
+    if sid in _ELEMENT_MODE_NATAL_SECTIONS and spec.topic in ("wealth", "career", "education"):
+        _em_natal = data.element_mode_lines([], spec.topic)
+        if _em_natal:
+            lines += ["", *_em_natal]
+    # 총운 F-06c(적성·일하는 방식·재물 그릇, 원국 전용 — 2026-12-24 데굴님 "총운 F-06c에도 일하는
+    # 방식 블록을 넣고") — 섹션이 직업과 재물을 함께 다루므로 관성·식상·재성 세 군의 원국 줄을 한
+    # 블록으로 싣는다. 총운은 주제(spec.topic)가 없어 위 분기를 타지 않는다.
+    if sid in _ELEMENT_MODE_FULL_SECTION_GROUPS:
+        _em_full = data.element_mode_lines(
+            [], None, groups=_ELEMENT_MODE_FULL_SECTION_GROUPS[sid],
+        )
+        if _em_full:
+            lines += ["", *_em_full]
     # 능동 제안(docs/15 Phase C) — 재물·직업 도메인 섹션에 '고려' 수준 재료 주입.
     # 목차·판정·점수 불변(절대원칙 10) — 섹션 컨텍스트 재료만 추가한다.
     _ds_domain = _SECTION_DOMAIN.get(sid)
@@ -5388,6 +5453,12 @@ def build_section_context(
             _exam_caution = data.exam_caution_lines(_role_labels)
             if _exam_caution:
                 lines += ["", *_exam_caution]
+            # 십성의 오행 결(2026-12-24 배선 점검) — 학업 주제는 섹션 도메인이 없어 lecture_block 을
+            # 타지 않는다. 채팅 학업 질문과 같은 블록(인성 + 이 기간의 운에서 온 십성군)을 여기서
+            # 싣는다(처음에는 직업·재물 기간 섹션에만 실려 학업 기간 섹션 C-03·C-04 에서 빠졌다).
+            _em_edu = data.element_mode_lines(_role_labels, "education")
+            if _em_edu:
+                lines += ["", *_em_edu]
         # 재물 섹션 — 원국 횡재 그릇(운 분리 잠재구조) 표면화(Phase 1).
         if sid in _WEALTH_CAPACITY_SECTIONS:
             # 재물 창고 갖춤 줄이 위 블록에 이미 실렸으면 되풀이하지 않는다.

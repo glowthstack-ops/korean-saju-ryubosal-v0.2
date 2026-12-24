@@ -12,6 +12,8 @@
   LLM 교정 없이 배포 즉시 반영된다. 카드(일주별 60장)는 날짜 계약 그대로다.
 - 한마디의 놀림은 성향만 대상으로 한다. 올해 패널은 응원만 쓴다(연 문장은 무게가 크다).
 - 문체 전용 — 점수·판정·사건 선별·채팅·리포트에 관여하지 않는다.
+- 이번 달 패널의 조건 줄(`conditions`, docs/17 §52 — 2026-12-24)도 여기서 채운다: 12신살 관점의 로또
+  풀이 한 줄(`windfall_sinsal.daily_month_condition_lines`). 요약 칸과 같이 응답 직전에만 붙는다.
 """
 
 from __future__ import annotations
@@ -37,6 +39,8 @@ from saju_shared_types.enums import Branch, Stem
 from . import daily_ilju_fortune as v1
 from . import daily_month_layer as _month
 from . import simple_reading as _simple
+from .windfall_condition import load_windfall_condition_text
+from .windfall_sinsal import daily_month_condition_lines
 
 _BRIEF_PATH = (
     Path(__file__).resolve().parents[3]
@@ -174,6 +178,10 @@ def build_current_panels(
     years: list[DailyYearStemFlow] = _month.year_flow(ctx, simple, layer)
     for stem, month_row, year_row in zip(Stem, months, years, strict=True):
         month_row.brief = month_brief(stem, ctx, simple, layer, brief)
+        # 12신살 관점의 로또 풀이 조건 줄(docs/17 §52) — 寅·申·巳·亥 달, 음양이 맞는 일간 탭에만.
+        month_row.conditions = daily_month_condition_lines(
+            stem, Branch(ctx.month_branch), load_windfall_condition_text(),
+        )
         year_row.brief = year_brief(stem, ctx, simple, layer, brief)
     return {
         "month_flow": months,

@@ -291,10 +291,16 @@ def resolve_luck_structure_flags(
     if special_pattern and special_pattern.get("override"):
         name = str(special_pattern.get("name", ""))
         kind = str(special_pattern.get("type", ""))
-        if kind == "dominant" and name in _DOMINANT_ELEMENT:
-            dom = _DOMINANT_ELEMENT[name]
+        # 압도 오행은 신호가 직접 싣는 값을 먼저 읽는다(종강격처럼 이름에 오행이 없는 격 —
+        # 2026-12-24). 값이 없는 옛 신호는 이름표로 읽는다.
+        dom = str(special_pattern.get("dominant_element") or _DOMINANT_ELEMENT.get(name, ""))
+        if kind == "dominant" and dom:
             if str(CONTROLS[luck_el]) == dom:
-                breach = f"{name} 역행(전왕 {dom}을 극하는 {luck_el} 유입)"
+                head = (
+                    f"압도하는 인성 {dom}" if special_pattern.get("dominant_kind") == "resource"
+                    else f"전왕 {dom}"
+                )
+                breach = f"{name} 역행({head}을 극하는 {luck_el} 유입)"
         elif kind == "follow":
             if luck_el == dm_el or GENERATES[luck_el] == dm_el:
                 breach = f"{name} 역행(일간을 돕는 {luck_el} 유입 — 종(從)의 흐름 이탈)"

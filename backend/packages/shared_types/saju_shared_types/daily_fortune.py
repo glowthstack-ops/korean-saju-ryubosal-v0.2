@@ -450,6 +450,9 @@ class DailyMonthStemFlow(BaseModel):
     same_group_note: str | None = None
     # 요약 칸(docs/17 §39) — 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 None.
     brief: DailyFlowBrief | None = None
+    # 조건 줄('이런 명식이라면', docs/17 §52 — 2026-12-24) — 12신살 관점의 로또 풀이 한 줄.
+    # 요약 칸과 같이 서비스가 응답 직전에 채운다. 엔진 보드·캐시에는 빈 목록(날짜 계약 불변).
+    conditions: list[str] = Field(default_factory=list)
 
 
 class DailyYearStemFlow(BaseModel):

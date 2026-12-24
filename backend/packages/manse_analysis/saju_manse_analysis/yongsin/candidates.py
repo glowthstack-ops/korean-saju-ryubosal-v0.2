@@ -2172,8 +2172,13 @@ def build_yongsin(
         fe = force.five_elements
         sas = fe.season_adjusted_element_strength or fe.distribution_environment
         strongest = max(sas, key=lambda e: sas[e])
+        # 라벨만 격국 이름과 맞춘다(2026-12-24): 인성이 압도한 종강격은 '종강형'. 용신·희신·
+        # 신뢰도·모델 종류는 그대로다.
         models.append(YongsinCandidateModel(
-            model_type="dominant_one_element", label="전왕/일행득기형",
+            model_type="dominant_one_element",
+            label=(
+                "종강(從强)형" if _sp.get("dominant_kind") == "resource" else "전왕/일행득기형"
+            ),
             yongsin=strongest, heesin=_e(g["output"]),
             confidence=round(checks["dominant_one_element"].confidence, 4),
             reasons=["특정 오행이 압도적 → 왕한 흐름을 순행", "정면으로 극하는 오행은 기신"],
