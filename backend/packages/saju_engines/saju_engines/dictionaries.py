@@ -23,8 +23,11 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from saju_shared_types.constants import (
+    BRANCH_ELEMENT,
     BRANCH_INDEX,
     JANGSAENG_BRANCH,
+    STEM_CLASHES,
+    STEM_COMBINATIONS,
     STEM_ELEMENT,
     STEM_YINYANG,
     TWELVE_STAGES,
@@ -1675,6 +1678,55 @@ class LuckStemRoleFile(_AliasModel):
     note: str | None = None
     reviewed: bool
     items: list[LuckStemRoleItem] = Field(min_length=100, max_length=100)
+
+
+class IljuLuckRelationBranchItem(_AliasModel):
+    """일주 × 운 지지 관계 1칸 — 관계 종류 × (내 자리 오행, 운 지지 오행) × 일간 오행.
+
+    head 는 무슨 일이 벌어지는가(`{when}`·`{unit}` 치환 자리), tail 은 조언 한 문장.
+    seatGroup·luckGroup 은 검산용(일간 오행과 두 오행으로 계산한 군과 같아야 한다)."""
+
+    kind: Literal["chung", "yukhap", "hyeong", "pa", "hae", "same"]
+    seat: _ElementChar
+    luck: _ElementChar
+    day: _ElementChar
+    seat_group: _GroupName = Field(alias="seatGroup")
+    luck_group: _GroupName = Field(alias="luckGroup")
+    head: str = Field(min_length=20, max_length=70)
+    tail: str = Field(min_length=20, max_length=60)
+
+
+class IljuLuckRelationSamhapItem(_AliasModel):
+    """삼합·반합 1칸 — 국의 오행 × 일간 오행. group 은 그 국이 일간에게 서는 군(검산용)."""
+
+    frame: _ElementChar
+    day: _ElementChar
+    group: _GroupName
+    head: str = Field(min_length=20, max_length=70)
+    tail: str = Field(min_length=20, max_length=60)
+
+
+class IljuLuckRelationStemItem(_AliasModel):
+    """일간 × 운 천간의 합·충 1칸 — tenGod 는 운 천간의 십성(검산용)."""
+
+    kind: Literal["hap", "chung"]
+    day: _StemChar
+    stem: _StemChar
+    ten_god: _TenGodName = Field(alias="tenGod")
+    head: str = Field(min_length=20, max_length=70)
+    tail: str = Field(min_length=20, max_length=60)
+
+
+class IljuLuckRelationFile(_AliasModel):
+    """일주 × 운 관계의 발현 사전 (interpretations/ilju_luck_relation.json, 2026-12-24) —
+    지지 관계 225칸 · 삼합 20칸 · 천간합·충 18칸."""
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    branch: list[IljuLuckRelationBranchItem] = Field(min_length=225, max_length=225)
+    samhap: list[IljuLuckRelationSamhapItem] = Field(min_length=20, max_length=20)
+    stem: list[IljuLuckRelationStemItem] = Field(min_length=18, max_length=18)
 
 
 class SpousePalaceFourFactor(_AliasModel):
@@ -3951,6 +4003,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/element_pair_flow.json": ElementPairFlowFile,
     "interpretations/relation_ten_god_pairs.json": RelationTenGodPairsFile,
     "interpretations/luck_stem_role.json": LuckStemRoleFile,
+    "interpretations/ilju_luck_relation.json": IljuLuckRelationFile,
     "interpretations/spouse_palace_tendency.json": SpousePalaceTendencyFile,
     "interpretations/contrast_scenes.json": ContrastScenesFile,
     "interpretations/scene_bank.json": SceneBankFile,
@@ -6306,6 +6359,126 @@ def _lint_luck_stem_role(file: LuckStemRoleFile) -> list[str]:
     return errors
 
 
+#: 관계 발현 문장의 길이 상한 — head 는 "이번 달은 … 달이에요." 로 치환한 길이로 잰다(이번 달
+#: 패널 요약 칸에 그대로 나간다, docs/17 §40).
+_ILJU_LUCK_RELATION_HEAD_MAX = 60
+_ILJU_LUCK_RELATION_GROUPS: tuple[str, ...] = ("비겁", "식상", "재성", "관성", "인성")
+_ILJU_LUCK_RELATION_CYCLE = "木火土金水"
+
+
+def _ilju_luck_group(day_element: str, target_element: str) -> str:
+    """일간 오행 기준으로 그 오행이 서는 십성군 이름."""
+    step = _ILJU_LUCK_RELATION_CYCLE.index(target_element) - _ILJU_LUCK_RELATION_CYCLE.index(
+        day_element
+    )
+    return _ILJU_LUCK_RELATION_GROUPS[step % 5]
+
+
+def _lint_ilju_luck_relation(file: IljuLuckRelationFile) -> list[str]:
+    """ilju_luck_relation.json — 칸이 60일주 × 12지지 전수 계산과 **정확히** 일치(빠짐·남음·중복
+    없음), 군·십성 표기가 계산값과 일치, 천간합은 정재·정관·천간충은 편관·편재, head 는
+    `{when} … {unit}.` 한 문장·tail 은 해요체 한 문장, head·tail 중복 금지(같은 문장이 다른 칸에
+    나가면 칸을 가른 뜻이 없다), 명리 용어·오행 이름·근거 구절·단정 어휘 금지."""
+    from .ilju_luck_relation import relation_kind, samhap_frame  # 지연 import — 순환 회피
+
+    head = "interpretations/ilju_luck_relation.json"
+    errors: list[str] = []
+
+    def el(value: object) -> str:
+        return str(getattr(value, "value", value))
+
+    # ── 계산값: 60일주 × 운 지지 12 ──
+    want_branch: set[tuple[str, str, str, str]] = set()
+    want_samhap: set[tuple[str, str]] = set()
+    stems = list(Stem)
+    for day_stem in stems:
+        for ilju_branch in Branch:
+            if stems.index(day_stem) % 2 != BRANCH_INDEX[ilju_branch] % 2:
+                continue  # 60갑자는 순서의 홀짝이 같은 천간·지지만 짝이 된다
+            day = el(STEM_ELEMENT[day_stem])
+            for luck_branch in Branch:
+                kind = relation_kind(ilju_branch, luck_branch)
+                if kind == "none":
+                    continue
+                if kind == "samhap":
+                    frame = samhap_frame(ilju_branch, luck_branch)
+                    if frame is not None:
+                        want_samhap.add((frame, day))
+                    continue
+                want_branch.add((
+                    kind, el(BRANCH_ELEMENT[ilju_branch]), el(BRANCH_ELEMENT[luck_branch]), day,
+                ))
+    got_branch = [(it.kind, it.seat, it.luck, it.day) for it in file.branch]
+    if set(got_branch) != want_branch or len(got_branch) != len(set(got_branch)):
+        missing = sorted(want_branch - set(got_branch))[:5]
+        extra = sorted(set(got_branch) - want_branch)[:5]
+        errors.append(f"{head}: branch 칸이 전수 계산과 다르다 — 빠짐 {missing} · 남음 {extra}")
+    got_samhap = [(it.frame, it.day) for it in file.samhap]
+    if set(got_samhap) != want_samhap or len(got_samhap) != len(set(got_samhap)):
+        errors.append(f"{head}: samhap 칸이 전수 계산(국 4 × 일간 오행 5)과 다르다")
+    want_stem: dict[tuple[str, str], str] = {}
+    for kind, pairs in (("hap", STEM_COMBINATIONS), ("chung", STEM_CLASHES)):
+        for pair in pairs:
+            a, b = (el(x) for x in pair)
+            want_stem[(a, b)] = kind
+            want_stem[(b, a)] = kind
+    got_stem = {(it.day, it.stem): it.kind for it in file.stem}
+    if got_stem != want_stem or len(file.stem) != len(got_stem):
+        errors.append(f"{head}: stem 칸이 천간합 10 · 천간충 8 과 다르다")
+
+    # ── 표기 검산 ──
+    texts: list[tuple[str, str, str]] = []
+    for cell in file.branch:
+        name = f"{cell.kind} {cell.seat}←{cell.luck} {cell.day}일간"
+        want = (_ilju_luck_group(cell.day, cell.seat), _ilju_luck_group(cell.day, cell.luck))
+        if (cell.seat_group, cell.luck_group) != want:
+            errors.append(f"{head}: {name} 군 표기는 {want[0]}←{want[1]} 여야 한다")
+        texts.append((name, cell.head, cell.tail))
+    for frame_cell in file.samhap:
+        name = f"samhap {frame_cell.frame}국 {frame_cell.day}일간"
+        want_group = _ilju_luck_group(frame_cell.day, frame_cell.frame)
+        if frame_cell.group != want_group:
+            errors.append(f"{head}: {name} group 은 {want_group} 여야 한다")
+        texts.append((name, frame_cell.head, frame_cell.tail))
+    for stem_cell in file.stem:
+        name = f"stem {stem_cell.kind} {stem_cell.day}←{stem_cell.stem}"
+        want_god = ten_god(Stem(stem_cell.day), Stem(stem_cell.stem)).value
+        if stem_cell.ten_god != want_god:
+            errors.append(
+                f"{head}: {name} tenGod 는 {want_god} 여야 한다(적힌 값 {stem_cell.ten_god})"
+            )
+        allowed = ("정재", "정관") if stem_cell.kind == "hap" else ("편관", "편재")
+        if want_god not in allowed:
+            errors.append(f"{head}: {name} 은 {'·'.join(allowed)} 칸이어야 한다")
+        texts.append((name, stem_cell.head, stem_cell.tail))
+
+    # ── 문장 ──
+    seen: dict[str, str] = {}
+    for name, head_text, tail_text in texts:
+        if (
+            not head_text.startswith("{when} ") or not head_text.endswith(" {unit}.")
+            or head_text.count("{") != 2 or head_text.count(".") != 1
+        ):
+            errors.append(f"{head}: {name} head 는 '{{when}} … {{unit}}.' 한 문장이어야 한다")
+        else:
+            rendered = head_text.format(when="이번 달은", unit="달이에요")
+            if len(rendered) > _ILJU_LUCK_RELATION_HEAD_MAX:
+                errors.append(
+                    f"{head}: {name} head {len(rendered)}자 > {_ILJU_LUCK_RELATION_HEAD_MAX}"
+                )
+        if "{" in tail_text or not tail_text.endswith("요.") or tail_text.count(".") != 1:
+            errors.append(f"{head}: {name} tail 은 해요체 한 문장이어야 한다")
+        for key in (head_text, tail_text):
+            if key in seen:
+                errors.append(f"{head}: {name} 문장이 {seen[key]} 칸과 같다")
+            seen.setdefault(key, name)
+        for term in (*_FLOW_BRIEF_TERMS, *_LUCK_STEM_ROLE_BANNED):
+            if term in head_text or term in tail_text:
+                errors.append(f"{head}: {name} 문장에 쓰지 않는 낱말 '{term}'")
+        errors.extend(_scene_text_errors(head, name, [("head", head_text), ("tail", tail_text)]))
+    return errors
+
+
 def _lint_spouse_palace_tendency(file: SpousePalaceTendencyFile) -> list[str]:
     """spouse_palace_tendency.json — 십성 절은 10십성을 빠짐없이 한 번씩, 금지 어휘 검사."""
     head = "interpretations/spouse_palace_tendency.json"
@@ -6950,6 +7123,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_relation_ten_god_pairs(parsed))
         elif isinstance(parsed, LuckStemRoleFile):
             errors.extend(_lint_luck_stem_role(parsed))
+        elif isinstance(parsed, IljuLuckRelationFile):
+            errors.extend(_lint_ilju_luck_relation(parsed))
         elif isinstance(parsed, SpousePalaceTendencyFile):
             errors.extend(_lint_spouse_palace_tendency(parsed))
         elif isinstance(parsed, FlowBriefFile):

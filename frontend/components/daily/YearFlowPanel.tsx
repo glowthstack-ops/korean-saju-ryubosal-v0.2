@@ -74,6 +74,10 @@ function YearFlowDetail({
       {flow.emphasis && (
         <p className="mt-1 text-sm leading-relaxed text-gray-700">{flow.emphasis}</p>
       )}
+      {/* 천간 줄(docs/17 §53 2층) — 이 일간이 세운 천간과 합하거나 충하는 해에만. */}
+      {flow.stem_relation && (
+        <p className="mt-1 text-sm leading-relaxed text-gray-700">{flow.stem_relation}</p>
+      )}
       {flow.points.length > 0 && (
         <ul className="mt-3 space-y-1">
           {flow.points.map((p) => (

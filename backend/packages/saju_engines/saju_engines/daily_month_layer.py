@@ -76,6 +76,8 @@ def _relation_kind(transit: Branch, ilju_branch: Branch, helpers: tuple[Branch, 
     """일지와 운 지지의 관계 — 충 > 육합 > 삼합·반합, 없으면 빈 문자열.
 
     형·파·해는 쓰지 않는다(§24-3): 일주 카드에서 사건 없이 말하면 겁만 주기 때문이다.
+    이 판정은 날짜 계약 보드의 것이다 — 화면 패널은 응답 직전에 관계의 발현 층(§53 2층,
+    `ilju_luck_relation`)이 형·파·해·같은 글자까지 넣어 일주 줄을 다시 고른다.
     """
     hits = v1._branch_relations(transit, ilju_branch, helpers)
     if "clash" in hits:
