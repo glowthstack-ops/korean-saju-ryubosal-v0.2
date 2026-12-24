@@ -20,6 +20,10 @@
   관계 종류 × 내 자리 십성군 × 들어오는 십성군 × 오행 쌍으로 갈린다(파·해 포함). 올해 패널은 두
   문장(벌어지는 일 + 조언), 이번 달 패널과 요약 칸은 첫 문장만. 엔진 보드(날짜 계약)의 문장은 그대로
   두고 응답 직전에만 덮으므로 사전 버전·스냅샷·캐시가 바뀌지 않는다.
+- 운 기둥 안의 쌍(docs/17 §53 3층 — 2026-12-24): 세운·월운의 천간 군과 지지 군이 그 일간 오행에게
+  이어지는 모양 한 줄(`pair_shape`, 십성군 순서쌍 25 × 일간 오행 5). 결론 줄(쌍 결 문장)은 십성군
+  쌍으로만 골라 다섯 일간 오행에 같은 문장이 나가므로 오행 쌍의 차이는 이 줄이 싣는다. 요약 칸
+  분량(§40)을 늘리지 않게 '자세히 보기' 안에 둔다.
 - 이번 달 패널의 조건 줄(`conditions`, docs/17 §52 — 2026-12-24)도 여기서 채운다: 12신살 관점의 로또
   풀이 한 줄(`windfall_sinsal.daily_month_condition_lines`). 요약 칸과 같이 응답 직전에만 붙는다.
 """
@@ -240,6 +244,9 @@ def build_current_panels(
         apply_relation_layer(stem, year_row.ilju_notes, year_branch, simple, "year")
         month_row.stem_relation = _relation.stem_relation_line(stem, month_stem, "month")
         year_row.stem_relation = _relation.stem_relation_line(stem, year_stem, "year")
+        # 운 기둥 안의 쌍(§53 3층) — 그 운의 천간 군과 지지 군이 이 일간 오행에게 이어지는 모양.
+        month_row.pair_shape = _simple.pillar_pair_line(stem, month_stem, month_branch)
+        year_row.pair_shape = _simple.pillar_pair_line(stem, year_stem, year_branch)
         month_row.brief = month_brief(stem, ctx, simple, layer, brief)
         # 12신살 관점의 로또 풀이 조건 줄(docs/17 §52) — 寅·申·巳·亥 달, 음양이 맞는 일간 탭에만.
         month_row.conditions = daily_month_condition_lines(

@@ -71,6 +71,10 @@ function YearFlowDetail({
   return (
     <>
       <p className="mt-3 text-sm leading-relaxed text-gray-700">{flow.tone}</p>
+      {/* 운 기둥 안의 쌍(docs/17 §53 3층) — 올해 천간과 지지가 이 일간에게 이어지는 모양. */}
+      {flow.pair_shape && (
+        <p className="mt-1 text-sm leading-relaxed text-gray-700">{flow.pair_shape}</p>
+      )}
       {flow.emphasis && (
         <p className="mt-1 text-sm leading-relaxed text-gray-700">{flow.emphasis}</p>
       )}

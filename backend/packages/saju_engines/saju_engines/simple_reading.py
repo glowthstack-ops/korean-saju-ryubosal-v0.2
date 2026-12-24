@@ -107,6 +107,23 @@ def stem_role_line(day_master: Stem, stem: Stem) -> str | None:
     return luck_stem_role(day_master, stem)
 
 
+def pillar_pair_line(day_master: Stem, stem: Stem, branch: Branch) -> str | None:
+    """운 기둥 안의 쌍 문장(십성군 순서쌍 25 × 일간 오행 5, docs/17 §53 3층) — 운의 천간과 지지가
+    이 일간에게 어떤 모양으로 이어지는지 한 줄. 쌍 결 문장(`year_tone`·`month_tone`)은 십성군
+    쌍으로만 골라 같은 '식상+재성' 문장이 土 일간(金→水)과 木 일간(火→土)에 똑같이 나간다 — 이
+    줄이 오행 쌍의 차이를 싣는다. 층 플래그가 꺼져 있으면 None."""
+    from . import period_v2_config  # 지연 import — 설정 모듈은 이 경로에서만
+    from .ten_god_element import luck_pillar_pair
+
+    if not period_v2_config.TEN_GOD_ELEMENT_LAYER_ENABLED:
+        return None
+    return luck_pillar_pair(
+        str(STEM_ELEMENT[day_master].value),
+        _GROUP_OF[ten_god_name(day_master, stem)],
+        _GROUP_OF[branch_god_name(day_master, branch)],
+    )
+
+
 def ten_god_name(day_master: Stem, target: Stem) -> str:
     """일간 기준 십성 이름 — 같은 글자는 비견."""
     return "비견" if target == day_master else ten_god(day_master, target).value
@@ -1084,9 +1101,11 @@ def simple_reference_line(
     # 천간 글자가 이 일간에게 어떤 모양으로 오는지는 이 문장이 싣는다. 월 지평의 세운×월운 연결
     # 문장은 이름 문장 바로 뒤 자리를 지킨다(§39-3).
     role = stem_role_line(dm, stem)
+    # 운 기둥 안의 쌍(§53 3층) — 역할 문장 바로 뒤. 천간이 오는 모양 다음에 그 천간과 지지가
+    # 이어지는 모양을 말하고, 십성 이름으로 고른 문장들이 그 뒤를 잇는다.
+    pair = pillar_pair_line(dm, stem, branch)
     if horizon == "year":
-        if role:
-            parts.append(role)
+        parts.extend(p for p in (role, pair) if p)
         scenes = theme_scenes(dm, stem, branch, simple, axis) if axis in AXES else []
         if scenes:
             parts.extend(scenes)
@@ -1129,8 +1148,7 @@ def simple_reference_line(
             link = _month_link_for(dm, year_ganji, stem, branch, month_layer)
             if link:
                 parts.append(link)
-        if role:
-            parts.append(role)
+        parts.extend(p for p in (role, pair) if p)
         # 그 달/그 날에 집중 — 천간 십성 장면 + 지지 십성 장면(§27). 올해 결은 싣지 않는다.
         parts.extend((sr.points[0], sr.points[2]))
         # 월: 간여지동 달이면 강조 문장 대신 "이 달은 천간과 지지 모두 ○○로 들어와 …" + 그 달
@@ -1141,7 +1159,7 @@ def simple_reference_line(
         elif sr.emphasis:
             parts.append(chat_scoped(sr.emphasis, horizon))
     elif sr.tone:
-        parts.extend(p for p in (role, sr.tone) if p)
+        parts.extend(p for p in (role, pair, sr.tone) if p)
     core = " ".join(p for p in parts if p)
     if past:
         from saju_engines.speech_style import to_past  # 지연 import — 문체 모듈은 이 경로에서만

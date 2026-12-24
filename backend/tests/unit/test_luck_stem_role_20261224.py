@@ -173,7 +173,10 @@ def test_flag_off_removes_the_line_everywhere(
     assert all(r.brief.stem_role is None for r in panels["month_flow"] + panels["year_flow"])
     off = sr.simple_reference_line("己", "壬寅", "month", year_ganji="丁未")
     assert "굵은 줄기" not in off
-    assert on.replace(" " + str(T.luck_stem_role("己", "壬")), "") == off  # 그 문장만 빠진다
+    # 같은 플래그의 문장(역할 줄과 운 기둥 안의 쌍 줄, §53 1·3층)만 빠진다.
+    pair = T.luck_pillar_pair("土", "재성", "관성")
+    assert pair is not None and pair in on
+    assert on.replace(f" {T.luck_stem_role('己', '壬')} {pair}", "") == off
 
 
 # ── 채팅·리포트 ─────────────────────────────────────────────────────────────────────────
@@ -195,7 +198,9 @@ def test_reference_paragraph_carries_both_sentences_before_the_ten_god_scene(
     month = sr.simple_reference_line("戊", "癸卯", "month", year_ganji="丁未")
     link = sr._month_link_for(Stem("戊"), "丁未", Stem("癸"), sr.Branch("卯"), layer)
     scene = sr.simple_reading(Stem("戊"), Stem("癸"), sr.Branch("卯"), "month", simple, layer)
-    assert link and f"달이에요. {link} {full} {scene.points[0]}" in month
+    # 역할 문장과 십성 장면 사이에는 운 기둥 안의 쌍 문장(§53 3층)이 선다.
+    pair = sr.pillar_pair_line(Stem("戊"), Stem("癸"), sr.Branch("卯"))
+    assert link and pair and f"달이에요. {link} {full} {pair} {scene.points[0]}" in month
     # 지난 기간은 과거형으로 옮겨진다(문단 전체가 과거형이어야 한다).
     past = sr.simple_reference_line("戊", "癸卯", "month", year_ganji="丁未", past=True)
     assert "정해진 수입이 조금씩 자주 들어왔을 수 있어요." in past
