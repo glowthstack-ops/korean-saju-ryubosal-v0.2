@@ -202,6 +202,28 @@ TEN_GOD_ELEMENT_LAYER_ENABLED: bool = (
     os.environ.get("SAJU_TEN_GOD_ELEMENT_LAYER_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 십성 자리 층(2026-12-25 데굴님 "그래 제안대로 진행할께" — '천간·지지에 있으면 좋은/안 좋은
+# 십성' 글 대조) — 같은 십성도 천간에 있으면 겉으로 드러나는 모습으로, 지지에 있으면 안에서
+# 작동하는 모습으로 나타난다는 점을 원국 글자에 붙여 싣는다(8칸: 천간 정관·상관·겁재·재성 / 지지
+# 재성·정인·상관·관성).
+# 채팅은 질문 주제의 십성군 줄만(재물 = 재성, 직업 = 관성·식상, 학업 = 인성), 성향을 묻는 질문은
+# 해당 줄 전부. 리포트는 성향 섹션(W-02·J-02·C-02)과 총운 F-06c. 원문의 '좋은/안 좋은' 표지는 싣지
+# 않는다(길흉은 용신·기신 역할이 정한다). 서술 전용(점수·판정 불변), 기본 ON(문구·기능층은 노출해야
+# 감수 가능). 'false'면 줄이 붙지 않아 종전 프롬프트와 같다.
+TEN_GOD_POSITION_LAYER_ENABLED: bool = (
+    os.environ.get("SAJU_TEN_GOD_POSITION_LAYER_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 제방(制方) 층(2026-12-25 데굴님 제공 정리 — "그래 제안대로 진행할께") — 넘치는 물(水)을 막는 흙은
+# 글자마다 둑 구실이 다르다: 戊(천간)·戌 = 둑, 未 = 약한 흙둑, 辰·丑 = 물을 품어 제방이 어렵다(己 는
+# 정리에 없어 등급 없음). ①원국의 水 세력이 클 때(오행 과다 판정 또는 표면 세력 30% 이상) 원국 흙
+# 글자마다 한 줄을 구조 패턴 블록이 실리는 자리에 싣고 ②두 글자 관계 줄의 '土가 水를 누르는 관계'
+# 구절에 그 흙 글자의 구실을 적는다(종전에는 丑↔子 에도 '가둔다'). 구조 패턴 성립 조건·용신 판정
+# 불변, 서술 전용, 기본 ON. 'false'면 두 자리 모두 종전 그대로.
+WATER_DIKE_LAYER_ENABLED: bool = (
+    os.environ.get("SAJU_WATER_DIKE_LAYER_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 합격 형태 층(2026-12-05 데굴님 "모두 제안대로 진행" — 일간×세운 합격운 강의 대조) — 그 해 세운
 # 한 기둥의 십성 조합·지지 12운성(관대)·천을귀인으로 결이 맞는 전형의 형태(필기·작품 심사·면접·
 # 조직·자격증·특수 직렬)를 합격·취업 질문과 직업·학업 리포트 기간 섹션에 싣는다. 서술 전용(점수·
@@ -544,6 +566,8 @@ def active_versions() -> dict[str, str | bool]:
         "natal_luck_role_block_enabled": NATAL_LUCK_ROLE_BLOCK_ENABLED,
         "axis_lens_block_enabled": AXIS_LENS_BLOCK_ENABLED,
         "ten_god_element_layer_enabled": TEN_GOD_ELEMENT_LAYER_ENABLED,
+        "ten_god_position_layer_enabled": TEN_GOD_POSITION_LAYER_ENABLED,
+        "water_dike_layer_enabled": WATER_DIKE_LAYER_ENABLED,
         "exam_form_lens_enabled": EXAM_FORM_LENS_ENABLED,
         "exam_caution_lens_enabled": EXAM_CAUTION_LENS_ENABLED,
         "study_structure_enabled": STUDY_STRUCTURE_ENABLED,

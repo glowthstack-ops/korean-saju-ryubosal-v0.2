@@ -54,6 +54,8 @@ from saju_shared_types.enums import Branch, Element, Stem
 from saju_shared_types.manse_result import ManseV2Result
 from saju_shared_types.structure_patterns import DetectedPattern
 
+from .water_dike import pair_verb
+
 _DICTS_DEFAULT = Path(__file__).resolve().parents[3] / "dictionaries"
 
 #: 오행 순서(상생 순) — 일간 오행에서 몇 칸 뒤인지가 십성군을 정한다.
@@ -355,6 +357,8 @@ def relation_pair_phrase(
     두 글자의 십성은 일간 기준 계산값이다(지지는 본기). 일간이 낀 관계는 그 글자를 '일간'으로 적고
     십성군 쌍 문장은 붙이지 않는다(쌍 문장은 십성군끼리의 일을 말한다 — 일간은 십성이 아니다).
     오행이 같은 두 글자는 오행 구절을 붙이지 않는다.
+    土가 水를 누르는 쌍은 흙 글자의 둑 구실을 적는다(제방 층 — "丑 … ↔ 子 …: … 土가 水를 누르는
+    관계(물을 품어 막지 못한다)").
 
     Args:
         day_master: 일간 천간 글자.
@@ -381,7 +385,14 @@ def relation_pair_phrase(
         src, dst, item = flow
         how = "낳는" if item["kind"] == "generate" else "누르는"
         pair = f"{src}{_SUBJECT_JOSA[src]} {dst}{_OBJECT_JOSA[dst]}"
-        parts.append(f"오행으로는 {pair} {how} 관계({item['verb']})")
+        verb = str(item["verb"])
+        if (src, dst) == ("土", "水"):
+            # 제방 층(2026-12-25) — 같은 土라도 글자마다 물을 막는 구실이 다르다(戊·戌 = 둑,
+            # 未 = 약한 흙둑, 辰·丑 = 물을 품어 막지 못한다). 등급이 없는 글자(己)·플래그 OFF 는
+            # 종전 낱말 그대로.
+            earth_glyph = members[0] if el_a == "土" else members[1]
+            verb = pair_verb(earth_glyph) or verb
+        parts.append(f"오행으로는 {pair} {how} 관계({verb})")
     if not parts:
         return head
     return f"{head}: " + " · ".join(parts)

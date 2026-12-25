@@ -1661,6 +1661,66 @@ _TenGodName = Literal[
 ]
 
 
+class TenGodPositionItem(_AliasModel):
+    """십성 자리 1칸 — 그 십성이 천간(stem)·지지(branch)에 있을 때 나타나는 모습.
+
+    ten_gods = 이 칸이 맡는 십성(글에 적힌 것만 — 정·편을 함께 적은 칸은 둘, 한쪽만 적은 칸은
+    하나), group = 그 십성의 십성군(질문 주제와 맞출 때 쓴다), label = 줄 머리("천간에 드러난
+    재성"), basis = 원문 요지(옮긴 문장이 원문의 인과를 벗어나지 않았는지 감수할 때 본다).
+    """
+
+    position: Literal["stem", "branch"]
+    ten_gods: list[_TenGodName] = Field(alias="tenGods", min_length=1, max_length=2)
+    group: _GroupName
+    label: str = Field(min_length=4)
+    text: str = Field(min_length=15)
+    basis: str = Field(min_length=6)
+
+
+class TenGodPositionTextFile(_AliasModel):
+    """십성 자리 사전 (interpretations/ten_god_position_text.json, 2026-12-25) — 8칸.
+
+    header = 블록 머리말, rule = 블록 끝 사용 규칙(좋고 나쁨은 용신·기신 역할이 정한다).
+    """
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    header: str = Field(min_length=10)
+    rule: str = Field(min_length=20)
+    items: list[TenGodPositionItem] = Field(min_length=8, max_length=8)
+
+
+class WaterDikeItem(_AliasModel):
+    """제방 글자 1종 — 넘치는 물(水)을 막는 흙 글자의 둑 구실.
+
+    grade: strong=둑이 된다 · partial=다스리기는 하나 강한 제방은 아니다 · none=물을 품어 제방이
+    어렵다. pair_verb = 두 글자 관계 줄의 '土가 水를 누르는 관계' 구절에 쓰는 한 낱말.
+    """
+
+    glyph: Literal["戊", "戌", "未", "辰", "丑"]
+    position: Literal["stem", "branch"]
+    grade: Literal["strong", "partial", "none"]
+    label: str = Field(min_length=4)
+    text: str = Field(min_length=10)
+    pair_verb: str = Field(alias="pairVerb", min_length=4, max_length=16)
+    basis: str = Field(min_length=6)
+
+
+class WaterDikeTextFile(_AliasModel):
+    """제방 사전 (interpretations/water_dike_text.json, 2026-12-25) — 흙 글자 5종.
+
+    header 는 水 세력 표기 자리표 `{water}` 를 가진다. rule = 블록 끝 사용 규칙.
+    """
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    header: str = Field(min_length=10)
+    rule: str = Field(min_length=20)
+    items: list[WaterDikeItem] = Field(min_length=5, max_length=5)
+
+
 class LuckStemRoleItem(_AliasModel):
     """운 천간 역할 1칸 — 일간(day)에게 운의 천간(stem)이 하는 십성 역할을 그 글자의 방식으로
     적은 화면 문장. tenGod 는 검산용(일간·천간으로 계산한 값과 같아야 한다)."""
@@ -4024,6 +4084,8 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/element_ten_god_style.json": ElementTenGodStyleFile,
     "interpretations/element_pair_flow.json": ElementPairFlowFile,
     "interpretations/relation_ten_god_pairs.json": RelationTenGodPairsFile,
+    "interpretations/ten_god_position_text.json": TenGodPositionTextFile,
+    "interpretations/water_dike_text.json": WaterDikeTextFile,
     "interpretations/luck_stem_role.json": LuckStemRoleFile,
     "interpretations/ilju_luck_relation.json": IljuLuckRelationFile,
     "interpretations/luck_pillar_pair.json": LuckPillarPairFile,
@@ -6335,6 +6397,71 @@ def _lint_relation_ten_god_pairs(file: RelationTenGodPairsFile) -> list[str]:
     return errors
 
 
+#: 십성 자리 사전이 덮어야 하는 8칸(2026-12-25) — (자리, 십성 묶음). 글에 적힌 십성만 쓴다:
+#: 정관 줄을 편관에, 상관 줄을 식신에, 겁재 줄을 비견에, 정인 줄을 편인에 넓히지 않는다.
+_TEN_GOD_POSITION_CELLS: frozenset[tuple[str, frozenset[str]]] = frozenset({
+    ("stem", frozenset({"정관"})), ("stem", frozenset({"상관"})), ("stem", frozenset({"겁재"})),
+    ("stem", frozenset({"정재", "편재"})),
+    ("branch", frozenset({"정재", "편재"})), ("branch", frozenset({"정인"})),
+    ("branch", frozenset({"상관"})), ("branch", frozenset({"정관", "편관"})),
+})
+#: 십성 자리 문구에 쓰지 않는 낱말 — 원문의 '좋은/안 좋은' 표지와 결과 확정 낱말. 길흉은 용신·기신
+#: 역할이 정하고(판정 우선순위), 절반 가까운 명식이 해당하는 조건이라 결과로 적지 않는다.
+_TEN_GOD_POSITION_BANNED: tuple[str, ...] = (
+    "좋다", "좋은", "나쁘", "안 좋", "팔자", "길하", "흉하",
+)
+
+
+def _lint_ten_god_position_text(file: TenGodPositionTextFile) -> list[str]:
+    """ten_god_position_text.json — 8칸을 한 번씩, 십성과 십성군 일치, 길흉 표지·단정 어휘 금지,
+    가능성형 어미."""
+    head = "interpretations/ten_god_position_text.json"
+    errors: list[str] = []
+    keys = [(it.position, frozenset(it.ten_gods)) for it in file.items]
+    if set(keys) != _TEN_GOD_POSITION_CELLS or len(keys) != len(set(keys)):
+        errors.append(f"{head}: (자리, 십성) 8칸을 한 번씩 덮어야 한다")
+    for it in file.items:
+        name = f"{it.position}·{'·'.join(it.ten_gods)}"
+        if not set(it.ten_gods) <= _DOHWA_GROUP_TEN_GODS[it.group]:
+            errors.append(f"{head}: {name} 의 십성이 group '{it.group}' 에 속하지 않는다")
+        fields: list[tuple[str, str | None]] = [("label", it.label), ("text", it.text)]
+        errors.extend(_scene_text_errors(head, name, fields))
+        for bad in _TEN_GOD_POSITION_BANNED:
+            if bad in it.text or bad in it.label:
+                errors.append(f"{head}: {name} 에 길흉·결과 확정 낱말 '{bad}'")
+        if not it.text.rstrip().endswith(("쉽다.", "수 있다.", "편이다.", "필요가 있다.")):
+            errors.append(f"{head}: {name} text 는 가능성형 어미로 맺는다")
+    return errors
+
+
+#: 제방 글자 → 둑 구실 등급(2026-12-25 데굴님 제공 정리) — 戊·戌 은 둑, 未 는 약한 흙둑, 辰·丑 은
+#: 물을 품어 둑이 되기 어렵다. 己 는 정리에 없어 등급을 두지 않는다. 천간은 戊 하나, 나머지는 지지.
+_WATER_DIKE_GRADES: dict[str, tuple[str, str]] = {
+    "戊": ("stem", "strong"), "戌": ("branch", "strong"), "未": ("branch", "partial"),
+    "辰": ("branch", "none"), "丑": ("branch", "none"),
+}
+
+
+def _lint_water_dike_text(file: WaterDikeTextFile) -> list[str]:
+    """water_dike_text.json — 흙 글자 5종을 한 번씩, 글자별 자리·등급 고정, header 자리표,
+    단정 어휘 금지."""
+    head = "interpretations/water_dike_text.json"
+    errors: list[str] = []
+    glyphs = [it.glyph for it in file.items]
+    if set(glyphs) != set(_WATER_DIKE_GRADES) or len(glyphs) != len(set(glyphs)):
+        errors.append(f"{head}: 흙 글자 5종(戊·戌·未·辰·丑)을 한 번씩 덮어야 한다")
+    if "{water}" not in file.header:
+        errors.append(f"{head}: header 에 자리표 {{water}} 가 있어야 한다")
+    for it in file.items:
+        want = _WATER_DIKE_GRADES.get(it.glyph)
+        if want is not None and (it.position, it.grade) != want:
+            errors.append(f"{head}: {it.glyph} 의 자리·등급은 {want[0]}·{want[1]} 이어야 한다")
+        errors.extend(_scene_text_errors(
+            head, it.glyph, [("label", it.label), ("text", it.text), ("pairVerb", it.pair_verb)],
+        ))
+    return errors
+
+
 #: 운 천간 역할 문장에 쓰지 않는 낱말 — 화면에 그대로 나가는 문장이라 오행 이름·근거 구절을 막는다
 #: (십성·운 이름은 `_FLOW_BRIEF_TERMS` 가 막는다).
 _LUCK_STEM_ROLE_BANNED: tuple[str, ...] = (
@@ -7185,6 +7312,10 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_element_pair_flow(parsed))
         elif isinstance(parsed, RelationTenGodPairsFile):
             errors.extend(_lint_relation_ten_god_pairs(parsed))
+        elif isinstance(parsed, TenGodPositionTextFile):
+            errors.extend(_lint_ten_god_position_text(parsed))
+        elif isinstance(parsed, WaterDikeTextFile):
+            errors.extend(_lint_water_dike_text(parsed))
         elif isinstance(parsed, LuckStemRoleFile):
             errors.extend(_lint_luck_stem_role(parsed))
         elif isinstance(parsed, IljuLuckRelationFile):
