@@ -2040,6 +2040,33 @@ class _ReportData:
             event_key=event_key, natal_patterns=self.detected_patterns, groups=groups,
         )
 
+    def ten_god_position_lines(
+        self, domain: str | None, *, groups: tuple[str, ...] | None = None,
+    ) -> list[str]:
+        """십성 자리 블록 — 채팅 말미와 같은 엔진 함수(2026-12-25 십성 자리 글 대조).
+
+        섹션 주제의 십성군(재물 = 재성, 직업 = 관성·식상, 학업 = 인성)이 원국의 천간에 드러나
+        있는지 지지에 놓여 있는지에 따라 나타나는 모습을 싣는다. 원국 글자만 보므로 성향 섹션에만
+        쓴다(기간 섹션마다 되풀이하지 않는다). groups 를 주면 주제 군을 그 군들로 정한다(총운
+        F-06c). 플래그 OFF·실을 줄이 없으면 빈 목록. 서술 전용(점수·판정 불변).
+        """
+        from saju_engines.ten_god_position import position_block
+
+        if not period_v2_config.TEN_GOD_POSITION_LAYER_ENABLED:
+            return []
+        return position_block(self.result, domain, groups=groups)
+
+    def water_dike_lines(self) -> list[str]:
+        """제방 블록 — 채팅 말미와 같은 엔진 함수(2026-12-25 데굴님 제공 정리).
+
+        원국의 水 세력이 클 때 흙 글자마다 물을 막는 구실(戊·戌 = 둑, 未 = 약한 흙둑, 辰·丑 = 물을
+        품어 제방이 어렵다)을 싣는다. 구조 패턴 블록이 실리는 섹션에만 붙인다. 플래그 OFF·水 세력이
+        크지 않음·등급 있는 흙 글자 없음이면 빈 목록. 서술 전용(구조 패턴 성립·용신 판정 불변).
+        """
+        from saju_engines.water_dike import dike_block
+
+        return dike_block(self.result)
+
     def exam_form_lines(self, labels: list[str]) -> list[str]:
         """합격 형태 블록 — 채팅 말미와 같은 엔진 함수(2026-12-05 일간×세운 합격운 강의 대조).
 
@@ -5060,6 +5087,11 @@ def build_section_context(
             _chain_legend = chain_note_legend(_patterns)
             if _chain_legend:
                 lines.append(_chain_legend)
+            # 제방 층(2026-12-25) — 水 세력이 큰 원국이면 흙 글자마다 물을 막는 구실을 구조 패턴
+            # 블록 바로 뒤에 싣는다. 해당 없으면 미주입(기존 섹션 프롬프트 byte 불변).
+            _dike = data.water_dike_lines()
+            if _dike:
+                lines += ["", *_dike]
     # 십성의 오행 결(2026-12-24) — 재물·직업·학업 주제 집중 리포트의 성향 섹션(W-02 나의 재물 성향·
     # J-02 나의 직업 성향·C-02 명식 속 주제 구조)에 주제 십성군이 어느 오행으로 서 있고 어떤
     # 방식으로 일하는지(원국 줄만 — 기간 섹션은 말미 lecture_block 이 운에서 온 십성군과 함께
@@ -5068,6 +5100,11 @@ def build_section_context(
         _em_natal = data.element_mode_lines([], spec.topic)
         if _em_natal:
             lines += ["", *_em_natal]
+        # 십성 자리 층(2026-12-25) — 같은 주제 십성군이 천간에 드러나 있는지 지지에 놓여 있는지에
+        # 따라 나타나는 모습. 해당 글자가 없으면 미주입.
+        _tp_natal = data.ten_god_position_lines(spec.topic)
+        if _tp_natal:
+            lines += ["", *_tp_natal]
     # 총운 F-06c(적성·일하는 방식·재물 그릇, 원국 전용 — 2026-12-24 데굴님 "총운 F-06c에도 일하는
     # 방식 블록을 넣고") — 섹션이 직업과 재물을 함께 다루므로 관성·식상·재성 세 군의 원국 줄을 한
     # 블록으로 싣는다. 총운은 주제(spec.topic)가 없어 위 분기를 타지 않는다.
@@ -5077,6 +5114,12 @@ def build_section_context(
         )
         if _em_full:
             lines += ["", *_em_full]
+        # 십성 자리 층(2026-12-25) — 같은 세 군의 천간·지지 자리별 모습.
+        _tp_full = data.ten_god_position_lines(
+            None, groups=_ELEMENT_MODE_FULL_SECTION_GROUPS[sid],
+        )
+        if _tp_full:
+            lines += ["", *_tp_full]
     # 능동 제안(docs/15 Phase C) — 재물·직업 도메인 섹션에 '고려' 수준 재료 주입.
     # 목차·판정·점수 불변(절대원칙 10) — 섹션 컨텍스트 재료만 추가한다.
     _ds_domain = _SECTION_DOMAIN.get(sid)

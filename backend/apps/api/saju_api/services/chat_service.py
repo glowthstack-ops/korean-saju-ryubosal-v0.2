@@ -240,6 +240,7 @@ from saju_engines.query_parser import (
     is_death_timing_question,
     is_fact_guess_question,
     is_other_person_trait_question,
+    is_self_trait_question,
     parse_message,
     parse_pillar_claim,
     report_sentences,
@@ -330,6 +331,7 @@ from saju_engines.task_procedures import (
 )
 from saju_engines.ten_god_element import element_mode_block
 from saju_engines.ten_god_label_audit import audit_ten_god_labels, facts_from_pillar_details
+from saju_engines.ten_god_position import position_block
 from saju_engines.ten_god_slang import (
     SLANG_ASIDE_TOPICS,
     find_slang,
@@ -353,6 +355,7 @@ from saju_engines.topic_builder import MODULES as _TOPIC_MODULES
 from saju_engines.topic_builder import build_lifestyle_context, build_topic_context
 from saju_engines.user_facts import user_facts_block
 from saju_engines.v2_scoring import V2ScoringError, build_v2_scoring
+from saju_engines.water_dike import dike_block
 from saju_engines.wealth_capacity import analyze_wealth_capacity
 from saju_engines.wealth_growth import DAEWOON_HEADER as WEALTH_GROWTH_DAEWOON_HEADER
 from saju_engines.wealth_growth import wealth_growth_daewoon_lines, wealth_growth_period_lines
@@ -9356,6 +9359,34 @@ def chat(
             "element_mode domain=%s lines=%d periods=%d thread=%s",
             intent.domain.value, len(_em_lines), len(_em_periods), thread_id,
         )
+    # 십성 자리 층(2026-12-25 '천간·지지에 있으면 좋은/안 좋은 십성' 글 대조) — 같은 십성도 천간에
+    # 있으면 겉으로 드러나는 모습, 지지에 있으면 안에서 작동하는 모습으로 나타난다. 질문 주제의
+    # 십성군 줄만 싣고(재물 = 재성, 직업 = 관성·식상, 학업 = 인성 — 십성의 오행 결과 같은 표),
+    # 영역 없이 성향·보유 구조를 묻는 질문에는 해당 줄 전부를 싣는다. 성향 질문 여부는 문자열
+    # 표지로 본다(질문 분류가 환경에 따라 달라져도 같게 동작하도록). 원국 글자만 보는 서술 전용
+    # 줄이며 길흉 표지는 싣지 않는다(점수·판정 불변).
+    if result is not None and period_v2_config.TEN_GOD_POSITION_LAYER_ENABLED:
+        _tp_all = intent.domain is Domain.GENERAL and (
+            is_self_portrait_question(question) or is_self_trait_question(question)
+        )
+        _tp_lines = position_block(
+            result, intent.domain.value,
+            event_key=intent.event_key.value if intent.event_key is not None else None,
+            all_groups=_tp_all,
+        )
+        trailing.extend(_tp_lines)
+        _logger.info(
+            "ten_god_position domain=%s all=%s lines=%d thread=%s",
+            intent.domain.value, _tp_all, len(_tp_lines), thread_id,
+        )
+    # 제방 층(2026-12-25 데굴님 제공 정리) — 원국의 水 세력이 클 때 흙 글자마다 물을 막는 구실
+    # (戊·戌 = 둑, 未 = 약한 흙둑, 辰·丑 = 물을 품어 제방이 어렵다)을 싣는다. 구조 패턴 블록이
+    # 실리는 답에만 붙인다(원국 구조를 말하는 자리). 구조 패턴 성립·용신 판정 불변, 서술 전용.
+    if result is not None and payload.detected_patterns:
+        _wd_lines = dike_block(result)
+        trailing.extend(_wd_lines)
+        if _wd_lines:
+            _logger.info("water_dike lines=%d thread=%s", len(_wd_lines), thread_id)
     # 합격 형태 층(2026-12-05 일간×세운 합격운 강의 대조) — 시험·자격·취업·공모 질문(자리·자격
     # 렌즈와 같은 대상, 승진 제외)에 그 해 세운 글자와 결이 맞는 전형의 형태(필기·작품 심사·면접·
     # 조직·자격증·특수 직렬)를 싣는다. 후보 기간 + 질문 기간의 해를 본다(서술 전용, 점수·표지
