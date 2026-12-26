@@ -49,8 +49,16 @@ _OWL_STEM = _birth(date(1996, 1, 31), time(19, 58), "male")
 # 丙午 辛卯 甲午 庚午 — 연간 丙(식신)이 월간 辛(정관·희신)을 丙辛합으로 묶는다(원문 예시와 같은 꼴).
 _FOOD = _birth(date(1966, 4, 5), time(12, 55), "female")
 # 丙寅 辛丑 甲子 庚午 — 같은 丙辛합이지만 辛 이 기신이라 식신 칸이 서지 않는다. 편인 칸도 없다.
-# 2026·2027년 세운이 기신운, 2023년 세운은 용신운이다.
+# 2026·2027년 세운은 기신운이지만 대운 乙巳 는 혼합이라 지금 운 줄은 서지 않는다.
 _NONE = _birth(date(1987, 1, 15), time(12, 0), "male")
+# 癸酉 辛酉 甲午 壬申 — 원국 칸은 없고, 대운 丁巳(2024–2033)와 2026·2027년 세운이 함께 기신운이다
+# (2023년 세운은 용신운).
+_BOTH = _birth(date(1993, 9, 10), time(17, 11), "male")
+# 癸卯 辛酉 癸未 戊午 — 편인 권세(월지 酉)이면서 대운 戊辰 과 2026·2027년 세운이 함께 기신운이다.
+_OWL_BOTH = _birth(date(1963, 10, 7), time(13, 20), "female")
+# 乙巳 己卯 癸未 壬戌 — 2026·2027년 세운이 모두 기신운인데, 대운이 2027년에 乙酉(혼합)에서
+# 丙戌(기신운)로 바뀐다. 2026년은 서지 않고 2027년만 선다.
+_TURN = _birth(date(1965, 3, 30), time(20, 31), "female")
 # 丙午 庚子 庚戌 甲申 — 일지 戌 만 편인(월지·천간에는 없다).
 _DAY_ONLY = _birth(date(1966, 12, 17), time(15, 35), "male")
 # 甲辰 己巳 辛酉 戊戌 — 월간 己 가 편인이지만 편인 세력 11%(임계 20% 미만), 월지는 정관.
@@ -80,6 +88,11 @@ def food() -> ManseV2Result:
 @pytest.fixture(scope="module")
 def none_chart() -> ManseV2Result:
     return calculate(_NONE)
+
+
+@pytest.fixture(scope="module")
+def both_chart() -> ManseV2Result:
+    return calculate(_BOTH)
 
 
 def _keys(result: ManseV2Result) -> list[str]:
@@ -189,34 +202,58 @@ def test_block_without_question_carries_standing_cells_only(
     assert E.execution_block(none_chart, asked=False, today=_TODAY) == []
 
 
-def test_asked_block_states_absence_and_unfavourable_luck(none_chart: ManseV2Result) -> None:
-    block = E.execution_block(none_chart, asked=True, today=_TODAY)
+def test_asked_block_states_absence_and_unfavourable_luck(both_chart: ManseV2Result) -> None:
+    block = E.execution_block(both_chart, asked=True, today=_TODAY)
     text = "\n".join(block)
     assert _NONE_MARK in block[1]
-    assert "- 불리하게 드는 때: 2026년 세운 丙午 〈기신운(부분)〉 · 2027년 세운 丁未" in text
-    assert "2027-02(월운 壬寅) · 2027-03(월운 癸卯)" in text
-    assert "2026년 안에서 운이 받쳐 주는 달" not in text  # 올해의 지난 달은 싣지 않는다
+    assert (
+        "- 대운과 세운이 함께 불리하게 드는 때: 대운 丁巳(2024–2033년) 〈강한 기신운〉 · "
+        "2026년 세운 丙午 〈강한 기신운〉 · 2027년 세운 丁未 〈강한 기신운〉"
+    ) in text
+    assert "2027-02(월운 壬寅) · 2027-03(월운 癸卯) · 2027-11(월운 辛亥)" in text
+    # 올해의 지난 달은 싣지 않는다 — 오늘이 드는 달(2026-12)부터다.
+    assert "2026년 안에서 운이 받쳐 주는 달" in text and "2026-11(" not in text
     # 반례 — 용신운인 해를 물으면 운 줄을 만들지 않는다(불리한 운이 없다는 선언도 없다).
-    good = E.execution_block(none_chart, asked=True, today=_TODAY, years=[2023])
+    good = E.execution_block(both_chart, asked=True, today=_TODAY, years=[2023])
     assert _NONE_MARK in good[1] and not any(_LUCK_HEAD in ln for ln in good)
     assert len(good) == 3
 
 
-def test_luck_sentence_follows_whether_a_natal_cell_stands(
+def test_luck_line_needs_daewoon_and_sewoon_both_unfavourable(
     none_chart: ManseV2Result, food: ManseV2Result,
 ) -> None:
+    # 데굴님 결정(2026-12-26): 대운과 세운이 함께 기신운일 때만 싣는다. 세운만 기신운인 명식에는
+    # 운 줄이 없다 — 丙寅 명식은 대운 乙巳 가 혼합, 丙午 명식은 대운 乙酉 가 용신운이다.
+    for chart in (none_chart, food):
+        sewoon = E._year_pillars(chart)
+        assert {str(sewoon[y].luck_label_code) for y in (2026, 2027)} <= E.BAD_CODES
+        assert E.luck_lines(chart, _TODAY) == []
+        block = E.execution_block(chart, asked=True, today=_TODAY)
+        assert not any(_LUCK_HEAD in ln for ln in block)
+    # 한 해가 드는 대운은 그 해 기준으로 본다 — 2027년에 기신운 대운으로 바뀌는 명식은 2026년
+    # 세운이 기신운이어도 2027년만 선다.
+    turn = calculate(_TURN)
+    cell = E.luck_lines(turn, _TODAY)[1]
+    assert cell == (
+        "- 대운과 세운이 함께 불리하게 드는 때: 대운 丙戌(2027–2036년) 〈기신운(부분)〉 · "
+        "2027년 세운 丁未 〈강한 기신운〉"
+    )
+    assert E.luck_lines(turn, _TODAY, [2026]) == []
+
+
+def test_luck_sentence_follows_whether_a_natal_cell_stands(both_chart: ManseV2Result) -> None:
     # 원국 칸이 없으면 '타고난 성향보다 지금 운', 원국 칸이 서면 '구조에 이 시기가 겹친다' —
     # 칸이 선 명식에 '타고난 것이 아니라 운 탓'을 실으면 원국 칸 줄과 어긋난다(실답 2026-12-26).
-    alone = "\n".join(E.execution_block(none_chart, asked=True, today=_TODAY))
+    alone = "\n".join(E.execution_block(both_chart, asked=True, today=_TODAY))
     assert "타고난 성향보다 지금 운이 그 배경일 수 있다." in alone
     assert "위 원국 구조에 이 시기가 겹쳐" not in alone
-    overlap = "\n".join(E.execution_block(food, asked=True, today=_TODAY))
+    overlap = "\n".join(E.execution_block(calculate(_OWL_BOTH), asked=True, today=_TODAY))
     assert _LUCK_HEAD in overlap and "위 원국 구조에 이 시기가 겹쳐" in overlap
     assert "타고난 성향보다" not in overlap
 
 
-def test_good_months_skip_months_already_past(none_chart: ManseV2Result) -> None:
-    lines = "\n".join(E.luck_lines(none_chart, date(2027, 3, 20), [2027]))
+def test_good_months_skip_months_already_past(both_chart: ManseV2Result) -> None:
+    lines = "\n".join(E.luck_lines(both_chart, date(2027, 3, 20), [2027]))
     assert "2027-03(월운 癸卯)" in lines and "2027-02(월운 壬寅)" not in lines
 
 
@@ -276,9 +313,13 @@ def test_chat_carries_block_luck_and_directive_for_execution_questions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     question = "제가 게으른 사주인가요?"
-    asked = _preview(_NONE, question)
+    asked = _preview(_BOTH, question)
     assert asked.count(_HEAD) == 1 and _NONE_MARK in asked
     assert _LUCK_HEAD in asked and _DIRECTIVE_HEAD in asked
+    # 세운만 기신운인 명식 — '해당 없음' 줄과 지시문은 실리고 지금 운 줄은 없다.
+    sewoon_only = _preview(_NONE, question)
+    assert _NONE_MARK in sewoon_only and _DIRECTIVE_HEAD in sewoon_only
+    assert _LUCK_HEAD not in sewoon_only
     owl = _preview(_OWL_MONTH, question)
     assert "- 월지 亥(편인) — 편인이 힘을 쥔 구조:" in owl and _NONE_MARK not in owl
     # 일반 성향 질문 — 성립한 칸만 싣고, 운 줄·지시문·'해당 없음'은 붙이지 않는다.
@@ -298,8 +339,8 @@ def test_chat_carries_block_luck_and_directive_for_execution_questions(
 
 def test_chat_luck_line_follows_question_year() -> None:
     # 2027년을 물으면 2027년 세운만 본다(2026년 세운 줄이 끼지 않는다).
-    text = _preview(_NONE, "내년에 실행력이 떨어지는 시기가 있나요?")
-    assert "- 불리하게 드는 때: 2027년 세운 丁未" in text and "2026년 세운 丙午" not in text
+    text = _preview(_BOTH, "내년에 실행력이 떨어지는 시기가 있나요?")
+    assert "〈강한 기신운〉 · 2027년 세운 丁未" in text and "2026년 세운 丙午" not in text
 
 
 def test_block_is_wired_to_chat_trailing_and_report_trait_sections() -> None:
