@@ -224,6 +224,17 @@ WATER_DIKE_LAYER_ENABLED: bool = (
     os.environ.get("SAJU_WATER_DIKE_LAYER_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 실행 흐름 층(2026-12-26 데굴님 "1. 성향 질문 전체나 리포트 성향 섹션까지 넓혀 2. 가까지만 할께
+# 3. 그래" — 새해 목표·게으름 강의 원고 대조) — 일을 시작하고 이어 가고 맺는 속도에 닿는 원국 구조
+# 두 칸(편인이 월지를 잡았거나 천간에서 왕성함 / 식신 천간이 용·희신 천간을 합으로 묶음)을 싣는다.
+# 게으름·실행력을 직접 물은 질문에는 두 칸이 없어도 '해당 없음' 줄과, 현재 대운·질문 해 세운이
+# 기신운일 때의 운 줄(그 해 용신운 달 포함)·답의 틀 지시문을 함께 싣는다. 종합 영역의 성향 질문과
+# 리포트 성향 섹션(총운 F-06·직업 테마 J-02)에는 성립한 칸만. 서술 전용(점수·판정 불변), 기본 ON
+# (문구·기능층은 노출해야 감수 가능). 'false'면 블록·지시문이 붙지 않는다(질문 분류는 그대로).
+EXECUTION_FLOW_LAYER_ENABLED: bool = (
+    os.environ.get("SAJU_EXECUTION_FLOW_LAYER_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 합격 형태 층(2026-12-05 데굴님 "모두 제안대로 진행" — 일간×세운 합격운 강의 대조) — 그 해 세운
 # 한 기둥의 십성 조합·지지 12운성(관대)·천을귀인으로 결이 맞는 전형의 형태(필기·작품 심사·면접·
 # 조직·자격증·특수 직렬)를 합격·취업 질문과 직업·학업 리포트 기간 섹션에 싣는다. 서술 전용(점수·
@@ -568,6 +579,7 @@ def active_versions() -> dict[str, str | bool]:
         "ten_god_element_layer_enabled": TEN_GOD_ELEMENT_LAYER_ENABLED,
         "ten_god_position_layer_enabled": TEN_GOD_POSITION_LAYER_ENABLED,
         "water_dike_layer_enabled": WATER_DIKE_LAYER_ENABLED,
+        "execution_flow_layer_enabled": EXECUTION_FLOW_LAYER_ENABLED,
         "exam_form_lens_enabled": EXAM_FORM_LENS_ENABLED,
         "exam_caution_lens_enabled": EXAM_CAUTION_LENS_ENABLED,
         "study_structure_enabled": STUDY_STRUCTURE_ENABLED,

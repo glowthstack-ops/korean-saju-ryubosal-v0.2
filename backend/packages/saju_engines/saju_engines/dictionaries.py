@@ -1721,6 +1721,57 @@ class WaterDikeTextFile(_AliasModel):
     items: list[WaterDikeItem] = Field(min_length=5, max_length=5)
 
 
+class ExecutionFlowItem(_AliasModel):
+    """실행 흐름 1칸 — 일을 시작하고 이어 가고 맺는 속도에 닿는 원국 구조.
+
+    key: owl_power = 편인 권세(월지 본기 편인, 또는 천간 편인이면서 편인 세력 20% 이상) ·
+    food_binds_helper = 식신 천간이 용신·희신 천간을 합으로 묶음. text = 공통 문장, useful·burden =
+    그 구조의 십성 오행이 용·희신 / 기·구신일 때 덧붙이는 문장(편인 칸 전용), action = 챙길 것,
+    basis = 원문 요지(옮긴 문장이 원문의 인과를 벗어나지 않았는지 감수할 때 본다).
+    """
+
+    key: Literal["owl_power", "food_binds_helper"]
+    label: str = Field(min_length=4)
+    text: str = Field(min_length=30)
+    useful: str | None = None
+    burden: str | None = None
+    action: str = Field(min_length=10)
+    basis: str = Field(min_length=10)
+
+
+class ExecutionFlowLuck(_AliasModel):
+    """실행 흐름의 운 문장 — 대운·세운이 기신운일 때의 문장과 그 해 용신운 달 머리말.
+
+    burden = 공통 문장. alone = 원국 칸이 서지 않았을 때 덧붙이는 문장(타고난 성향보다 지금 운),
+    overlap = 원국 칸이 섰을 때 덧붙이는 문장(구조에 시기가 겹친다) — 원국 칸이 선 명식에
+    '타고난 것이 아니라 운 탓'이라고 말하면 원국 칸 줄과 어긋난다.
+    """
+
+    header: str = Field(min_length=6)
+    burden: str = Field(min_length=30)
+    alone: str = Field(min_length=20)
+    overlap: str = Field(min_length=20)
+    months: str = Field(min_length=10)
+    basis: str = Field(min_length=10)
+
+
+class ExecutionFlowTextFile(_AliasModel):
+    """실행 흐름 사전 (interpretations/execution_flow_text.json, 2026-12-26) — 원국 2칸 + 운 문장.
+
+    header = 블록 머리말, rule = 블록 끝 사용 규칙, none = 실행 질문에서 두 칸 모두 미성립일 때의
+    줄.
+    """
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    header: str = Field(min_length=10)
+    rule: str = Field(min_length=20)
+    items: list[ExecutionFlowItem] = Field(min_length=2, max_length=2)
+    none: str = Field(min_length=20)
+    luck: ExecutionFlowLuck
+
+
 class LuckStemRoleItem(_AliasModel):
     """운 천간 역할 1칸 — 일간(day)에게 운의 천간(stem)이 하는 십성 역할을 그 글자의 방식으로
     적은 화면 문장. tenGod 는 검산용(일간·천간으로 계산한 값과 같아야 한다)."""
@@ -4086,6 +4137,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/relation_ten_god_pairs.json": RelationTenGodPairsFile,
     "interpretations/ten_god_position_text.json": TenGodPositionTextFile,
     "interpretations/water_dike_text.json": WaterDikeTextFile,
+    "interpretations/execution_flow_text.json": ExecutionFlowTextFile,
     "interpretations/luck_stem_role.json": LuckStemRoleFile,
     "interpretations/ilju_luck_relation.json": IljuLuckRelationFile,
     "interpretations/luck_pillar_pair.json": LuckPillarPairFile,
@@ -6462,6 +6514,66 @@ def _lint_water_dike_text(file: WaterDikeTextFile) -> list[str]:
     return errors
 
 
+#: 실행 흐름 문구에 쓰지 않는 낱말(2026-12-26) — 사람을 통째로 규정하는 판정 낱말과 길흉 표지.
+#: '게으른 것이 아니라'처럼 뒤집어 받는 자리는 원문 그대로라 '게으른 사주'·'게으른 사람' 꼴만
+#: 막는다.
+_EXECUTION_FLOW_BANNED: tuple[str, ...] = (
+    "게으른 사주", "게으른 사람", "게으른 성격", "나태", "팔자", "길하", "흉하", "한심",
+)
+_EXECUTION_FLOW_ENDINGS: tuple[str, ...] = (
+    "쉽다.", "수 있다.", "필요가 있다.", "맞다.", "일이다.", "반이다.",
+)
+
+
+def _lint_execution_flow_text(file: ExecutionFlowTextFile) -> list[str]:
+    """execution_flow_text.json — 두 칸을 한 번씩, 편인 칸만 역할별 문장, 판정 낱말·단정 어휘 금지,
+    가능성형 어미."""
+    head = "interpretations/execution_flow_text.json"
+    errors: list[str] = []
+    keys = [it.key for it in file.items]
+    if sorted(keys) != ["food_binds_helper", "owl_power"]:
+        errors.append(f"{head}: owl_power·food_binds_helper 두 칸을 한 번씩 덮어야 한다")
+    texts: list[tuple[str, str, str | None]] = [
+        ("none", "none", file.none), ("luck", "burden", file.luck.burden),
+        ("luck", "alone", file.luck.alone), ("luck", "overlap", file.luck.overlap),
+        ("luck", "months", file.luck.months),
+    ]
+    for it in file.items:
+        role_lines = (it.useful, it.burden)
+        if it.key == "owl_power" and not all(role_lines):
+            errors.append(f"{head}: owl_power 는 useful·burden 문장이 모두 있어야 한다")
+        if it.key == "food_binds_helper" and any(role_lines):
+            errors.append(
+                f"{head}: food_binds_helper 는 용·희신 천간을 묶을 때만 서므로 역할별 문장을 "
+                "두지 않는다"
+            )
+        texts += [
+            (it.key, "label", it.label), (it.key, "text", it.text), (it.key, "useful", it.useful),
+            (it.key, "burden", it.burden), (it.key, "action", it.action),
+        ]
+        for field, sentence in (
+            ("text", it.text), ("useful", it.useful), ("burden", it.burden), ("action", it.action),
+        ):
+            if sentence and not sentence.rstrip().endswith(_EXECUTION_FLOW_ENDINGS):
+                errors.append(f"{head}: {it.key} {field} 는 가능성형·권유형 어미로 맺는다")
+    for name, field, sentence in texts:
+        errors.extend(_scene_text_errors(head, name, [(field, sentence)]))
+        for bad in _EXECUTION_FLOW_BANNED:
+            if sentence and bad in sentence:
+                errors.append(f"{head}: {name} {field} 에 판정·길흉 낱말 '{bad}'")
+    for field, sentence in (
+        ("burden", file.luck.burden), ("alone", file.luck.alone), ("overlap", file.luck.overlap),
+    ):
+        if not sentence.rstrip().endswith("수 있다."):
+            errors.append(f"{head}: luck {field} 은 가능성형 어미로 맺는다")
+    if "타고난" in file.luck.overlap:
+        errors.append(
+            f"{head}: luck overlap 은 원국 칸이 선 명식의 문장이다 — '타고난 성향보다' 꼴로 "
+            "원국 구조를 부정하지 않는다"
+        )
+    return errors
+
+
 #: 운 천간 역할 문장에 쓰지 않는 낱말 — 화면에 그대로 나가는 문장이라 오행 이름·근거 구절을 막는다
 #: (십성·운 이름은 `_FLOW_BRIEF_TERMS` 가 막는다).
 _LUCK_STEM_ROLE_BANNED: tuple[str, ...] = (
@@ -7316,6 +7428,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_ten_god_position_text(parsed))
         elif isinstance(parsed, WaterDikeTextFile):
             errors.extend(_lint_water_dike_text(parsed))
+        elif isinstance(parsed, ExecutionFlowTextFile):
+            errors.extend(_lint_execution_flow_text(parsed))
         elif isinstance(parsed, LuckStemRoleFile):
             errors.extend(_lint_luck_stem_role(parsed))
         elif isinstance(parsed, IljuLuckRelationFile):

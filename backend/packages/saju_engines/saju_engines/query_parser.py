@@ -1115,6 +1115,48 @@ def is_study_structure_question(text: str) -> bool:
     )
 
 
+#: 실행·게으름 자기 질문(2026-12-26 새해 목표·게으름 강의 원고 대조, 데굴님 승인) — 게으름·실행력·
+#: 미루기·마무리·진도를 본인 일로 묻거나 털어놓는 말. 종전에는 강의 꼴 질문 12개 가운데 4개가 범위
+#: 좁힘 안내로 끝났고('작심삼일인데 실행력이 약한 사주인가요'·'어느 정도 되면 늘어져요'·'진도가 안
+#: 나가는 느낌이에요'·'새해 목표를 끝까지 해낼 수 있을까요') '몸이 안 움직여요'는 건강으로 갔다
+#: (doc/v2_2/EXTERNAL_TEXT_GAP_EXECUTION_LECTURE.md §2-1). '미루다'는 결정 시기를 묻는 말('이직을
+#: 미루는 게 좋을까요')과 겹쳐 반복·습관 표지가 붙은 꼴만, '늘어지다'는 일정이 늘어지는 말과 겹쳐
+#: 진행 표지·1인칭이 앞선 꼴만 받는다. '목표를 이룰 수 있을까요'·'계획을 달성할 수 있을까요'는
+#: 결과를 묻는 운 질문이라 받지 않는다 — '끝까지 해낼·지킬' 꼴만 받는다.
+_EXECUTION_WORD_RE = re.compile(
+    r"게으[르른름를]|게을|나태|작심\s*삼일|실행력|추진력|뒷심|용두사미|끈기"
+    r"|(?:마무리|끝맺음)(?:가|를|이|은|는|도)?\s*(?:약|못|안\s*되|잘\s*안|부족|서툴)"
+    r"|끝을\s*(?:잘\s*)?못\s*(?:내|맺|보)"
+    r"|진도가?\s*(?:잘\s*)?안\s*나"
+    r"|(?:되면|가면|갈수록|하다가|하다\s*보면|중간에|저는|제가|나는|내가)[^.?!\n]{0,10}늘어[지져]"
+    r"|(?:자꾸|맨날|매번|항상|늘|계속|습관처럼|버릇처럼)\s*(?:[가-힣]+\s*){0,2}미[루뤄]"
+    r"|미루는\s*(?:습관|버릇|성격|편)"
+    r"|(?:야\s*(?:하|되|돼)|하려|고\s*싶)[^.?!\n]{0,10}(?:는데|지만)[^.?!\n]{0,18}"
+    r"(?:안\s*움직|손이\s*안|안\s*하게\s*[돼되]|못\s*하겠|시작을?\s*못)"
+    r"|(?:목표|계획|다짐|결심)[^.?!\n]{0,24}"
+    r"(?:끝까지\s*(?:해\s*낼|할\s*수|갈\s*수|지킬|이어\s*갈|못)|지킬\s*수|지켜\s*낼)"
+)
+#: 몸의 증상·건강 문맥 — 함께 있으면 '안 움직여요'·'못 하겠어요'는 건강 이야기일 수 있어 실행
+#: 질문으로 보지 않는다(건강 경로 그대로).
+_EXECUTION_HEALTH_RE = re.compile(
+    r"아프|아파|아픈|통증|병원|마비|저리|저려|다쳐|다쳤|수술|진단|치료|쥐가|무겁|무거|피곤"
+    r"|지쳐|지치|기운이?\s*없|잠을|건강"
+)
+
+
+def is_execution_question(text: str) -> bool:
+    """게으름·실행력·미루기·마무리를 본인 일로 묻거나 털어놓는 말인가(문자열 표지).
+
+    '제가 게으른 사주인가요?'·'작심삼일인데 실행력이 약한가요'·'해야 하는데 안 움직이게 돼요'.
+    남을 주어로 세운 말('남편이 게을러요'), 건강 문맥 낱말이 함께 있는 말('허리가 아파서 몸이 안
+    움직여요'), 앞 답·서비스를 가리키는 말이면 False. 묻는 꼴이 아니어도 받는다 — 상담을 여는 말은
+    평서문으로 오는 일이 많다('어느 정도 되면 늘어져요').
+    """
+    if not _EXECUTION_WORD_RE.search(text) or _EXECUTION_HEALTH_RE.search(text):
+        return False
+    return _trait_subject(text) != "other" and not _ANSWER_REF_RE.search(text)
+
+
 def is_self_trait_question(text: str) -> bool:
     """시점·사건 없이 본인의 성향·보유 구조를 묻는 말인가(주어가 남이거나 평서문이면 False).
 
@@ -2227,8 +2269,22 @@ def parse_message(
             elif _APPROACH_RE.search(piece) and not is_self_trait_question(piece):
                 _last.query_type = QueryType.DOMAIN_ANALYSIS
                 _last.domain = Domain.RELATIONSHIP
-            elif is_self_trait_question(piece) or _last.samjae_question:
+            elif (
+                is_self_trait_question(piece) or _last.samjae_question
+                or is_execution_question(piece)
+            ):
+                # 실행·게으름 자기 질문(2026-12-26)도 시점·분야·사건이 없으면 원국 풀이로 본다.
                 _last.query_type = QueryType.CHART_ANALYSIS
+        # '뭘 해야 하는데 몸이 안 움직여요'(2026-12-26) — '몸' 때문에 건강 분야로 갔다. 아픔·병원
+        # 같은 건강 문맥 낱말이 없고 시점·사건이 없는 실행 질문이면 원국 풀이로 본다.
+        if (
+            _last.query_type is QueryType.DOMAIN_ANALYSIS and _last.domain is Domain.HEALTH
+            and _last.time_range is None and _last.event_key is None
+            and is_execution_question(piece)
+        ):
+            _last.query_type = QueryType.CHART_ANALYSIS
+            _last.domain = Domain.GENERAL
+            _last.domains = []
         # 육친 운 — 원국 육친 축 질문. 관계어가 대상으로 잡혔어도 미해소면 본인 명식으로 본다
         # (등록 동반자 해소는 스레드 엔진이 subjects를 덮어쓴다).
         if detect_kin_axis(piece) is not None:

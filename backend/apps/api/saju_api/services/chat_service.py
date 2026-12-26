@@ -135,6 +135,7 @@ from saju_engines.event_lexicon import event_narration_directive
 from saju_engines.exam_caution_lens import exam_caution_block
 from saju_engines.exam_form_lens import exam_form_block
 from saju_engines.exam_stage_traits import exam_stage_trait_lines
+from saju_engines.execution_flow import execution_block
 from saju_engines.gender_kin_audit import audit_gender_kin_claims
 from saju_engines.gongmang_claim_audit import audit_gongmang_claims
 from saju_engines.graph_builder import GRAPH_VERSION
@@ -238,6 +239,7 @@ from saju_engines.query_parser import (
     implies_self_counterpart,
     is_business_in_progress,
     is_death_timing_question,
+    is_execution_question,
     is_fact_guess_question,
     is_other_person_trait_question,
     is_self_trait_question,
@@ -293,6 +295,7 @@ from saju_engines.structural_context import (
     DECISION_ATTITUDE_DIRECTIVE,
     DOCUMENT_IMAGERY_DIRECTIVE,
     EVIDENCE_FIDELITY_DIRECTIVE,
+    EXECUTION_FLOW_DIRECTIVE,
     GONGMANG_ACTIVATION_DIRECTIVE,
     GOOD_LUCK_HARD_DIRECTIVE,
     LOVE_MARRIAGE_UNIFIED_DIRECTIVE,
@@ -2337,6 +2340,20 @@ def _stage_motion_window(
     if wants_daewoon_frame:
         return today.year, today.year
     return None
+
+
+def _execution_years(time_range: object) -> list[int] | None:
+    """실행 흐름 블록의 지금 운 줄이 볼 세운 해 — 질문에 시점이 없으면 None(올해와 내년을 본다).
+
+    Args:
+        time_range: 질문의 시점 범위(`TimeRange`, 없으면 None). 시작·끝의 해 사이를 모두 싣는다
+            (상한은 엔진이 건다).
+    """
+    start = str(getattr(time_range, "start", None) or "")
+    end = str(getattr(time_range, "end", None) or start)
+    if not (start[:4].isdigit() and end[:4].isdigit()) or int(end[:4]) < int(start[:4]):
+        return None
+    return list(range(int(start[:4]), int(end[:4]) + 1))
 
 
 def _window_structure_block(
@@ -9379,6 +9396,32 @@ def chat(
             "ten_god_position domain=%s all=%s lines=%d thread=%s",
             intent.domain.value, _tp_all, len(_tp_lines), thread_id,
         )
+    # 실행 흐름 층(2026-12-26 새해 목표·게으름 강의 원고 대조) — 일을 시작하고 이어 가고 맺는 속도에
+    # 닿는 원국 구조 두 칸(편인이 힘을 쥠 / 식신이 용·희신 천간을 묶음). 게으름·실행력을 직접 물은
+    # 질문(문자열 표지 — 종합·직업·학업 영역)에는 두 칸이 없어도 '해당 없음' 줄과 지금 운 줄(현재
+    # 대운·질문 해 세운이 기신운일 때, 그 해 용신운 달 포함)을 싣고 답의 틀 지시문을 말미에 붙인다.
+    # 종합 영역의 성향 질문에는 성립한 칸만 싣는다. 서술 전용(점수·판정 불변).
+    _ef_asked = (
+        period_v2_config.EXECUTION_FLOW_LAYER_ENABLED and not plan.per_subject
+        and intent.domain in (Domain.GENERAL, Domain.CAREER, Domain.EDUCATION)
+        and is_execution_question(question)
+    )
+    if result is not None and period_v2_config.EXECUTION_FLOW_LAYER_ENABLED:
+        _ef_trait = intent.domain is Domain.GENERAL and (
+            is_self_portrait_question(question) or is_self_trait_question(question)
+        )
+        _ef_lines = (
+            execution_block(
+                result, asked=_ef_asked, today=today,
+                years=_execution_years(intent.time_range),
+            )
+            if _ef_asked or _ef_trait else []
+        )
+        trailing.extend(_ef_lines)
+        _logger.info(
+            "execution_flow asked=%s trait=%s lines=%d thread=%s",
+            _ef_asked, _ef_trait, len(_ef_lines), thread_id,
+        )
     # 제방 층(2026-12-25 데굴님 제공 정리) — 원국의 水 세력이 클 때 흙 글자마다 물을 막는 구실
     # (戊·戌 = 둑, 未 = 약한 흙둑, 辰·丑 = 물을 품어 제방이 어렵다)을 싣는다. 구조 패턴 블록이
     # 실리는 답에만 붙인다(원국 구조를 말하는 자리). 구조 패턴 성립·용신 판정 불변, 서술 전용.
@@ -9672,6 +9715,10 @@ def chat(
     )
     if is_behavior_pattern:
         trailing.append(BEHAVIOR_PATTERN_DIRECTIVE)
+    # 실행·게으름 자기 질문(2026-12-26) — 느려지는 단계와 까닭(타고난 구조인지 지금 운인지)으로
+    # 답하는 틀. [실행 흐름] 블록이 실린 답에만 붙인다.
+    if _ef_asked and result is not None:
+        trailing.append(EXECUTION_FLOW_DIRECTIVE)
     # 중립 과거 행동 회고('그때 왜 그랬을까') — 운=배경 신호, 인과 확정 금지(2026-09-06).
     # 실패어형('왜 안 됐지')은 counterfactual_context가 담당하므로 중립형에만 붙인다.
     if (
