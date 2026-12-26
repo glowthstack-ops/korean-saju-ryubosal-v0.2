@@ -9,7 +9,9 @@
   (표본 2,000명식의 16.9%).
 - 식신이 도움 되는 글자를 묶은 구조: 원국 천간합(일간이 낀 합 제외)의 한쪽이 식신이고 다른 쪽이
   용신·희신(1.8%).
-- 지금 운: 현재 대운·질문 해 세운의 운 품질이 기신운.
+- 지금 운: 질문 해(없으면 올해와 내년)의 세운과 그 해가 드는 대운의 운 품질이 **함께** 기신운
+  (16.8% — 데굴님 결정 2026-12-26 "대운과 세운이 함께 기신운일 때만 싣도록 좁혀줘". 대운이나
+  세운 한쪽만 기신운이어도 싣던 첫 조건은 63.9%라 '지금 운이 배경'이라는 말이 가벼웠다).
 
 원칙:
 - 일지 편인만으로는 서지 않는다(원문: 일지 편인이어도 사주 전체에서 문제를 일으키지 않으면 해당
@@ -18,7 +20,8 @@
   주의' 문장을 덧붙인다(데굴님 결정 3). 한신·역할 미확정이면 공통 문장만 싣는다.
 - 식신 칸은 식신이 있다는 것만으로 서지 않는다 — 엔진이 용신·희신으로 판정한 천간을 묶을 때만
   선다(데굴님 결정 2). 용신 축은 그대로다(원문은 월지 재를 용신으로 두는 격국 기준).
-- 운 줄은 불리한 때만 싣는다 — 불리한 운이 없다는 선언은 만들지 않는다. 불리한 해에는 그 해 월운
+- 운 줄은 대운과 세운이 함께 불리한 해에만 싣는다 — 한쪽만 불리한 해는 싣지 않고, 불리한 운이
+  없다는 선언도 만들지 않는다. 불리한 해에는 그 해 월운
   가운데 용신운인 달을 함께 싣는다(원문: 세운이 나빠도 그 해를 덜어 주는 월운을 확인).
 - 운 품질 코드는 교운 층과 같은 상수(`daewoon_turn.GOOD_CODES`·`BAD_CODES`)를 쓴다 — 새 임계·새
   판정은 없다.
@@ -189,13 +192,13 @@ def execution_facts(result: ManseV2Result) -> list[ExecutionFact]:
     return [f for f in facts if f is not None]
 
 
-def _current_daewoon(result: ManseV2Result, today: date) -> tuple[str, str, str] | None:
-    """오늘이 드는 대운의 (표기, 운 품질 라벨, 코드) — 없으면 None."""
+def _daewoon_on(result: ManseV2Result, day: date) -> tuple[str, str, str] | None:
+    """그 날이 드는 대운의 (표기, 운 품질 라벨, 코드) — 없으면 None."""
     lc = result.luck_cycles
     if lc is None:
         return None
     for dw in lc.daewoon_table:
-        if dw.approx_start_date <= today < dw.approx_end_date:
+        if dw.approx_start_date <= day < dw.approx_end_date:
             y0, y1 = dw.approx_start_date.year, dw.approx_end_date.year - 1
             return f"대운 {dw.ganji}({y0}–{y1}년)", str(dw.luck_label), str(dw.luck_label_code)
     return None
@@ -247,45 +250,52 @@ def luck_lines(
     *,
     natal: bool = False,
 ) -> list[str]:
-    """지금 운 줄 — 현재 대운·대상 해 세운이 기신운일 때만. 불리한 때가 없으면 빈 목록.
+    """지금 운 줄 — 대상 해의 세운과 그 해가 드는 대운이 함께 기신운일 때만. 없으면 빈 목록.
+
+    한 해가 드는 대운은 오늘이 드는 세운 해면 오늘 기준, 다른 해면 그 해 7월 1일 기준으로 본다
+    (대운이 바뀌는 해는 더 오래 머무는 쪽).
 
     Args:
         result: 대운표가 있는 만세 결과.
-        today: 기준일(현재 대운과 기본 대상 해를 정한다).
+        today: 기준일(기본 대상 해와 올해의 대운을 정한다).
         years: 대상 세운 해(질문 기간의 해). 없으면 오늘이 드는 세운 해와 그다음 해.
         natal: 원국 칸이 섰는가 — 참이면 '구조에 이 시기가 겹친다' 문장을, 거짓이면 '타고난
             성향보다 지금 운이 배경' 문장을 덧붙인다(원국 칸 줄과 어긋나지 않게).
 
     Returns:
-        머리말 + 불리하게 드는 때 + 문장 + (불리한 해마다) 용신운 달. 없으면 빈 목록.
+        머리말 + 대운과 세운이 함께 불리하게 드는 때 + 문장 + (그 해마다) 용신운 달. 없으면 빈
+        목록.
     """
     if result.luck_cycles is None:
         return []
     tz = result.time_correction.timezone if result.time_correction else "Asia/Seoul"
     month_label = luck_month_label(today, get_table(), tz)
-    if years:
-        targets = sorted(set(years))[:LUCK_MAX_YEARS]
-    else:
-        this_year = sewoon_year_of(month_label) or today.year
-        targets = [this_year, this_year + 1]
-    cells: list[str] = []
-    daewoon = _current_daewoon(result, today)
-    if daewoon is not None and daewoon[2] in BAD_CODES:
-        cells.append(f"{daewoon[0]} 〈{daewoon[1]}〉")
+    this_year = sewoon_year_of(month_label) or today.year
+    targets = sorted(set(years))[:LUCK_MAX_YEARS] if years else [this_year, this_year + 1]
     by_year = _year_pillars(result)
+    daewoon_cells: list[str] = []
+    year_cells: list[str] = []
     bad_years: list[int] = []
     for year in targets:
         pillar = by_year.get(year)
-        if pillar is not None and str(pillar.luck_label_code) in BAD_CODES:
-            cells.append(f"{year}년 세운 {pillar.ganji} 〈{pillar.luck_label}〉")
-            bad_years.append(year)
-    if not cells:
+        daewoon = _daewoon_on(result, today if year == this_year else date(year, 7, 1))
+        if pillar is None or daewoon is None:
+            continue
+        if str(pillar.luck_label_code) not in BAD_CODES or daewoon[2] not in BAD_CODES:
+            continue
+        cell = f"{daewoon[0]} 〈{daewoon[1]}〉"
+        if cell not in daewoon_cells:
+            daewoon_cells.append(cell)
+        year_cells.append(f"{year}년 세운 {pillar.ganji} 〈{pillar.luck_label}〉")
+        bad_years.append(year)
+    if not bad_years:
         return []
+    cells = [*daewoon_cells, *year_cells]
     luck = _dictionary()["luck"]
     tail = luck["overlap"] if natal else luck["alone"]
     lines = [
         str(luck["header"]),
-        "- 불리하게 드는 때: " + " · ".join(cells),
+        "- 대운과 세운이 함께 불리하게 드는 때: " + " · ".join(cells),
         f"- {luck['burden']} {tail}",
     ]
     for year in bad_years:
