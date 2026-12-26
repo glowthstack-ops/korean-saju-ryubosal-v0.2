@@ -959,6 +959,13 @@ _SECTION_DOMAIN: dict[str, str] = {
 }
 # 십성의 오행 결(원국 줄)을 싣는 성향 섹션(2026-12-24) — 주제는 `spec.topic` 으로 가른다.
 _ELEMENT_MODE_NATAL_SECTIONS = {"W-02", "J-02", "C-02"}
+# 실행 흐름 블록(2026-12-26)을 싣는 성향 섹션 → 그 섹션을 쓰는 주제(None = 총운, 주제 없음).
+# 총운의 성격·행동 패턴 / 직업 테마의 일에 대한 태도 / 학업 테마의 명식 속 주제 구조(공부를
+# 이어 가고 맺는 속도 — 채팅도 학업 영역의 실행 질문에 같은 블록을 싣는다). C-02 는 여러 주제가
+# 함께 쓰는 섹션이라 주제를 함께 본다.
+_EXECUTION_FLOW_SECTIONS: dict[str, str | None] = {
+    "F-06": None, "J-02": "career", "C-02": "education",
+}
 # 총운의 원국 섹션 가운데 십성의 오행 결(원국 줄)을 싣는 섹션 → 주제 십성군(2026-12-24).
 _ELEMENT_MODE_FULL_SECTION_GROUPS: dict[str, tuple[str, ...]] = {
     "F-06c": ("관성", "식상", "재성"),
@@ -2066,6 +2073,20 @@ class _ReportData:
         from saju_engines.water_dike import dike_block
 
         return dike_block(self.result)
+
+    def execution_flow_lines(self) -> list[str]:
+        """실행 흐름 블록 — 채팅 말미와 같은 엔진 함수(2026-12-26 새해 목표·게으름 강의 원고 대조).
+
+        일을 시작하고 이어 가고 맺는 속도에 닿는 원국 구조 두 칸(편인이 힘을 쥠 / 식신이 용·희신
+        천간을 묶음) 가운데 성립한 것만 싣는다. 원국 글자만 보므로 성향 섹션에만 쓰고, 운 줄과
+        '해당 없음' 줄은 싣지 않는다(묻지 않은 '게으르지 않다'가 본문에 끼어들지 않게). 플래그 OFF·
+        성립한 칸이 없으면 빈 목록. 서술 전용(점수·판정 불변).
+        """
+        from saju_engines.execution_flow import execution_block
+
+        if not period_v2_config.EXECUTION_FLOW_LAYER_ENABLED:
+            return []
+        return execution_block(self.result, asked=False)
 
     def exam_form_lines(self, labels: list[str]) -> list[str]:
         """합격 형태 블록 — 채팅 말미와 같은 엔진 함수(2026-12-05 일간×세운 합격운 강의 대조).
@@ -5120,6 +5141,13 @@ def build_section_context(
         )
         if _tp_full:
             lines += ["", *_tp_full]
+    # 실행 흐름 층(2026-12-26) — 성향 섹션(총운 F-06 성격·취향·행동 패턴, 직업 테마 J-02 일에 대한
+    # 태도, 학업 테마 C-02 명식 속 주제 구조)에 일의 속도에 닿는 원국 구조를 싣는다. 성립한 칸이
+    # 없으면 미주입(기존 섹션 프롬프트 byte 불변).
+    if sid in _EXECUTION_FLOW_SECTIONS and _EXECUTION_FLOW_SECTIONS[sid] in (None, spec.topic):
+        _ef_natal = data.execution_flow_lines()
+        if _ef_natal:
+            lines += ["", *_ef_natal]
     # 능동 제안(docs/15 Phase C) — 재물·직업 도메인 섹션에 '고려' 수준 재료 주입.
     # 목차·판정·점수 불변(절대원칙 10) — 섹션 컨텍스트 재료만 추가한다.
     _ds_domain = _SECTION_DOMAIN.get(sid)
