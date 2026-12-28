@@ -5,6 +5,7 @@
     python scripts/measure_question_frame.py               # 고정 모집단(intent_eval + docs/08)
     python scripts/measure_question_frame.py --db --limit 300  # + 저장 채팅 사용자 발화(DSN)
     python scripts/measure_question_frame.py --out var/qf.jsonl
+    python scripts/measure_question_frame.py --domain --db   # 분야 분류기 측정(2026-12-28)
 
 출력: 관측 JSONL(질문·룰 결정·프레임·불일치·지연) + 요약(건수·파싱 실패·지연 p50/p95·불일치
 라벨 분포) + 검수용 표본(핵심 결함군 `lifestyle_on_overview_fallback` 전부, 시제·대상 shadow
@@ -12,6 +13,12 @@
 라우팅은 바꾸지 않는다 — 측정 결과를 보고 게이트 ON 범위를 따로 결정한다. 대상 상속 대조
 (`subject_self_on_inherited`)는 멀티턴 상태가 필요해 이 단일턴 측정에는 안 나오고 운영 shadow
 JSONL(`var/question_frame_shadow.jsonl`)에서만 본다.
+
+`--domain`(2026-12-28): 분야 분류기(`DOMAIN_FRAME_SYSTEM`)만 따로 잰다 — ①룰이 분야를 확정한
+질문에서 분류기와의 일치율(정확도 대용. 어긋남에는 앞 턴 분야를 이어받은 짧은 후속 질문처럼
+분류기의 '분야 없음'이 맞는 경우가 섞인다) ②룰 폴백이면서 되묻기 판정(too_broad)이 나는 질문에
+분류기가 붙이는 분야 전부(= 게이트를 켜면 답으로 바뀌는 턴, 검수 표본). 단일턴 측정이라 직전 턴
+요지는 싣지 않는다.
 """
 
 from __future__ import annotations
@@ -32,6 +39,9 @@ sys.path.insert(0, str(_BACKEND / "apps" / "api"))
 from saju_api.services import question_frame_service  # noqa: E402
 from saju_api.services.chat_service import _question_time_direction_reason  # noqa: E402
 from saju_engines.query_parser import parse_message  # noqa: E402
+from saju_engines.question_frame import is_rule_fallback  # noqa: E402
+from saju_engines.rewriter import assess  # noqa: E402
+from saju_shared_types.intent import Domain  # noqa: E402
 
 _EVAL = _BACKEND / "tests" / "fixtures" / "intent_eval.jsonl"
 _DOCS08 = _BACKEND.parent / "doc" / "v2_2" / "docs" / "08_QUESTION_PATTERNS.md"
@@ -89,6 +99,66 @@ def _percentile(values: list[int], pct: float) -> int:
     return ordered[idx]
 
 
+def _measure_domain(questions: list[str], today: date, out: Path) -> int:
+    """분야 분류기 측정 — 룰 확정 질문과의 일치율 + 되묻기 턴에 붙는 분야 전부(검수 표본)."""
+    rows: list[dict[str, object]] = []
+    with out.open("w", encoding="utf-8") as fh:
+        for n, q in enumerate(questions, 1):
+            try:
+                intent = parse_message(q, today).intents[0]
+            except Exception:  # noqa: BLE001 — 룰 파서 실패 질문은 이 측정의 모집단이 아니다
+                continue
+            domain, latency_ms, error = question_frame_service.classify_domain(q)
+            row: dict[str, object] = {
+                "question": q,
+                "rule_query_type": intent.query_type.value,
+                "rule_domain": intent.domain.value,
+                "fallback": is_rule_fallback(intent),
+                "would_bounce": assess(intent, q).status == "too_broad",
+                "topic_domain": None if domain is None else domain.value,
+                "latency_ms": latency_ms,
+                "error": error,
+            }
+            rows.append(row)
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            if n % 50 == 0:
+                print(f"... {n}/{len(questions)}", file=sys.stderr)
+
+    ok = [r for r in rows if r["topic_domain"] is not None]
+    lat = [int(str(r["latency_ms"])) for r in ok]
+    print(f"\n== 분야 분류기 측정 요약 ({today}) ==")
+    print(f"모집단 {len(rows)} · 분류 OK {len(ok)} · 실패 {len(rows) - len(ok)}")
+    if lat:
+        print(f"지연 ms: p50 {_percentile(lat, 0.5)} · p95 {_percentile(lat, 0.95)} · "
+              f"max {max(lat)}")
+    confirmed = [r for r in ok if r["rule_domain"] != Domain.GENERAL.value]
+    agree = [r for r in confirmed if r["topic_domain"] == r["rule_domain"]]
+    none_on_confirmed = [r for r in confirmed if r["topic_domain"] == "none"]
+    if confirmed:
+        print(
+            f"룰 분야 확정 {len(confirmed)} · 일치 {len(agree)} "
+            f"({len(agree) / len(confirmed):.1%}) · 분류기 '분야 없음' {len(none_on_confirmed)}"
+        )
+    pairs: Counter[str] = Counter(
+        f"{r['rule_domain']}→{r['topic_domain']}"
+        for r in confirmed if r["topic_domain"] != r["rule_domain"]
+    )
+    for pair, cnt in pairs.most_common(12):
+        print(f"  {pair:28} {cnt}")
+    bounce = [r for r in ok if r["fallback"] and r["would_bounce"]]
+    labeled = [r for r in bounce if r["topic_domain"] != "none"]
+    print(f"\n되묻기 턴(룰 폴백 + too_broad) {len(bounce)} · 분야가 붙는 턴 {len(labeled)}")
+    print("== 검수 표본 — 게이트를 켜면 되묻기 대신 답으로 가는 질문 전부 ==")
+    for r in labeled:
+        print(f"[{r['topic_domain']}] {r['question']!r}")
+    print("== 분야 없음으로 남는(종전처럼 되묻는) 질문 ==")
+    for r in bounce:
+        if r["topic_domain"] == "none":
+            print(f"[none] {r['question']!r}")
+    print(f"\nJSONL → {out}")
+    return 0
+
+
 def main() -> int:
     """측정 실행 — 종료 코드 0(측정 완료) / 2(모집단 없음)."""
     ap = argparse.ArgumentParser(
@@ -100,6 +170,7 @@ def main() -> int:
         "--out", type=Path, default=_BACKEND.parent / "var" / "question_frame_measure.jsonl",
     )
     ap.add_argument("--today", type=date.fromisoformat, default=date.today())
+    ap.add_argument("--domain", action="store_true", help="분야 분류기만 측정(2026-12-28)")
     args = ap.parse_args()
 
     questions: list[str] = []
@@ -113,6 +184,8 @@ def main() -> int:
         return 2
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.domain:
+        return _measure_domain(questions, args.today, args.out)
     rows: list[dict] = []
     with args.out.open("w", encoding="utf-8") as fh:
         for n, q in enumerate(questions, 1):

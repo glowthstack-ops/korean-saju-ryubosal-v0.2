@@ -1772,6 +1772,59 @@ class ExecutionFlowTextFile(_AliasModel):
     luck: ExecutionFlowLuck
 
 
+class StemPhaseSection(_AliasModel):
+    """대운 천간 오행 구간 문구 — 큰 경계(set)·작은 경계(element)·같은 구간(stay)·힘든 구간(hard).
+
+    kind_names = 경계 종류의 표시 이름, window_mark = 질문 기간에 닿는 경계의 표지, entry_label =
+    대운 한 페이지용 한 줄의 머리, basis = 원문 요지.
+    """
+
+    header: str = Field(min_length=10)
+    kind_names: dict[Literal["set", "element"], str]
+    window_mark: str = Field(min_length=4)
+    entry_label: str = Field(min_length=4)
+    set: str = Field(min_length=30)
+    element: str = Field(min_length=30)
+    stay: str = Field(min_length=20)
+    hard: str = Field(min_length=20)
+    rule: str = Field(min_length=20)
+    basis: str = Field(min_length=10)
+
+
+class StemPhaseGlyph(_AliasModel):
+    """월간·시간 글자 문구 — 두 자리 모두(both)·한 자리(one)·없음(none)과 그 글자가 드는 대운.
+
+    turn = 다가오는 대운, turn_now = 지금 대운이 그 글자일 때, turn_luck_only = 원국 두 자리에는
+    없고 대운으로만 들 때, hour_unknown = 출생시간 미확정 안내, none_hour_unknown = 월간에 없고
+    시간은 미확정일 때의 줄, basis = 원문 요지.
+    """
+
+    header: str = Field(min_length=10)
+    tier_names: dict[Literal["both", "one"], str]
+    turn_label: str = Field(min_length=6)
+    both: str = Field(min_length=30)
+    one: str = Field(min_length=30)
+    none: str = Field(min_length=30)
+    none_hour_unknown: str = Field(min_length=30)
+    action: str = Field(min_length=10)
+    turn: str = Field(min_length=10)
+    turn_now: str = Field(min_length=10)
+    turn_luck_only: str = Field(min_length=10)
+    hour_unknown: str = Field(min_length=10)
+    rule: str = Field(min_length=20)
+    basis: str = Field(min_length=10)
+
+
+class StemPhaseTextFile(_AliasModel):
+    """대운 천간 오행 구간·월간·시간 글자 사전(interpretations/stem_phase_text.json, 2026-12-28)."""
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    phase: StemPhaseSection
+    glyph: StemPhaseGlyph
+
+
 class LuckStemRoleItem(_AliasModel):
     """운 천간 역할 1칸 — 일간(day)에게 운의 천간(stem)이 하는 십성 역할을 그 글자의 방식으로
     적은 화면 문장. tenGod 는 검산용(일간·천간으로 계산한 값과 같아야 한다)."""
@@ -4138,6 +4191,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/ten_god_position_text.json": TenGodPositionTextFile,
     "interpretations/water_dike_text.json": WaterDikeTextFile,
     "interpretations/execution_flow_text.json": ExecutionFlowTextFile,
+    "interpretations/stem_phase_text.json": StemPhaseTextFile,
     "interpretations/luck_stem_role.json": LuckStemRoleFile,
     "interpretations/ilju_luck_relation.json": IljuLuckRelationFile,
     "interpretations/luck_pillar_pair.json": LuckPillarPairFile,
@@ -6574,6 +6628,48 @@ def _lint_execution_flow_text(file: ExecutionFlowTextFile) -> list[str]:
     return errors
 
 
+#: 구간·글자 층 문장에 쓰지 않는 낱말 — 관계 단절·적성 단정·길흉 판정.
+_STEM_PHASE_BANNED: tuple[str, ...] = (
+    "이혼", "헤어지", "이별", "맞지 않는 사주", "못 쓰는 사주", "끝났", "팔자", "길하", "흉하",
+    "공돌이",
+)
+_STEM_PHASE_ENDINGS: tuple[str, ...] = (
+    "수 있다.", "쉽다.", "맞다.", "본다.", "답한다.", "관점이 있다.", "덜 뚜렷하다.",
+)
+
+
+def _lint_stem_phase_text(file: StemPhaseTextFile) -> list[str]:
+    """stem_phase_text.json — 단정 어휘·관계 단절·적성 단정 낱말 금지, 가능성형·관점형 어미,
+    글자 층 문장은 '관점' 어투, 없음 줄은 부적합 판정이 아님을 밝힌다."""
+    head = "interpretations/stem_phase_text.json"
+    errors: list[str] = []
+    ph, gl = file.phase, file.glyph
+    sentences: list[tuple[str, str, str]] = [
+        ("phase", "set", ph.set), ("phase", "element", ph.element), ("phase", "stay", ph.stay),
+        ("phase", "hard", ph.hard), ("glyph", "both", gl.both), ("glyph", "one", gl.one),
+        ("glyph", "none", gl.none), ("glyph", "none_hour_unknown", gl.none_hour_unknown),
+        ("glyph", "action", gl.action), ("glyph", "turn", gl.turn),
+        ("glyph", "turn_now", gl.turn_now), ("glyph", "turn_luck_only", gl.turn_luck_only),
+    ]
+    for name, field, sentence in sentences:
+        errors.extend(_scene_text_errors(head, name, [(field, sentence)]))
+        for bad in _STEM_PHASE_BANNED:
+            if bad in sentence:
+                errors.append(f"{head}: {name} {field} 에 쓰지 않는 낱말 '{bad}'")
+        if not sentence.rstrip().endswith(_STEM_PHASE_ENDINGS):
+            errors.append(f"{head}: {name} {field} 는 가능성형·관점형 어미로 맺는다")
+    for field, sentence in (("both", gl.both), ("one", gl.one)):
+        if "관점이 있다" not in sentence:
+            errors.append(f"{head}: glyph {field} 는 '~로 보는 관점이 있다' 어투로 쓴다")
+    for field, sentence in (("none", gl.none), ("none_hour_unknown", gl.none_hour_unknown)):
+        if "판정이 아니다" not in sentence:
+            errors.append(f"{head}: glyph {field} 은 부적합 판정이 아님을 밝혀야 한다")
+    for field, rule in (("phase", ph.rule), ("glyph", gl.rule)):
+        if not rule.startswith("(사용 규칙:"):
+            errors.append(f"{head}: {field} rule 은 '(사용 규칙:'으로 시작한다")
+    return errors
+
+
 #: 운 천간 역할 문장에 쓰지 않는 낱말 — 화면에 그대로 나가는 문장이라 오행 이름·근거 구절을 막는다
 #: (십성·운 이름은 `_FLOW_BRIEF_TERMS` 가 막는다).
 _LUCK_STEM_ROLE_BANNED: tuple[str, ...] = (
@@ -7430,6 +7526,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_water_dike_text(parsed))
         elif isinstance(parsed, ExecutionFlowTextFile):
             errors.extend(_lint_execution_flow_text(parsed))
+        elif isinstance(parsed, StemPhaseTextFile):
+            errors.extend(_lint_stem_phase_text(parsed))
         elif isinstance(parsed, LuckStemRoleFile):
             errors.extend(_lint_luck_stem_role(parsed))
         elif isinstance(parsed, IljuLuckRelationFile):

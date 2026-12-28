@@ -70,6 +70,13 @@ _REASON_PREFIX_KO: dict[str, str] = {
     "PERSONAL_MATCH": "개인 이력 일치(과거 확인 사건과 같은 신호 유형)",
     "PERSONAL_SEED": "개인 이력 반복 시드(사주 신호가 약해도 되풀이된 사건)",
     "PERSONAL_GLYPH_REPEAT": "개인 이력 반복(같은 월운 글자에서 같은 사건이 되풀이됨)",
+    # 대운 천간 오행 경계(2026-12-28) — 교운 가중 차등이 붙은 직업 전환 후보.
+    "STEM_PHASE_BOUNDARY_SET": (
+        "대운 천간 오행 묶음이 바뀌는 큰 경계 무렵(일의 방향을 두고 고민이 많아지기 쉬운 때)"
+    ),
+    "STEM_PHASE_BOUNDARY_ELEMENT": (
+        "대운 천간 오행이 넘어가는 작은 경계 무렵(일의 내용·방식이 달라지기 쉬운 때)"
+    ),
     # 인성 동요 신호(2026-08-10, relation_target_ten_god_rules) — 일반 REL_ 보다 앞.
     "REL_CHUNG_RESOURCE_RENEWAL": "문서 교체 자극(기존 계약·문서를 깨고 갈아타는 흐름)",
     "REL_CHUNG_RESOURCE_UNROOTED": "문서 동요(받치는 힘 약함 — 성사보다 흔들림·지연 배경)",

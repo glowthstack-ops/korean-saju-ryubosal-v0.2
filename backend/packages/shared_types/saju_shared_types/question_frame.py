@@ -87,6 +87,23 @@ class SubjectFrame(StrEnum):
     UNSPECIFIED = "unspecified"  # 대상 언급 없음(직전 대상 상속 대상)
 
 
+class TopicDomain(StrEnum):
+    """질문이 묻는 삶의 분야(2026-12-28 데굴님 결정) — 낱말 표에 없는 일·분야를 문장 뜻으로 읽는다.
+
+    값은 `Domain`(intent)과 같은 이름을 쓰되 `general` 대신 `none` 을 둔다 — '분야를 고를 수 없음'은
+    보정 없음(총운·인사·잡담·생활 선택)이다. 별도 호출(`DOMAIN_FRAME_SYSTEM`)의 출력이며, 쓰임은
+    룰이 Q1/GENERAL 폴백으로 떨어진 턴의 분야 보정 하나뿐이다(점수·간지·시점·판정 무관).
+    """
+
+    CAREER = "career"  # 일·직업·직무·사업·부업 + 스스로 벌여 보려는 일(유튜브·창작·장사)
+    WEALTH = "wealth"  # 돈·투자·재물
+    RELATIONSHIP = "relationship"  # 연애·결혼·가족·사람 사이
+    HEALTH = "health"  # 몸·마음 건강
+    EDUCATION = "education"  # 공부·시험·자격
+    RELOCATION = "relocation"  # 이사·거주·지역
+    NONE = "none"  # 특정 분야 없음
+
+
 MENTIONED_PEOPLE_MAX = 5
 MENTIONED_PERSON_MAX_CHARS = 10
 TOPIC_OBJECT_MAX_CHARS = 20
@@ -153,3 +170,7 @@ class QuestionFrameShadow(BaseModel):
     rule_time_reason: str | None = None
     rule_subject_frame: str | None = None
     rule_subject_inherited: bool | None = None
+    # 분야 분류(2026-12-28) — 되묻기 직전 턴에서 분야 호출이 돌았을 때만 채운다(안 돌면 None).
+    topic_domain: str | None = None
+    domain_latency_ms: int | None = None
+    domain_error: str | None = None

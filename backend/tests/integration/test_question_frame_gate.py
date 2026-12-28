@@ -33,6 +33,8 @@ def _frame(item: str, ask: str = "recommendation", shape: str = "short_pick") ->
 def gate_on(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setenv(question_frame_service.GATE_FLAG, "1")
     monkeypatch.setenv(question_frame_service.ENV_FLAG, "0")
+    # 분야 읽기는 별도 플래그다 — 로컬 `.env` 값에 기대지 않도록 여기서 끈다(2026-12-29).
+    monkeypatch.setenv(question_frame_service.DOMAIN_GATE_FLAG, "0")
     monkeypatch.setattr(question_frame_service, "_record", lambda shadow: None)
     box: dict[str, Any] = {"reply": _frame("none"), "calls": 0}
 
@@ -91,6 +93,8 @@ def test_unsupported_item_leaves_fallback_untouched(gate_on: dict[str, Any]) -> 
 def test_gate_off_keeps_shadow_only(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(question_frame_service.GATE_FLAG, "0")
     monkeypatch.setenv(question_frame_service.ENV_FLAG, "0")
+    # 분야 읽기도 꺼야 '호출 없음'이 성립한다 — 로컬 `.env` 는 이 플래그를 켜 둔다(2026-12-29).
+    monkeypatch.setenv(question_frame_service.DOMAIN_GATE_FLAG, "0")
     called: list[str] = []
     monkeypatch.setattr(
         llm_client, "call_role_raw", lambda *a, **k: called.append("x") or (_frame("color"), 1, 1),

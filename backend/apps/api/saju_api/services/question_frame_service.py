@@ -21,16 +21,21 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from saju_engines.question_frame import (
+    DOMAIN_FRAME_SYSTEM,
     QUESTION_FRAME_SYSTEM,
+    apply_domain_correction,
     apply_frame_correction,
+    build_domain_prompt,
     build_frame_prompt,
     frame_disagreements,
+    is_domain_unset,
     is_rule_fallback,
+    parse_domain,
     parse_frame,
     rule_subject_frame,
 )
 from saju_shared_types.intent import IntentJson
-from saju_shared_types.question_frame import QuestionFrameShadow
+from saju_shared_types.question_frame import QuestionFrameShadow, TopicDomain
 
 from . import llm_client
 
@@ -39,6 +44,10 @@ _logger = logging.getLogger(__name__)
 ROLE = "question_frame"
 ENV_FLAG = "SAJU_QUESTION_FRAME_SHADOW"
 GATE_FLAG = "SAJU_QUESTION_FRAME_GATE"  # 2026-10-28 데굴님 "우선 켜고" — 색·방향·음식·장소 보정
+# 분야 보정(2026-12-28 데굴님 결정) — 되묻기가 나가려는 폴백 턴의 분야를 분류기로 읽어 분야 분석
+# 경로로 보낸다. 생활 항목 게이트(GATE_FLAG)·shadow 플래그와 독립.
+DOMAIN_GATE_FLAG = "SAJU_QUESTION_FRAME_DOMAIN_GATE"
+_DOMAIN_MAX_OUTPUT_TOKENS = 24  # {"topic_domain":"relationship"} ≈ 10토큰
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 SHADOW_PATH = _REPO_ROOT / "var" / "question_frame_shadow.jsonl"
 _MAX_OUTPUT_TOKENS = 200  # 2026-10-28 시제·대상·지칭 목록 3키 추가(실측 출력 ≈110~150 토큰)
@@ -135,6 +144,41 @@ def gate_enabled() -> bool:
         return False
 
 
+def domain_gate_enabled() -> bool:
+    """분야 보정 ON 여부 — `SAJU_QUESTION_FRAME_DOMAIN_GATE=1`(코드 기본 OFF) + 역할 설정."""
+    llm_client._load_env_files()
+    if os.environ.get(DOMAIN_GATE_FLAG, "0") != "1":
+        return False
+    try:
+        return ROLE in llm_client.load_config()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def classify_domain(
+    question: str, *, prev_summary: str | None = None, thread_id: str | None = None
+) -> tuple[TopicDomain | None, int, str | None]:
+    """분야 분류기 1회 호출 → (분야|None, 지연 ms, 오류|None). 예외를 밖으로 내지 않는다.
+
+    서버 부재·타임아웃·집합 밖 값은 모두 None(보정 없음 — 종전 동작 그대로).
+    """
+    t0 = time.monotonic()
+    domain: TopicDomain | None = None
+    error: str | None = None
+    try:
+        text, _in_tok, _out_tok = llm_client.call_role_raw(
+            ROLE, DOMAIN_FRAME_SYSTEM, build_domain_prompt(question, prev_summary),
+            max_tokens=_DOMAIN_MAX_OUTPUT_TOKENS, timeout=_timeout_seconds(),
+            surface="question_frame_domain", ref_id=thread_id,
+        )
+        domain = parse_domain(text)
+        if domain is None:
+            error = f"parse_failed: {text[:80]!r}"
+    except Exception as exc:  # noqa: BLE001 — 로컬 모델 부재·타임아웃은 보정 없음일 뿐
+        error = f"{type(exc).__name__}: {str(exc)[:160]}"
+    return domain, int((time.monotonic() - t0) * 1000), error
+
+
 def correct_if_fallback(
     question: str,
     intent: IntentJson,
@@ -164,6 +208,48 @@ def correct_if_fallback(
             shadow.disagreements = [*shadow.disagreements, label]
     _record(shadow)
     return new_intent, True
+
+
+def correct_unset_domain(
+    question: str,
+    intent: IntentJson,
+    *,
+    prev_summary: str | None = None,
+    thread_id: str | None = None,
+) -> tuple[IntentJson, bool]:
+    """분야 게이트 ON + 룰이 분야를 못 정한 턴이면 분야 분류기를 동기 호출 → (intent, 보정 여부).
+
+    호출자(채팅)는 두 가지 턴에만 부른다 — '질문 범위가 넓어요' 되묻기가 나가려는 턴(2026-12-28
+    데굴님 결정 — 되묻기는 사용자를 귀찮게 한다)과, 프레임의 행동 가부 틀이 날짜 없는 질문에 걸려
+    그 보정을 버린 턴(`activity_frame_misfit`). 분야가 읽히면 그 분야를 채우고, 분야 없음·호출
+    실패·파싱 실패면 원본 그대로(종전 동작). 관측 1건을 shadow 와 같은 기록 경로에 남긴다
+    (`topic_domain`·`applied:domain:<분야>` 라벨) — 실답 재검수용.
+    """
+    if not domain_gate_enabled() or not is_domain_unset(intent):
+        return intent, False
+    domain, latency_ms, error = classify_domain(
+        question, prev_summary=prev_summary, thread_id=thread_id,
+    )
+    new_intent, label = apply_domain_correction(intent, domain)
+    shadow = QuestionFrameShadow(
+        question=question,
+        rule_query_type=intent.query_type.value,
+        rule_domain=intent.domain.value,
+        thread_id=thread_id,
+        ok=domain is not None,
+        error=error,
+        latency_ms=latency_ms,
+        topic_domain=None if domain is None else domain.value,
+        domain_latency_ms=latency_ms,
+        domain_error=error,
+        disagreements=[] if label is None else [label],
+    )
+    try:
+        shadow.model = str(llm_client.load_config()[ROLE]["model"])
+    except Exception:  # noqa: BLE001 — 기록용 값일 뿐
+        pass
+    _record(shadow)
+    return new_intent, label is not None
 
 
 _WARM_UP_TIMEOUT_SECONDS = 180.0

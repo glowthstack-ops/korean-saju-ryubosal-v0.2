@@ -195,6 +195,12 @@ from saju_engines.sinsal_direction import (
     profile_from_result,
 )
 from saju_engines.stage_motion import MOTION_BLOCK_DECADE_YEARS, daewoon_motion_lines
+from saju_engines.stem_phase import (
+    stem_phase_entry_line,
+    stem_phase_lines,
+    tool_glyph_lines,
+    touching_boundaries,
+)
 from saju_engines.structural_context import (
     ANSWER_CLARITY_DIRECTIVE,
     AVOID_DATE_CERTAINTY_DIRECTIVE,
@@ -1028,6 +1034,15 @@ _YEAR_SPECTRUM_SECTIONS = {"W-06", "J-05", "R-05", "RP-06", "RL-06", "C-03"}
 # 직업 분야·적합 분야(2026-09-10 데굴님 제공 자료 — dictionaries/career_fields.json). 채팅의
 # _CAREER_FIELD_DIRECTIVE 와 같은 규칙을 섹션 길이에 맞춘 것. 점수·판정 불변(서술 근거 전용).
 _CAREER_FIELD_SECTIONS = frozenset({"F-15", "F-06c", "J-04", "J-07"})
+# 대운 천간 오행 구간 블록(2026-12-28 직업 변동·AI 활용 강의 원고 대조) — 직업 테마의 '운에서 직업이
+# 어떻게 움직이는가'(J-04)에는 늘, '향후 5년 흐름'(J-05)에는 예측 창에 경계가 닿을 때만 싣는다.
+# 월간·시간 글자 관점 블록은 직업 분야 근거가 실리는 섹션(`_CAREER_FIELD_SECTIONS`)에 두 자리 모두에
+# 글자가 있을 때만 싣는다(데굴님 결정 2). 원국 전용 섹션(F-06c)에는 대운 줄을 빼고 싣는다.
+_STEM_PHASE_SECTIONS = frozenset({"J-04", "J-05"})
+_STEM_PHASE_WINDOW_ONLY_SECTIONS = frozenset({"J-05"})
+#: 구간 블록이 보는 예측 창 길이(해) — 테마 '향후 5년' 섹션과 같은 길이.
+_STEM_PHASE_WINDOW_YEARS = 5
+_NATAL_ONLY_FIELD_SECTIONS = frozenset({"F-06c"})
 _CAREER_FIELD_REPORT_DIRECTIVE = (
     "[직업 분야 지침 — 서술 전용] 위 [직업 분야 근거]의 두드러진 십성·배합을 근거로 어울리는 "
     "직업군 2–3개를 이름으로 짚고, 각각 '어떤 기능과 방식으로 일하는가'(생산·표현·거래·관리·"
@@ -2839,6 +2854,12 @@ class _ReportData:
                 max_years=MOTION_BLOCK_DECADE_YEARS,
             )
             lines += daewoon_turn_lines(self.result, y0, y1)  # 교운 방향(2026-10-29 길흉 강의)
+            # 대운 천간 오행 구간(2026-12-28) — 이 대운이 큰 경계·작은 경계로 들어서는 대운일 때
+            # 한 줄.
+            if period_v2_config.STEM_PHASE_LAYER_ENABLED:
+                _entry = stem_phase_entry_line(self.result, dw.ganji)
+                if _entry:
+                    lines.append(_entry)
             # 전환이 드러나기 쉬운 해(2026-12-11 대운 변화 강의) — 이 대운 앞뒤 교운의 가중이 닿는
             # 해 가운데 연 단위 전환성 사건 신호가 가장 강한 해(생애 후보 풀 = 그래프와 같은 출처).
             lines += _shift_year_lines(self.result, y0, y1, [
@@ -3396,6 +3417,44 @@ class _ReportData:
             lines = []
         self._career_field_lines = lines
         return list(lines)
+
+    def tool_glyph_block(self, *, period: bool = True) -> list[str]:
+        """[월간·시간 글자 관점] 블록 — 채팅과 같은 엔진 함수(2026-12-28 AI 활용 강의 원고 대조).
+
+        일간 양옆 월간·시간 두 자리 모두에 木·水 천간(甲·乙·壬·癸)이 있을 때만 싣는다(리포트는
+        묻지 않은 자리라 한 자리·없음은 싣지 않는다 — 데굴님 결정 2). 플래그 OFF·해당 없음이면 빈
+        목록. 관점 서술이며 십성 기능 표와 합산하지 않는다.
+
+        Args:
+            period: 그 글자가 대운 천간으로 드는 때 줄을 싣는가 — 원국 전용 섹션이면 False.
+        """
+        if not period_v2_config.STEM_PHASE_LAYER_ENABLED:
+            return []
+        try:
+            return tool_glyph_lines(self.result, self.today, asked=False, period=period)
+        except Exception:  # noqa: BLE001 — 블록 실패가 섹션 생성을 막지 않는다
+            _logger.exception("tool glyph block failed")
+            return []
+
+    def stem_phase_block(self, *, window_only: bool = False) -> list[str]:
+        """[대운 천간 오행 구간] 블록 — 채팅과 같은 엔진 함수(2026-12-28 직업 변동 강의 원고 대조).
+
+        대운 천간을 木火 / 土 / 金水 세 묶음으로 나눈 구간과 경계(큰 경계·작은 경계)를 싣고, 예측
+        창(오늘부터 5년)에 닿는 경계에 표지를 붙인다. 플래그 OFF·대운표 없음이면 빈 목록.
+
+        Args:
+            window_only: 참이면 예측 창에 경계가 닿을 때만 싣는다('향후 5년 흐름' 섹션).
+        """
+        if not period_v2_config.STEM_PHASE_LAYER_ENABLED:
+            return []
+        y0, y1 = self.today.year, self.today.year + _STEM_PHASE_WINDOW_YEARS
+        try:
+            if window_only and not touching_boundaries(self.result, y0, y1):
+                return []
+            return stem_phase_lines(self.result, self.today, y0, y1)
+        except Exception:  # noqa: BLE001 — 블록 실패가 섹션 생성을 막지 않는다
+            _logger.exception("stem phase block failed")
+            return []
 
     def luck_hap_lines(self, candidates: list[EventCandidate]) -> list[str]:
         """후보 기간 운(세운·월운·대운) 천간이 원국과 맺는 천간합의 작용 모드 줄.
@@ -5572,6 +5631,15 @@ def build_section_context(
         field_block = data.career_field_block()
         if field_block:
             lines += ["", *field_block, _CAREER_FIELD_REPORT_DIRECTIVE]
+        # 월간·시간 글자 관점(2026-12-28) — 두 자리 모두에 木·水 천간이 있을 때만.
+        glyph_block = data.tool_glyph_block(period=sid not in _NATAL_ONLY_FIELD_SECTIONS)
+        if glyph_block:
+            lines += ["", *glyph_block]
+    # 대운 천간 오행 구간(2026-12-28) — 직업 테마의 운 섹션.
+    if sid in _STEM_PHASE_SECTIONS:
+        phase_block = data.stem_phase_block(window_only=sid in _STEM_PHASE_WINDOW_ONLY_SECTIONS)
+        if phase_block:
+            lines += ["", *phase_block]
     # 생애 개편 서술 디렉티브(docs/10 3-2·3-3) — 조직 규모 적합(F-15)·미혼 배우자상(F-17).
     if sid in ("F-15", "F-06c"):
         lines += ["", _ORG_SCALE_DIRECTIVE]

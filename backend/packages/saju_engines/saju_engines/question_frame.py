@@ -14,7 +14,14 @@ from __future__ import annotations
 import json
 import re
 
-from saju_shared_types.intent import Domain, IntentJson, QueryType, SubjectKind, SubjectMode
+from saju_shared_types.intent import (
+    Domain,
+    IntentJson,
+    QueryType,
+    SubjectKind,
+    SubjectMode,
+    TimeScope,
+)
 from saju_shared_types.question_frame import (
     AnswerShape,
     AskKind,
@@ -22,6 +29,7 @@ from saju_shared_types.question_frame import (
     QuestionFrame,
     SubjectFrame,
     TimeDirection,
+    TopicDomain,
 )
 
 QUESTION_FRAME_SYSTEM = (
@@ -244,6 +252,197 @@ def apply_frame_correction(
             "query_type": QueryType.DOMAIN_ANALYSIS, "domain": Domain.RELOCATION,
         })
     return new, f"applied:{item.value}"
+
+
+# ── 분야 분류(2026-12-28 데굴님 결정) — 낱말 표 밖의 일·분야를 문장 뜻으로 읽는 별도 호출 ──────
+#
+# 룰 파서의 분야 판정은 낱말 표에 기대므로 표에 없는 일("웹소설 써 볼까", "블로그는?")은 Q1 총운 +
+# GENERAL 로 떨어지고, 시점이 없으면 '질문 범위가 넓어요' 되묻기가 된다. 프레임 프롬프트에 키를 더
+# 얹지 않고 **분야만 묻는 작은 호출**을 따로 둔다 — ①프레임 프롬프트는 분류기 입력 한도(2,000토큰)에
+# 이미 가깝고 ②생활 항목 보정의 측정 결과를 건드리지 않으며 ③소형 모델은 한 가지 일만 시킬 때 더
+# 정확하다(실측 2026-12-28: 지연 p50 119ms).
+#
+# **적용 범위는 되묻기가 나가려는 턴(과 행동 가부 틀이 맞지 않는 턴)뿐이다** —
+# `needs_domain_reading`. 룰이 유형을 정했든(보완·시기) 프레임이 생활 항목으로 읽었든, 되묻기가
+# 나가려는 턴이면 분야를 읽는다 — 어떤 경로로 왔는지가 아니라 '되물으려 한다'는 결과를 기준으로
+# 삼아야 같은 결함이 다른 입구로 남지 않는다. 폴백 턴 전체에 걸지는 않는다: 이미 잘 답하던 질문
+# (성향·부부 상담·사실 제시형 반문 등 문자열 표지로 각자의 답 틀을 타는 질문)까지 분야 분석 경로로
+# 옮겨진다(실측: 폴백 고유 질문 217개 중 51개에 분야가 붙는다). 되묻기 턴에서는 틀려도 잃는 것이
+# '되묻기 한 번'뿐이고, 맞으면 사용자가 다시 묻지 않아도 된다.
+
+DOMAIN_FRAME_SYSTEM = (
+    "너는 사주 상담 챗봇의 '질문 분야 분류기'다. 사주를 풀거나 계산하지 않고, 사용자 질문이 삶의 "
+    "어느 분야를 묻는지만 고른다. {\"topic_domain\":\"값\"} 꼴의 JSON 객체 하나만 출력한다"
+    "(설명·마크다운 금지).\n"
+    "값 후보:\n"
+    "- career: 일·직업·직무·취업·이직·사업·부업·장사, 그리고 방송·글·그림·앱·가게처럼 스스로 벌여 "
+    "보려는 일과 그 일이 될지·맞을지\n"
+    "- wealth: 돈·수입·투자·주식·코인·부동산 매매·빚·복권\n"
+    "- relationship: 연애·결혼·이별·부부·가족·자녀·친구·직장 사람과의 사이\n"
+    "- health: 몸·마음 건강·병·수술·체력\n"
+    "- education: 공부·시험·합격·자격증·진학·유학\n"
+    "- relocation: 이사·거주·집 옮기기·지역·해외 이주\n"
+    "- none: 특정 분야 없음 — 전체 운세, 인사·잡담, 음식·색·옷·방향 같은 생활 선택, 사주 용어 "
+    "설명, 뜻을 알 수 없는 말\n"
+    "규칙: ①질문이 실제로 묻는 분야를 고른다 — 어디서 보았는지('유튜브에서 봤는데')나 누구에게 "
+    "들었는지는 분야가 아니다. ②'직전 턴 요지'가 주어졌고 질문이 '~는?'·'~도 괜찮아?'처럼 대상만 "
+    "바꿔 짧게 이어 묻는 말이면, 새 대상을 직전 턴의 분야 안에서 읽는다. 질문이 다른 분야를 분명히 "
+    "말하면 그 분야를 쓴다. ③'올해 운 어때'·'내 사주 봐줘'·'앞으로 무슨 일이 생길까'처럼 분야를 "
+    "짚지 않은 말은 none 이다 — 억지로 고르지 않는다. ④'고마워'·'ㅋㅋ'·'알겠어'·'그렇구나' 같은 "
+    "인사·맞장구는 직전 턴 요지가 있어도 none 이다. ⑤감정만 털어놓는 말도 무엇 때문인지 드러나면 "
+    "그 분야를 쓴다. ⑥누구인지 알리거나 등록했다고만 하는 말('남편이야', '친구 사주 추가했어')과, "
+    "직전 턴 요지 없이는 무엇을 묻는지 알 수 없는 조각('몇 월쯤이 좋을까', '순위를 매겨줘')은 "
+    "none 이다.\n"
+    "예시:\n"
+    "질문: 웹소설 써 보는 건 어떨까요? → {\"topic_domain\":\"career\"}\n"
+    "질문: 카페 차려도 될까 → {\"topic_domain\":\"career\"}\n"
+    "질문: 요즘 왜 이렇게 돈이 안 모이지 → {\"topic_domain\":\"wealth\"}\n"
+    "질문: 그 사람이랑 다시 잘될 수 있을까 → {\"topic_domain\":\"relationship\"}\n"
+    "질문: 허리가 계속 아픈데 괜찮을까 → {\"topic_domain\":\"health\"}\n"
+    "질문: 편입 준비해도 될까요 → {\"topic_domain\":\"education\"}\n"
+    "질문: 제주도로 내려가 살까 → {\"topic_domain\":\"relocation\"}\n"
+    "질문: 올해 운세 어때? → {\"topic_domain\":\"none\"}\n"
+    "질문: 앞으로 나한테 무슨 일이 생길까 → {\"topic_domain\":\"none\"}\n"
+    "질문: 인스타에서 봤는데 올해 삼재래요 → {\"topic_domain\":\"none\"}\n"
+    "질문: 동생 사주 등록했어요 → {\"topic_domain\":\"none\"}\n"
+    "질문: 그럼 언제가 제일 좋아? → {\"topic_domain\":\"none\"}\n"
+    "질문: 오늘 뭐 입지 → {\"topic_domain\":\"none\"}\n"
+    "직전 턴 요지: 재물 분야를 물음('주식은 어때?') / 질문: 코인은? → "
+    "{\"topic_domain\":\"wealth\"}\n"
+    "직전 턴 요지: 직업 분야를 물음('공무원은 어때?') / 질문: 그럼 내년 연애운은? → "
+    "{\"topic_domain\":\"relationship\"}\n"
+    "직전 턴 요지: 직업 분야를 물음('이직해도 될까?') / 질문: 고마워요 → "
+    "{\"topic_domain\":\"none\"}"
+)
+
+_DOMAIN_VALUES = frozenset(e.value for e in TopicDomain)
+
+# 직전 턴 요지에 쓰는 분야 이름(사용자 노출 없음 — 분류기 입력 전용).
+_DOMAIN_KO: dict[Domain, str] = {
+    Domain.CAREER: "직업", Domain.WEALTH: "재물", Domain.RELATIONSHIP: "관계",
+    Domain.HEALTH: "건강", Domain.EDUCATION: "학업", Domain.RELOCATION: "거주",
+}
+
+
+def prev_turn_summary(prev_domain: Domain | None, prev_question: str) -> str | None:
+    """직전 턴 요지 한 줄 — "직업 분야를 물음('AI 관련 직무는 어때?')". 직전 질문이 없으면 None.
+
+    분야 분류기가 '블로그는?' 같은 이어 묻는 말을 읽을 때만 쓰는 입력이다. 분야를 **규칙으로
+    이어받게 하지 않는다**(데굴님 2026-12-28: 승계 규칙은 오동작 위험이 크다) — 요지는 재료일 뿐,
+    분야는 분류기가 질문 문장과 함께 읽어 정하고 다른 분야를 말한 질문은 그 분야로 간다.
+    """
+    q = prev_question.strip().replace("\n", " ")
+    if not q:
+        return None
+    q = q[:40]
+    name = _DOMAIN_KO.get(prev_domain) if prev_domain is not None else None
+    return f"{name} 분야를 물음('{q}')" if name else f"분야를 짚지 않고 물음('{q}')"
+
+
+def build_domain_prompt(question: str, prev_summary: str | None = None) -> str:
+    """사용자 질문(+직전 턴 요지 한 줄) → 분야 분류기 입력. 예시 줄과 같은 꼴로 싣는다."""
+    q = question.strip().replace("\n", " ")
+    if prev_summary:
+        return f"직전 턴 요지: {prev_summary.strip()[:80]} / 질문: {q} →"
+    return f"질문: {q} →"
+
+
+def parse_domain(text: str) -> TopicDomain | None:
+    """분야 분류기 출력 → TopicDomain. JSON 이 아니거나 값이 집합 밖이면 None(보정 없음)."""
+    if not text or not text.strip():
+        return None
+    body = _FENCE_RE.sub("", text.strip()).strip()
+    start, end = body.find("{"), body.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        raw = json.loads(body[start:end + 1])
+    except ValueError:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    value = raw.get("topic_domain")
+    if not isinstance(value, str) or value.strip().lower() not in _DOMAIN_VALUES:
+        return None
+    return TopicDomain(value.strip().lower())
+
+
+def is_domain_unset(intent: IntentJson) -> bool:
+    """룰이 분야를 정하지 못한 턴 — 단일 분야가 GENERAL 이고 결합 분야 목록도 비었다.
+
+    되묻기 판정(`rewriter.assess` 의 too_broad)이 나는 턴은 모두 이 상태다(분야가 있으면 분야 기본
+    기간이 적용된다). 분야 보정은 이 상태에서만 한다 — 룰이 정한 분야는 덮어쓰지 않는다.
+    """
+    return intent.domain is Domain.GENERAL and not intent.domains
+
+
+def apply_domain_correction(
+    intent: IntentJson, domain: TopicDomain | None
+) -> tuple[IntentJson, str | None]:
+    """룰이 분야를 정하지 못한 턴에 분류기 분야를 적용한다 → (보정 intent, 적용 라벨|None).
+
+    룰이 분야를 정한 턴(`is_domain_unset` False)·분야 없음(none/None)이면 원본 그대로 None. 보정은
+    **분야를 채우는 것**뿐이다 — 유형이 Q1 총운이면 그 분야의 분야 분석(Q3)으로 옮기고, 룰이 정한
+    다른 유형(시기·택일·보완 등)은 그대로 둔다. 사건 키·시점·점수·간지·판정에는 손대지 않는다.
+    호출 범위(되묻기가 나가려는 턴 등)는 호출자가 정한다.
+    """
+    if not is_domain_unset(intent) or domain is None or domain is TopicDomain.NONE:
+        return intent, None
+    update: dict[str, object] = {"domain": Domain(domain.value)}
+    if intent.query_type is QueryType.FORTUNE_OVERVIEW:
+        update["query_type"] = QueryType.DOMAIN_ANALYSIS
+    return intent.model_copy(update=update), f"applied:domain:{domain.value}"
+
+
+# 행동 가부 틀(`ACTIVITY_JUDGMENT_DIRECTIVE`)이 맞는 시점 — 그날·그 시각·며칠 안. 이 틀은 '그날 해도
+# 되나'를 일운으로 답한다. 날짜 단위 시점이 없는 질문("콘텐츠 일을 해보는 건 어떨 것 같아?"·"올해
+# 가게를 해볼까")을 프레임이 행동 가부로 읽었으면 틀이 맞지 않는다.
+ACTIVITY_DAY_SCOPES: frozenset[TimeScope] = frozenset({
+    TimeScope.DATE_LEVEL, TimeScope.HOUR_LEVEL, TimeScope.SHORT_TERM,
+})
+
+
+def activity_frame_misfit(rule_intent: IntentJson, intent: IntentJson) -> bool:
+    """프레임 보정이 이번 턴에 행동 가부 표지를 켰는데 날짜 단위 시점이 없는가.
+
+    rule_intent 는 프레임 보정 전(룰·임베딩 보강까지 끝난) 의도, intent 는 프레임 보정 뒤 의도다.
+    참이면 호출자는 행동 가부 보정을 버리고 보정 전 의도로 되돌린 뒤 분야를 읽는다(2026-12-28
+    실사용: "유튜브나 블로그 같은 콘텐츠 일을 해보는건 어떨것 같아?"가 행동 가부로 읽혀, 날짜가
+    없다는 이유로 되물었다). '오늘 운동해도 돼?'처럼 날짜가 있는 질문은 거짓 — 틀을 그대로 쓴다.
+    """
+    return (
+        intent is not rule_intent
+        and intent.activity_question
+        and intent.time_scope not in ACTIVITY_DAY_SCOPES
+    )
+
+
+_DOMAIN_READ_HEAD = (
+    "[질문 분야 읽기 — 이 턴] 이 질문은 {name} 분야를 묻는 말로 읽었다. 질문에 나온 대상을 "
+    "이 사람이 {name} 분야에서 해 보려는 일·고민으로 받아 첫 문장부터 그것에 답한다 — 분야나 "
+    "기간을 되묻지 않고, 전체 운세로 넓히지 않는다."
+)
+_DOMAIN_READ_PREV = (
+    " 직전 질문은 '{prev}'였다 — 이번 질문이 대상만 바꿔 이어 물은 말이면 같은 물음(될지·맞을지·"
+    "언제인지)을 이번 대상에 대해 답하고, 직전 답을 되풀이하지 않는다."
+)
+
+
+def domain_read_directive(domain: Domain, prev_question: str = "") -> str | None:
+    """분야 보정이 걸린 턴의 말미 지시문 — 어느 분야로 읽었는지와 직전 질문 한 줄.
+
+    분류기가 분야를 읽은 턴은 질문 문장이 짧거나('블로그는?') 낱말 표 밖이라, 답하는 LLM 이 무엇을
+    묻는지 놓치지 않게 읽은 분야를 그대로 알린다. 분야 없음(GENERAL)이면 None. 문체·범위 지시일 뿐
+    점수·간지·시점·판정에는 닿지 않는다.
+    """
+    name = _DOMAIN_KO.get(domain)
+    if name is None:
+        return None
+    out = _DOMAIN_READ_HEAD.format(name=name)
+    prev = prev_question.strip().replace("\n", " ")[:60]
+    if prev:
+        out += _DOMAIN_READ_PREV.format(prev=prev)
+    return out
 
 
 def rule_subject_frame(intent: IntentJson) -> str:

@@ -161,6 +161,15 @@ from .role_event_seed import (
     merge_role_event_seeds,
     produce_role_event_seeds,
 )
+from .stem_phase import (
+    KIND_ELEMENT,
+    KIND_SET,
+    StemSetTransitionConfig,
+    jiao_kinds,
+    load_transition_config,
+    nearest_jiao_kind,
+    transition_alpha,
+)
 from .ten_god_brancher import TenGodEventBrancher, TransitSignal
 from .transit_clash_support import (
     apply_transit_clash_support,
@@ -286,6 +295,8 @@ class EventEngineV2:
         enable_wealth_natal_complement: bool = False,
         enable_wealth_storage_strict: bool = False,
         enable_relocation_mobility_seed: bool = False,
+        enable_stem_set_transition: bool = False,
+        stem_set_transition_config: StemSetTransitionConfig | None = None,
         career_exit_rule_ids: Collection[str] | None = None,
         tamhap_mangchung_mode: str = "shadow",
         love_experiments: Collection[str] | None = None,
@@ -340,6 +351,12 @@ class EventEngineV2:
             enable_relocation_mobility_seed: 식상+관성 운 기둥에 이동 동반 신호(역마·충·합)가
                 붙으면 relocation 후보를 만든다(2026-11-18 데굴님 승인 — 기준 회귀 사례 2025-08
                 甲申월 이사). 점수 규칙이라 기본 OFF.
+            enable_stem_set_transition: 대운 천간 오행 경계의 교운 가중 차등(2026-12-28 데굴님
+                "점수, 시기 판정에도 반영"). 직업 전환 사건 키의 교운 가중 α 를 가장 가까운 교운의
+                경계 종류(큰 경계·작은 경계·같은 오행)로 바꾼다 — 사전
+                `event_engine/stem_set_transition.json`. 점수 규칙이라 기본 OFF. OFF면 불변.
+            stem_set_transition_config: 위 사전 대신 쓸 설정(측정 스크립트·테스트 전용 — 주면
+                플래그와 무관하게 그 설정으로 켜진다).
             enable_role_event_seed: 역할별 사건 전환 시드(2026-10-16 데굴님 확정 6규칙 — 상관·편관·
                 편인 용신 운 / 정관·정인·식신 기신 운). 브랜처 직후 합류, 사전
                 `role_event_seed_rules`. 점수 규칙이라 기본 OFF — 85사례 적중률·실사례로 ON 결정.
@@ -381,6 +398,12 @@ class EventEngineV2:
         )
         self._career_exit_rule_ids = (
             frozenset(career_exit_rule_ids) if career_exit_rule_ids is not None else None
+        )
+        # 대운 천간 오행 경계의 교운 가중 차등(2026-12-28 데굴님 "점수, 시기 판정에도 반영") —
+        # 직업 전환 사건 키의 교운 가중 α 를 가장 가까운 교운의 경계 종류(큰 경계·작은 경계·같은
+        # 오행)로 바꾼다. OFF·사전 부재면 기본 α 그대로(불변).
+        self._stem_set_cfg = stem_set_transition_config or (
+            load_transition_config(dictionaries_dir) if enable_stem_set_transition else None
         )
         # 세운 육신별 사건 신호(2026-10-15, 교재 6장 대조) — 사전 절 부재·OFF면 불변.
         self._tamhap_mode = tamhap_mangchung_mode
@@ -1248,20 +1271,35 @@ class EventEngineV2:
         midpoint = _period_midpoint(level, label)
         if midpoint is None or not idx.jiao_dates:
             return capped
+        # 대운 천간 오행 경계 차등(2026-12-28) — 가장 가까운 교운이 큰 경계·작은 경계·같은 오행
+        # 가운데 무엇인지로 직업 전환 사건 키의 α 를 정한다(설정 없으면 None → 기본 α).
+        stem_kind = (
+            nearest_jiao_kind(midpoint, idx.stem_jiao_kinds())
+            if self._stem_set_cfg is not None else None
+        )
         boosted: list[EventCandidateV2] = []
         for c in capped:
-            new_raw, w = daewoon_transition_boost(
-                c.raw_score, midpoint, idx.jiao_dates, c.event_key,
-            )
+            stem_alpha = transition_alpha(self._stem_set_cfg, str(c.event_key.value), stem_kind)
+            if stem_alpha is None:
+                new_raw, w = daewoon_transition_boost(
+                    c.raw_score, midpoint, idx.jiao_dates, c.event_key,
+                )
+            else:
+                new_raw, w = daewoon_transition_boost(
+                    c.raw_score, midpoint, idx.jiao_dates, c.event_key, alpha=stem_alpha,
+                )
             if w <= 0.0:
                 boosted.append(c)
                 continue
             delta = round(new_raw - c.raw_score, 2)
+            codes = [*c.reason_codes, f"DAEWOON_TRANSITION_BOOST_{w:.2f}"]
+            if stem_alpha is not None and stem_kind in (KIND_SET, KIND_ELEMENT):
+                codes.append(f"STEM_PHASE_BOUNDARY_{stem_kind.upper()}")
             # provenance-audit: not-risk (EventCandidateV2)
             boosted.append(c.model_copy(update={
                 "raw_score": round(new_raw, 2),
                 "contributions": {**c.contributions, "daewoon_transition": delta},
-                "reason_codes": [*c.reason_codes, f"DAEWOON_TRANSITION_BOOST_{w:.2f}"],
+                "reason_codes": codes,
             }))
         return boosted
 
@@ -1470,6 +1508,7 @@ class _StackIndex:
                 self.jiao_dates.append(date.fromisoformat(x) if isinstance(x, str) else x)
             except (ValueError, TypeError):
                 continue
+        self._stem_jiao_kinds: dict[date, str] | None = None
         for dwi in lc.daewoon_table:
             for y in range(dwi.approx_start_date.year, dwi.approx_end_date.year + 1):
                 self.dw_by_year.setdefault(y, dwi)
@@ -1481,6 +1520,12 @@ class _StackIndex:
                 self.sewoon_by_year[int(p.label)] = p
         for p in lc.monthly_luck:
             self.wolwoon_by_ym.setdefault(p.label, p)
+
+    def stem_jiao_kinds(self) -> dict[date, str]:
+        """교운일 → 대운 천간 오행 경계 종류(처음 쓸 때 한 번 계산)."""
+        if self._stem_jiao_kinds is None:
+            self._stem_jiao_kinds = jiao_kinds(self._result)
+        return self._stem_jiao_kinds
 
     def stack_for(
         self, level: GanjiLevel, label: str, target: LuckPillar

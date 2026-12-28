@@ -898,6 +898,151 @@ def is_business_in_progress(text: str) -> bool:
     return bool(_BUSINESS_IN_PROGRESS_RE.search(text or ""))
 
 
+# ── AI 활용·AI로 해 보려는 일·직업 변동 고민(2026-12-28 직업 변동·AI 활용 강의 원고 대조) ─────────
+# dry-run 에서 'AI를 잘 활용할 수 있는 사주인가요?'·'AI를 이용해서 유튜브를 해보려해, 앱을
+# 만들어보려하는데 잘될까?'·'요즘 갑자기 새로운 일을 해 보고 싶은데 왜 그럴까요?'가 분야 낱말이 없어
+# 범위 좁힘 안내로 끝났다. 문자열 표지로 직업 영역에 세우고, 블록·지시문은 채팅이 같은 표지로
+# 붙인다.
+_AI_WORD = (
+    r"(?:(?<![A-Za-z])(?:AI|Ai|ai)(?![A-Za-z])|에이아이|인공\s*지능|챗\s*지피티|지피티"
+    r"|(?<![A-Za-z])(?:[Cc]hat\s*)?(?:GPT|gpt)(?![A-Za-z])|생성형|(?<![A-Za-z])LLM(?![A-Za-z])"
+    r"|바이브\s*코딩)"
+)
+_AI_WORD_RE = re.compile(_AI_WORD)
+#: 이 서비스의 답·풀이를 가리키는 말('AI가 틀렸어'·'AI 풀이가 이상해'·'너 AI야?') — 활용 질문이
+#: 아니다.
+_AI_SERVICE_REF_RE = re.compile(
+    _AI_WORD + r"\s*(?:가|는|도|의|한테|에게)?\s*(?:답|풀이|상담|채팅|해석|말한|말했|말해\s*준"
+    r"|틀렸|틀린|틀리|맞혔|맞췄|알려\s*준|봐\s*준|(?:이|가)?\s*(?:야|니|냐|지)\s*\?)"
+    r"|(?:너|넌|당신|선생님)\s*(?:는|은|도)?\s*" + _AI_WORD
+    # 'AI가 준비하라고 했는데 맞아?' — 앞 답이 시킨 말·전한 말을 되묻는 꼴.
+    + r"|" + _AI_WORD + r"\s*(?:가|는|도)\s*[^?!.]{0,15}?(?:하라고|말라고|으라고|보라고"
+    r"|[라다]고\s*(?:했|말했|그랬|알려|하셨))"
+)
+#: 본인이 하는(하려는) 일로 말하는 표지 — AI 낱말만 있고 이 표지가 없으면('AI가 발전하면 세상이
+#: 어떻게 될까') 활용 질문으로 보지 않는다.
+_AI_SELF_ACT_RE = re.compile(
+    r"해\s*보|하려|할까|하고\s*싶|시작|배우|배워|공부|활용|이용|사용|써\s*(?:서|도|야|볼|보)|쓰(?:는|면|려)"
+    r"|쓸\s*수|만들|개발|이직|전향|넘어가|맞(?:을|나|는|아|을까)|어울|적성|소질|재능|잘\s*(?:할|될|쓸|다룰)"
+    r"|잘될|사주|직업|부업|사업|창업|유튜브|유튜버|수익|취업|진로|커리어"
+    r"|팔아|팔려|팔(?:면|까)|벌(?:어|려|까|\s*수)|돈이?\s*(?:될|되)|그려|찍어|올려|운영|도전|준비"
+    r"|직무|일자리|분야|업계|관련\s*(?:일|직|업)|쪽\s*(?:일|으로|은|이|도)|엔지니어|개발자|전문가|자격증"
+)
+#: 투자 대상으로서의 AI('AI 관련주 어때?'·'AI 분야 주식') — 본인의 일을 묻는 말이 아니다.
+_AI_INVEST_RE = re.compile(r"주식|관련주|테마주|종목|코인|ETF|etf|펀드|투자|매수|매도")
+#: AI 를 붙여 해 보려는 일의 종류(콘텐츠·제품·부업·사업).
+_AI_VENTURE_NOUN_RE = re.compile(
+    r"유튜브|유튜버|채널|앱|어플|서비스|프로그램|사이트|홈페이지|블로그|부업|수익|사업|창업|스타트업"
+    r"|쇼핑몰|강의|콘텐츠|컨텐츠|전자책|자동화|에이전트|제품|게임|웹툰|영상|쇼츠|인스타"
+    r"|그림|이미지|음악|노래|작곡|소설|굿즈|이모티콘|스토어|디자인|책을|책\s*(?:쓰|내|출간)"
+)
+_AI_VENTURE_TRY_RE = re.compile(
+    r"해\s*보|하려|할까|하고\s*싶|만들|시작|준비|도전|런칭|출시|운영|키우|키워|벌\s*수|벌어|차리"
+    r"|팔아|팔려|팔(?:면|까)|그려|찍어|올려|돈이?\s*(?:될|되)|쓰려|써\s*보|내\s*보"
+)
+#: AI 가 맞는지를 묻는 꼴(적성) — 직업 분야 질문으로 본다.
+_AI_FIT_RE = re.compile(
+    r"맞(?:을|나|는|아|을까)|어울|적성|소질|재능|잘\s*(?:할|쓸|다룰|활용)|활용할\s*수|넘어가도"
+    r"|해도\s*(?:될|괜찮)|사주\s*(?:인가|일까|야|예요|입니까|인지)|어떤\s*일"
+    r"|어때|어떨까|어떤가|어떻(?:게\s*(?:보|생각)|습니까|나요)|괜찮(?:을|나|아)"
+)
+
+
+def is_ai_tool_question(text: str) -> bool:
+    """AI(생성형 도구)를 본인의 일·공부·시도에 쓰는 것을 묻는 말인가(문자열 표지).
+
+    'AI를 잘 활용할 수 있는 사주인가요?'·'AI 쪽으로 이직하려는데 잘될까요?'·'AI로 유튜브 해보려는데
+    잘될까요?'. 이 서비스의 답을 가리키는 말('AI가 틀렸어'·'너 AI야?')과 본인의 일로 말하는 표지가
+    없는 말('AI가 발전하면 세상이 어떻게 될까'), 남을 주어로 세운 말('남편이 AI로 사업한다는데')이면
+    False — 글자 줄은 질문한 사람의 명식으로 싣는 줄이라 남의 일에 붙이지 않는다.
+    """
+    text = text or ""
+    if not _AI_WORD_RE.search(text) or _AI_SERVICE_REF_RE.search(text):
+        return False
+    if _AI_INVEST_RE.search(text):
+        return False
+    return bool(_AI_SELF_ACT_RE.search(text)) and _trait_subject(text) != "other"
+
+
+def is_ai_venture_question(text: str) -> bool:
+    """AI 를 붙여 무언가를 해 보려는 시도(유튜브·앱·부업·사업)를 묻는 말인가.
+
+    'AI를 이용해서 유튜브를 해보려해, 앱을 만들어보려하는데 잘될까?'. 사건 키가 따로 없을 때 '새 일
+    시작(business_start)' + '결과물 공개(creative_output)'로 앵커하는 근거다.
+    """
+    text = text or ""
+    return (
+        is_ai_tool_question(text)
+        and bool(_AI_VENTURE_NOUN_RE.search(text)) and bool(_AI_VENTURE_TRY_RE.search(text))
+    )
+
+
+def is_ai_fit_question(text: str) -> bool:
+    """AI 가 본인에게 맞는지(적성)를 묻는 말인가 — 직업 분야 질문 표지의 근거."""
+    text = text or ""
+    return is_ai_tool_question(text) and bool(_AI_FIT_RE.search(text))
+
+
+# ── 해 보려는 일(콘텐츠·온라인 판매)을 묻는 말(2026-12-28 실답 대조) ─────────────────────────────
+# '앞으로 어떤일을 해야할까' → 'AI 관련 직무는 어때?' → '유튜브도 가능성있을까?'의 셋째 턴이 범위
+# 좁힘(되묻기)으로 갔다. '유튜브'·'블로그'가 어느 영역 낱말에도 없어 AI 낱말 없이 물으면
+# 종합운으로 떨어졌다. 낱말 바로 뒤에 해 보려는 뜻·가능성을 묻는 말이 붙을 때만 본다
+# ('유튜브에서 봤는데'는 제외).
+_VENTURE_NOUN = (
+    r"(?:유튜브|유튜버|유투브|유투버|크리에이터|인플루언서|스트리머|블로그|블로거|틱톡|틱톡커"
+    r"|인스타(?:그램)?|쇼츠|릴스|스마트\s*스토어|온라인\s*(?:판매|강의|클래스)|전자책|웹툰|웹소설"
+    r"|이모티콘|앱\s*(?:개발|출시|제작)|1인\s*(?:방송|미디어|기업)|개인\s*방송)"
+)
+_VENTURE_ASK_RE = re.compile(
+    _VENTURE_NOUN
+    + r"\s*(?:채널|계정|운영|활동|제작)?\s*(?:도|를|을|는|은|가|이|로|으로|쪽|쪽은|쪽도)?\s*"
+    r"(?:한번\s*|다시\s*|새로\s*|지금\s*|부업으로\s*|본업으로\s*|직업으로\s*)?"
+    r"(?:해(?:도|서|야|볼|보|\s|요|\?|$)|하(?:면|는|려|고|기)|할(?:까|\s|만)|시작|운영|도전|키우|키워"
+    r"|가능성|잘\s*될|될까|되나|되려|어때|어떨|어떤가|괜찮|맞(?:을|나|는|아)|전향|데뷔|성공|돈|수익"
+    r"|먹고\s*살)"
+    # '인스타로 옷 팔아보려는데' — 수단('~로') 뒤에 파는 것·버는 것이 몇 낱말 떨어져 오는 꼴.
+    r"|" + _VENTURE_NOUN + r"\s*(?:로|으로)\s[^?!.,]{0,12}?(?:팔|벌|돈|수익|장사|판매)"
+)
+
+
+def is_venture_question(text: str) -> bool:
+    """콘텐츠·온라인 판매처럼 스스로 벌여 보려는 일을 묻는 말인가(문자열 표지).
+
+    '유튜브도 가능성있을까?'·'유튜브 시작하면 잘될까요?'·'블로그로 돈 벌 수 있을까요?'. 사건
+    키가 따로 없을 때 '새 일 시작(business_start)' + '결과물·창작(creative_output)'으로 앵커하고
+    직업 영역으로 세우는 근거다. 본 곳을 말하는 꼴('유튜브에서 봤는데')·남을 주어로 세운 말·앞 답을
+    가리키는 말이면 False.
+    """
+    text = text or ""
+    if not _VENTURE_ASK_RE.search(text):
+        return False
+    return _trait_subject(text) != "other" and not _ANSWER_REF_RE.search(text)
+
+
+#: 직업 변동 고민 — 일·직업이 바뀌는 시기·횟수, 새 일을 해 보고 싶은 마음, 지금 일을 언제까지.
+_CAREER_PHASE_RE = re.compile(
+    r"(?:직업|직장|일|업종|직종|진로|커리어)(?:이|가|을|를|은|는|도)?\s*(?:몇\s*번|자주|계속|또|언제)?"
+    r"\s*(?:이나\s*)?바(?:뀌|꾸|꿔|꿀|꿨)"
+    r"|몇\s*번(?:이나)?\s*(?:직업|직장|일|업종)"
+    r"|(?:새로운|새|다른)\s*(?:일|직업|분야|공부|길)(?:을|를|이|로)?\s*(?:해\s*보고\s*싶|하고\s*싶"
+    r"|시작하고\s*싶|찾고\s*싶|배우고\s*싶|해\s*볼까|가고\s*싶|해야\s*할)"
+    r"|(?:이|지금\s*하는|하는|하고\s*있는)\s*일(?:을|은)?\s*언제까지|언제까지\s*(?:이\s*일|일을|직장|회사)"
+    r"|직업\s*변동|업종\s*전환|직무\s*전환|커리어\s*전환|전업(?:을|하|할)|직업을?\s*몇"
+)
+
+
+def is_career_phase_question(text: str) -> bool:
+    """일·직업이 바뀌는 시기·횟수나 새 일을 해 보고 싶은 마음, 지금 일을 언제까지 하는지를 묻는가.
+
+    '직업이 몇 번 바뀌는 사주인가요?'·'요즘 갑자기 새로운 일을 해 보고 싶은데 왜 그럴까요?'·'지금
+    하는 일을 언제까지 할 수 있을까요?'. 남을 주어로 세운 말·앞 답을 가리키는 말이면 False.
+    """
+    text = text or ""
+    if not _CAREER_PHASE_RE.search(text):
+        return False
+    return _trait_subject(text) != "other" and not _ANSWER_REF_RE.search(text)
+
+
 # ── 전화 상담 7건 dry-run 대조(2026-12-02, doc/v2_2/EXTERNAL_TEXT_GAP_CHOI_LIVE.md §15) ──────────
 # 상담에서 실제로 나온 질문이 다른 주제로 갈리던 결함 교정. 공유 EVENT_WORDS·도메인 어휘 표는 그대로
 # 두고, 파서 안에서 문맥 표지로만 가른다.
@@ -2018,6 +2163,14 @@ def parse_message(
         # 먼저 잡는다.
         if event_key is None and is_business_in_progress(piece or text):
             event_key = EventKey.BUSINESS_EXPANSION
+        # AI 를 붙여 해 보려는 시도(2026-12-28) — 다른 사건 키가 없을 때 '새 일 시작' + '결과물
+        # 공개'로 앵커한다('AI로 유튜브 해보려는데 잘될까'가 분야·사건 없이 범위 좁힘으로 갔다).
+        if event_key is None and (
+            is_ai_venture_question(piece or text) or is_venture_question(piece or text)
+        ):
+            event_key = EventKey.BUSINESS_START
+            if not event_keys:
+                event_keys = [EventKey.CREATIVE_OUTPUT]
         domains = _detect_domains(piece) or _detect_domains(text)
         # 두 사람 구조 질문(2026-12-22)은 분야 낱말이 없어도 관계 영역이다.
         if not domains and is_pair_question(piece or text):
@@ -2121,6 +2274,36 @@ def parse_message(
             and _CHART_SCOPE_RE.search(piece) and _CAUTION_RE.search(piece)
         ):
             _last.chart_caution = True
+        # AI 활용 질문·직업 변동 고민(2026-12-28) — 분야 낱말이 없어도 직업 영역의 분야 분석으로
+        # 세운다. 다른 분야(학업·재물)로 잡혔으면 그 분야는 보조로 남긴다. 회고·용어·정정·범위 밖
+        # 질문은 건드리지 않는다.
+        _ai_tool = is_ai_tool_question(piece)
+        # 'AI랑 잘 맞는 사주인가요'는 '~랑 잘 맞는' 때문에 궁합(비교·관계)으로 갔다 — 상대가 따로
+        # 없고(관계 종류 없음·대상이 본인뿐) AI 가 맞는지를 물은 말이면 분야 분석으로 되돌린다.
+        if (
+            _ai_tool and _last.query_type is QueryType.COMPARISON
+            and _last.domain is Domain.RELATIONSHIP and _last.relation_type is None
+            and all(s.kind is SubjectKind.SELF for s in _last.subjects)
+            and is_ai_fit_question(piece)
+        ):
+            _last.query_type = QueryType.DOMAIN_ANALYSIS
+            _last.domain = Domain.GENERAL
+        if (
+            _ai_tool or is_venture_question(piece) or is_career_phase_question(piece)
+        ) and _last.query_type in (
+            QueryType.FORTUNE_OVERVIEW, QueryType.DOMAIN_ANALYSIS, QueryType.TIMING_SEARCH,
+            QueryType.REMEDY,
+        ):
+            if _last.domain is not Domain.CAREER:
+                if _last.domain is not Domain.GENERAL:
+                    _last.domains = [_last.domain, *_last.domains]
+                _last.domain = Domain.CAREER
+                _last.domains = [d for d in _last.domains if d is not Domain.CAREER]
+            if _last.query_type is QueryType.FORTUNE_OVERVIEW:
+                _last.query_type = QueryType.DOMAIN_ANALYSIS
+            # 맞는지를 물었고(적성) 시도·사건이 따로 없으면 직업 분야 질문으로 본다.
+            if _ai_tool and _last.event_key is None and is_ai_fit_question(piece):
+                _last.career_field = True
         if detect_career_field(piece) and (
             _last.domain is Domain.CAREER or _CAREER_FIELD_STRONG_RE.search(piece)
         ):

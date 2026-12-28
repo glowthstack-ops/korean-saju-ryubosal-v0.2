@@ -96,9 +96,15 @@ from saju_engines.conversation import (
 )
 from saju_engines.conversation_store import ConversationStore
 from saju_engines.counsel_frame import (
+    FRAME_DOMAINS,
+    PICK_FRAME_DIRECTIVE,
+    asks_timing,
     counsel_style_directives,
     frame_directive,
     frame_kind,
+    is_pick_question,
+    repeat_timeline_directive,
+    said_periods,
     strength_side_of,
     verdict_first,
 )
@@ -237,17 +243,26 @@ from saju_engines.query_parser import (
     SEVERE_CODE_QUESTION_RE,
     detect_kin_axis,
     implies_self_counterpart,
+    is_ai_tool_question,
     is_business_in_progress,
+    is_career_phase_question,
     is_death_timing_question,
     is_execution_question,
     is_fact_guess_question,
     is_other_person_trait_question,
     is_self_trait_question,
+    is_venture_question,
     parse_message,
     parse_pillar_claim,
     report_sentences,
 )
-from saju_engines.question_frame import ACTIVITY_JUDGMENT_DIRECTIVE
+from saju_engines.question_frame import (
+    ACTIVITY_JUDGMENT_DIRECTIVE,
+    activity_frame_misfit,
+    domain_read_directive,
+    is_domain_unset,
+    prev_turn_summary,
+)
 from saju_engines.real_estate_deal_lens import (
     real_estate_deal_block,
     real_estate_deal_directive,
@@ -282,10 +297,13 @@ from saju_engines.scene_vocab import find_on_off_claims
 from saju_engines.selection_intent import detect_selection_query
 from saju_engines.shadow_scoring import domain_to_expression_key
 from saju_engines.stage_motion import MOTION_BLOCK_DIGEST_YEARS, daewoon_motion_lines
+from saju_engines.stem_phase import stem_phase_lines, tool_glyph_lines, touching_boundaries
 from saju_engines.structural_context import (
+    AI_TOOL_DIRECTIVE,
     ANSWER_CLARITY_DIRECTIVE,
     BARNUM_SUPPRESSION_DIRECTIVE,
     BEHAVIOR_PATTERN_DIRECTIVE,
+    CAREER_PHASE_DIRECTIVE,
     CONCLUSION_FIRST_DIRECTIVE,
     DAEWOON_CAUSE_DIRECTIVE,
     DAEWOON_FRAMING_DIRECTIVE,
@@ -314,6 +332,7 @@ from saju_engines.structural_context import (
     TENDENCY_SHIFT_DIRECTIVE,
     TRAIT_FEEDBACK_DIRECTIVE,
     UNCERTAINTY_TRANSLATION_DIRECTIVE,
+    VENTURE_DIRECTIVE,
     daewoon_progression_lines,
     document_caution_block,
     document_contrast_block,
@@ -5819,6 +5838,59 @@ _PAIR_STRUCTURE_REROUTE_TYPES: frozenset[QueryType] = frozenset({
     QueryType.RELATIONSHIP_ANALYSIS, QueryType.EMOTIONAL_SUPPORT,
 })
 
+#: 달·해별 흐름을 풀어 답하는 분석 유형 — 종합운·분야 분석·결정 지원. 고르기 틀과 '시기 되풀이
+#: 금지'가 이 유형에서만 선다(시기 탐색·택일은 시기가 답이고, 용어·이의·정책 거부는 자기 계약이
+#: 있다).
+_TIMELINE_ANSWER_TYPES: frozenset[QueryType] = frozenset({
+    QueryType.DOMAIN_ANALYSIS, QueryType.DECISION_SUPPORT, QueryType.FORTUNE_OVERVIEW,
+})
+
+
+def _asks_continuation(
+    intent: IntentJson, prior_intent: IntentJson | None, prior_answer_domain: Domain | None,
+    question: str, *, is_retro: bool, is_recheck: bool,
+) -> bool:
+    """같은 분야의 이야기를 이어 물었고 시기는 묻지 않은 턴인가 — '시기 되풀이 금지' 틀의 조건.
+
+    직전 답이 달·해별 흐름을 이미 풀었는데 이어 묻는 턴마다 같은 풀이가 다시 나오던 결함(2026-12-28
+    실사용: "유튜브를 해도 될까?" 뒤의 "그래도 일반 대중에게 먹히는 주제로 해야 잘되지 않겠어?").
+
+    대상이 아닌 턴: 시기를 묻는 말, 새 사건을 꺼낸 턴(그 사건의 시기가 답이다), 분야를 바꾼 턴,
+    수락어('응 알려줘' — 이어보기), 자기 계약이 있는 턴(회고·재검토·설명 요청·결론 요구).
+
+    Args:
+        intent: 이번 턴 의도(보강·분야 읽기까지 마친 값).
+        prior_intent: 직전 턴 의도(스레드 상태의 `last_intent`). 첫 턴이면 None.
+        prior_answer_domain: 직전 턴이 실제로 답한 분야(`last_answer_domain`). 분석 답이 아니었거나
+            이 필드가 생기기 전에 저장된 스레드면 None — 그때는 대상이 아니다.
+        question: 이번 질문 원문.
+        is_retro: 과거 회고 턴 여부.
+        is_recheck: 재검토 턴 여부.
+
+    Returns:
+        틀을 세울 턴이면 True.
+    """
+    if prior_answer_domain is None or intent.domain is not prior_answer_domain:
+        return False
+    if is_retro or is_recheck or intent.dialogue_act is not None:
+        return False
+    if intent.query_type not in _TIMELINE_ANSWER_TYPES:
+        return False
+    # 사건이 직전 턴과 같으면 이어받은 것이다 — 실답에서는 직전 답의 문장을 받아 묻는 턴이 직전
+    # 사건(사업 시작)을 그대로 이어받아, '사건이 있으면 제외'로는 이 틀이 한 번도 서지 않았다.
+    has_event = intent.event_key is not None or bool(intent.event_keys)
+    same_event = prior_intent is not None and (
+        intent.event_key == prior_intent.event_key
+        and set(intent.event_keys) == set(prior_intent.event_keys)
+    )
+    if has_event and not same_event:
+        return False
+    return not (
+        asks_timing(question)
+        or is_affirm_continue(question)
+        or AFFIRMATION_RE.fullmatch(question.strip())
+    )
+
 
 def _compat_prompt_block(
     result: ManseV2Result,
@@ -7292,6 +7364,7 @@ def chat(
     _qf_subject_inherited: bool | None = None  # 질문 이해 층 shadow 대조값(멀티턴에서만 확정)
     _is_challenge_turn = False  # 이의·인용 반문 턴(CHALLENGE 링크) — 정정 답 계약·원장 주입 근거.
     prior_intent = None  # 직전 턴 intent — 활성 스레드 맥락 기반 broad 제안용.
+    _prior_answer_domain: Domain | None = None  # 직전 턴이 실제로 답한 분야(보강·분야 읽기 반영)
     if thread_id is not None:
         store = store or ConversationStore()
         store.migrate()
@@ -7304,6 +7377,7 @@ def chat(
             raise ThreadAccessDenied(thread_id)
         state = store.load(thread_id) or ConversationState(thread_id=thread_id)
         prior_intent = state.last_intent  # process_turn이 갱신하기 전 직전 intent 보존.
+        _prior_answer_domain = state.last_answer_domain
         # 직전 질문(정규화) — process_turn 이 이번 질문으로 덮어쓰기 전에 보존(상대 외모 지시 대상
         # 판정용, 2026-10-26). 덮어쓴 뒤 읽으면 이번 질문과 같아 승계가 항상 실패한다.
         _prev_question_norm = state.last_question_norm or ""
@@ -7421,6 +7495,7 @@ def chat(
     _qf_rule_retro, _qf_time_reason = _question_time_direction_reason(
         question, intent, state, today, luck_month,
     )
+    _qf_rule_intent = intent  # 프레임 보정 전 의도 — 분야 읽기의 기준
     intent, _qf_observed = question_frame_service.correct_if_fallback(
         question, intent, thread_id=thread_id, rule_retro=_qf_rule_retro,
         rule_time_reason=_qf_time_reason, rule_subject_inherited=_qf_subject_inherited,
@@ -7429,6 +7504,51 @@ def chat(
         question_frame_service.observe_async(
             question, intent, thread_id=thread_id, rule_retro=_qf_rule_retro,
             rule_time_reason=_qf_time_reason, rule_subject_inherited=_qf_subject_inherited,
+        )
+    # 분야 분류(2026-12-28 데굴님 결정 — 낱말 표의 한계를 문장 뜻 읽기로 넘는다). 룰도 임베딩도
+    # 분야를 못 잡아 '질문 범위가 넓어요' 되묻기가 나가려는 턴에 소형 로컬 LLM 에게 분야 하나를
+    # 묻고, 읽히면 그 분야로 답한다("블로그는?"·"웹소설 써 볼까"). 분야 없음·실패면 종전대로다.
+    # 어느 경로로 왔든(룰이 유형만 정함·프레임이 생활 항목으로 읽음) 되물으려는 턴이면 대상이다.
+    # 직전 턴 요지는 분류기의 재료일 뿐 분야를 규칙으로 이어받지 않는다.
+    #
+    # 행동 가부 틀은 '그날 해도 되나'를 일운으로 답하는 틀이다 — 프레임이 날짜 없는 질문("콘텐츠
+    # 일을 해보는건 어떨것 같아?")을 행동 가부로 읽었으면 그 보정을 버리고 보정 전 의도로 되돌린 뒤
+    # 분야를 읽는다(되묻기가 아니어도 읽는다 — "올해 가게를 해볼까").
+    _qf_domain_applied = False
+    _qf_activity_misfit = activity_frame_misfit(_qf_rule_intent, intent)
+    if _qf_activity_misfit:
+        intent = _qf_rule_intent
+    # 분야·시점이 모두 비어 되묻기 판정(`assess` 의 too_broad)이 나는 턴이 대상이다. 후속 턴은
+    # 되묻기만 면제되고 분야 없는 종합운으로 답해 왔다("유튜브를 해도 될까?" 뒤의 "어떤 주제로 하면
+    # 좋을까"가 12개월 종합운으로 풀렸다, 2026-12-28 실사용) — 후속 턴에도 분야를 읽는다. 수락어
+    # ('응 알려줘')와 설명 요청은 각자의 이어보기 계약이 있어 대상이 아니다.
+    _qf_would_bounce = (
+        intent.dialogue_act != "explain_request"
+        and not is_affirm_continue(question)
+        and not AFFIRMATION_RE.fullmatch(question.strip())
+        and assess(intent, question, last_intent=prior_intent).status == "too_broad"
+    )
+    if is_domain_unset(intent) and (_qf_would_bounce or _qf_activity_misfit):
+        intent, _qf_domain_applied = question_frame_service.correct_unset_domain(
+            question, intent, thread_id=thread_id,
+            prev_summary=prev_turn_summary(
+                _prior_answer_domain
+                or (prior_intent.domain if prior_intent is not None else None),
+                _prev_question_text,
+            ),
+        )
+        # 다음 턴('더 자세히' 같은 약한 후속)이 보정된 분야를 잇도록 스레드 맥락도 갱신한다.
+        if _qf_domain_applied and state is not None:
+            state = state.model_copy(update={"last_intent": intent})
+    # 이 턴이 답하는 분야를 스레드에 남긴다 — 다음 턴이 '같은 분야를 이어 물었는지' 가릴 기준이다.
+    # `last_intent` 는 룰 파싱 값이라 임베딩 보강으로 잡힌 분야가 비어 있다("어떤 주제로 하면
+    # 좋을까"가 직업으로 답해졌는데 저장은 분야 없음이었다). 달·해별 풀이가 나가는 분석 유형만
+    # 적는다.
+    if state is not None:
+        state.last_answer_domain = (
+            intent.domain
+            if intent.query_type in _TIMELINE_ANSWER_TYPES and intent.domain is not Domain.GENERAL
+            else None
         )
 
     # P2 불변식(2026-07-14) — 배제 기간은 엔진 창이 될 수 없다: 승계·임베딩 시점 보강이
@@ -8601,8 +8721,101 @@ def chat(
     )
     # 직업 분야·직종·적성 질문(2026-09-10) — 원국 십성 기능 표 근거 + 현재 운 천간 십성(제안 통로).
     # 고르기·해낼 수 있나 질문도 같은 적성 근거를 싣는다(답의 근거가 원국 십성 기능이라서).
-    if structural is not None and (intent.career_field or _answer_frame is not None):
+    # AI 활용·AI로 해 보려는 일 질문(2026-12-28 직업 변동·AI 활용 강의 원고 대조) — 문자열 표지로
+    # 판정한다. 맞는 방식은 원국(십성 기능 표 + 월간·시간 글자 관점), 때는 운이 답의 축이다.
+    _ai_asked = (
+        period_v2_config.STEM_PHASE_LAYER_ENABLED and not plan.per_subject
+        and intent.dialogue_act != "explain_request" and intent.domain is Domain.CAREER
+        and is_ai_tool_question(question)
+    )
+    # 직업 변동 고민(일·직업이 바뀌는 시기·횟수, 새 일을 해 보고 싶은 마음, 지금 일을 언제까지).
+    _phase_asked = (
+        period_v2_config.STEM_PHASE_LAYER_ENABLED and not plan.per_subject
+        and intent.domain is Domain.CAREER and intent.dialogue_act != "explain_request"
+        and is_career_phase_question(question)
+    )
+    # 스스로 벌여 보려는 일(유튜브·블로그·온라인 판매)을 물은 질문(2026-12-28 실답 대조) — AI 를
+    # 붙여 물은 꼴은 위 표지가 맡는다. 맞는지는 원국 십성 기능 표, 때는 운이 답의 축이다.
+    _venture_asked = (
+        not _ai_asked and not plan.per_subject and intent.domain is Domain.CAREER
+        and intent.dialogue_act != "explain_request" and is_venture_question(question)
+    )
+    # 무엇을 고를지 묻는 질문("어떤 주제로 하면 좋을까", 2026-12-28 실사용 대조) — 둘 가운데
+    # 고르기와 같은 일·공부 도메인에서, 다른 답의 틀이 없을 때만 선다. 답의 축은 원국이고 후보를
+    # 이름으로 내놓게 한다(달별 흐름은 풀지 않는다).
+    _pick_asked = (
+        period_v2_config.COUNSEL_FRAME_ENABLED
+        and not is_retro and intent.dialogue_act is None and not plan.per_subject
+        and _answer_frame is None and not intent.career_field and not _ai_asked
+        and intent.domain.value in FRAME_DOMAINS
+        # 이어 묻는 턴은 분야만 이어받고 유형은 종합운으로 남는다(실측) — 그 유형도 받는다.
+        and intent.query_type in _TIMELINE_ANSWER_TYPES
+        and is_pick_question(question)
+    )
+    # 시기 되풀이 금지(2026-12-28 실사용 대조) — 같은 분야를 이어 물은 턴이 시기를 묻지 않았는데
+    # 달·해별 풀이가 다시 나오던 결함. 조건은 `_asks_continuation`. 자기 답의 틀이 있는 턴(고르기·
+    # 해낼 수 있나·직업 분야·AI·직업 변동 고민·해 보려는 일)에는 겹쳐 싣지 않는다 — 그 틀의 시기
+    # 내용(대운 구간·글자가 드는 때·시작하기 좋은 때)이 한 문장으로 눌린다(배선 점검: 같은 대화의
+    # "AI 관련 직무는 어때?"·"직업이 몇 번 바뀌는 사주인가요?"에 겹쳐 붙었다).
+    _own_frame = bool(
+        _pick_asked or _answer_frame is not None or intent.career_field
+        or _ai_asked or _phase_asked or _venture_asked
+    )
+    _continue_asked = not _own_frame and _asks_continuation(
+        intent, prior_intent, _prior_answer_domain, question,
+        is_retro=is_retro, is_recheck=is_recheck,
+    )
+    # 분류기가 직업 분야로 읽은 턴(낱말 표 밖의 일·이어 묻기)과 직업 이야기를 이어 묻는 턴도 같은
+    # 근거를 싣는다 — 그 일이 맞는지·그 안에서 무엇을 고를지의 근거가 원국 십성 기능이라서.
+    _career_read = (
+        (_qf_domain_applied or _continue_asked)
+        and intent.domain is Domain.CAREER and not plan.per_subject
+    )
+    if structural is not None and (
+        intent.career_field or _answer_frame is not None or _ai_asked or _venture_asked
+        or _pick_asked or _career_read
+    ):
         structural = structural + _career_field_context(birth, result, today)
+    # 월간·시간 글자 관점 — 일간 양옆 두 자리의 木·水 천간(甲·乙·壬·癸)과 그 글자가 대운 천간으로
+    # 드는 때. 직업 분야 질문에는 두 자리 모두에 있을 때만, AI 를 직접 물은 질문에는 한 자리·없음
+    # 까지 싣는다(데굴님 결정 2). 관점 서술이며 십성 기능 표와 합산하지 않는다.
+    _glyph_lines: list[str] = []
+    if (
+        structural is not None and result is not None
+        and period_v2_config.STEM_PHASE_LAYER_ENABLED and (intent.career_field or _ai_asked)
+    ):
+        _glyph_lines = tool_glyph_lines(result, today, asked=_ai_asked)
+        structural = structural + _glyph_lines
+    # 대운 천간 오행 구간 — 木火 / 土 / 金水 세 묶음의 구간과 경계(큰 경계·작은 경계). 직업 영역의
+    # 변동 고민 질문과 대운 단위·나이대·평생 창에 싣는다(과거 확인 질문 포함 — 지난 경계가
+    # 재료다). 블록은 서술이고 점수 차등은 엔진 플래그가 따로 정한다.
+    _phase_lines: list[str] = []
+    if (
+        structural is not None and result is not None
+        and period_v2_config.STEM_PHASE_LAYER_ENABLED and intent.domain is Domain.CAREER
+        and not plan.per_subject
+    ):
+        _phase_years = _execution_years(intent.time_range) or [today.year, today.year + 1]
+        # 그 밖의 직업 질문(올해 이직운 등)은 사건이 드러나 있고 질문 기간이 경계의 교운 가중 범위
+        # (앞뒤 약 3년)에 닿을 때만 싣는다 — 적성·분야 질문(답의 축이 원국), 날짜·시간 단위 질문,
+        # 남의 일을 물은 질문(관계 종류가 잡힌 질문)에는 싣지 않는다.
+        _phase_window_hit = (
+            not intent.career_field and intent.event_key is not None
+            and intent.relation_type is None
+            and intent.time_scope in (TimeScope.TIMELESS, TimeScope.MID_TERM, TimeScope.LONG_TERM)
+            and bool(touching_boundaries(result, _phase_years[0], _phase_years[-1]))
+        )
+        if (
+            _phase_asked or lifetime_scan or _phase_window_hit
+            or intent.time_scope in (TimeScope.DAEWOON_UNIT, TimeScope.LIFE_STAGE)
+        ):
+            _phase_lines = stem_phase_lines(result, today, _phase_years[0], _phase_years[-1])
+            structural = structural + _phase_lines
+    if _ai_asked or _phase_asked or _glyph_lines or _phase_lines:
+        _logger.info(
+            "stem_phase ai_asked=%s phase_asked=%s glyph_lines=%d phase_lines=%d thread=%s",
+            _ai_asked, _phase_asked, len(_glyph_lines), len(_phase_lines), thread_id,
+        )
     # 토픽 질문(직업·재물·건강·시험·연애)은 해당 Topic Builder 모듈을 실행해 확정 신호·정책 톤
     # 주입(옵션1 채팅 배선, 2026-06-26). relocation은 위 지역/이사 경로가 담당.
     # 방향 질문은 도메인 토픽 신호(M11 건강 등)도 뺀다 — 방향 답과 무관한 보조 재료(docs/19 §6).
@@ -8911,6 +9124,8 @@ def chat(
     call_type = "chat_compare" if plan.per_subject else "chat_single"
     # 교제 상태(2단계 프로필) — 같은 영역 관계 후보 해석 분기용(2026-10-27). 미입력이면 빈 값.
     payload.relationship_status = relationship_status or ""
+    # 답의 축이 시기가 아닌 턴 — 달 서술 의무(기반 최고 달·유력 달 종합의 누락 금지)를 뺀다.
+    payload.timeline_optional = _pick_asked or _continue_asked
 
     # P1-6 §12 — 관계 벡터 shadow 최종화(reducer 이후 단일 지점): production Top-N
     # (payload.event_candidates)이 확정된 지금, 상세 Draft에만 legacy audit/rank를
@@ -9793,6 +10008,12 @@ def chat(
             trailing.append(_THREAD_OPENING_BAN.format(opening=_prev_opening))
     if prior_answer or is_followup_turn:  # 후속 턴이면 직전 답이 저장되지 않았어도(dry-run) 적용
         trailing.append(_THREAD_ATTRIBUTION_RULE)
+    # 분야 분류기가 분야를 읽은 턴(2026-12-28) — 읽은 분야와 직전 질문 한 줄을 알려, 짧은 이어 묻기
+    # ('블로그는?')에도 무엇을 묻는지 놓치지 않게 한다.
+    if _qf_domain_applied:
+        _domain_read = domain_read_directive(intent.domain, _prev_question_text)
+        if _domain_read:
+            trailing.append(_domain_read)
     # 사용자 확정 용신 적용 안내 — 확정 5역할을 길흉 기준으로, 엔진 최초 도출은 기본값으로 병기.
     if _confirmed_yongsin is not None:
         from saju_engines.event_scoring import confirmed_yongsin_note
@@ -9876,7 +10097,10 @@ def chat(
     elif vague_future and not _relo_dest:
         # 지평 정책이 잡힌 질문은 10년 digest 대신 지평 강제 지시(밖 서술 금지 + 한 줄 안내).
         if horizon is not None:
-            trailing.append(horizon_directive(horizon))
+            # 고르기 틀·이어 묻는 턴은 답의 축이 시기가 아니다 — '월 단위 흐름에 집중' 문장을 뺀다.
+            trailing.append(horizon_directive(
+                horizon, timeline=not (_pick_asked or _continue_asked),
+            ))
         elif _dw_unit is not None:
             trailing.append(_DAEWOON_UNIT_DIRECTIVE_TMPL.format(
                 label=_dw_unit[2], lo=_dw_unit[0], hi=_dw_unit[1],
@@ -10134,6 +10358,15 @@ def chat(
     ):
         trailing += _investment_month_advice(birth, today)
     # 직업 분야·직종·적성 질문 — 답의 축을 시점이 아니라 원국 십성 기능에 고정(2026-09-10).
+    # AI 활용 질문·직업 변동 고민 질문의 답의 틀(2026-12-28) — 블록이 실린 답에만 붙인다.
+    if _ai_asked and _glyph_lines:
+        trailing.append(AI_TOOL_DIRECTIVE)
+    # 그 일 안에서 무엇을 고를지 물은 꼴("어떤 유튜브를 하면 좋을까")은 고르기 틀이 답의 틀이다 —
+    # '첫 문단은 판정'과 '첫 문단에서 후보를 이름으로'를 한 입력에 같이 싣지 않는다.
+    if _venture_asked and not _pick_asked:
+        trailing.append(VENTURE_DIRECTIVE)
+    if _phase_asked and _phase_lines:
+        trailing.append(CAREER_PHASE_DIRECTIVE)
     if intent.career_field:
         trailing.append(_CAREER_FIELD_DIRECTIVE)
     else:
@@ -10341,6 +10574,14 @@ def chat(
     if _career_prep is not None and _career_prep.directive:
         trailing.append(_career_prep.directive)
 
+    # 무엇을 고를지 묻는 질문의 답의 틀 — 지평 지시문 뒤에 싣는다(달별 흐름 지시보다 앞선다고 문안에
+    # 적혀 있다).
+    if _pick_asked:
+        trailing.append(PICK_FRAME_DIRECTIVE)
+    # 같은 분야를 이어 물은 턴 — 달·해별 흐름을 되풀이하지 않는 답의 틀(조건 = `_continue_asked`).
+    elif _continue_asked:
+        trailing.append(repeat_timeline_directive(said_periods(prior_answer)))
+
     # 진입 시기 지시문의 순서(2026-12-01) — 고르기·해낼 수 있나 질문과 인생 구조 결정형 지평(원국
     # 적합성을 먼저 판단)에서는 '첫 문단은 달 이름으로'를 '판단 다음 문단에서'로 바꾼다. 한 입력에
     # '원국 적합성을 먼저'와 '첫 문단은 달 이름으로'가 같이 들어가 부딪치던 결함(dry-run 실측).
@@ -10349,7 +10590,7 @@ def chat(
     # 지시문의 '첫 문단에서 직업군 2–3개'와 진입 시기의 '첫 문단은 달 이름으로'가 한 입력에 같이
     # 들어가던 결함(전화 상담 7건 dry-run 실측).
     if period_v2_config.COUNSEL_FRAME_ENABLED and (
-        _answer_frame is not None or intent.career_field
+        _answer_frame is not None or intent.career_field or _pick_asked or _continue_asked
         or (horizon is not None and horizon.natal_fit)
     ):
         trailing[:] = [verdict_first(t) for t in trailing]
@@ -10940,6 +11181,8 @@ def _audit_month_coverage_answer(answer: str, payload: LlmInput, thread_id: str 
     _ri = getattr(payload, "resolved_intent", None)
     if _ri is not None and _ri.query_type is QueryType.DATE_RECOMMENDATION:
         return answer  # 택일은 날이 골자 — 기반 최고 달 의무를 싣지 않는다(2026-10-19)
+    if getattr(payload, "timeline_optional", False):
+        return answer  # 고르기 틀·이어 묻는 턴 — 달 서술 의무를 싣지 않았다(2026-12-28)
     types_by_period: dict[str, set[str]] = {}
     for c in payload.event_candidates:
         if c.process_types:
