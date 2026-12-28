@@ -205,8 +205,22 @@ def month_add(label: str, months: int) -> str:
     return f"{year + idx // 12}-{idx % 12 + 1:02d}"
 
 
-def horizon_directive(policy: HorizonPolicy) -> str:
-    """지평 강제 디렉티브 — 지평 밖 서술 금지 + 마지막 한 줄 안내만 허용."""
+#: 달·해별 흐름을 풀지 않는 턴의 지평 문장 — '월 단위 흐름에 집중하라' 자리에 싣는다.
+NO_TIMELINE_SENTENCE = (
+    "이 턴은 이 기간의 달·해별 흐름을 풀지 않는다 — 시기는 답에 꼭 필요할 때만 한 문장으로 "
+    "가리킬 것."
+)
+
+
+def horizon_directive(policy: HorizonPolicy, *, timeline: bool = True) -> str:
+    """지평 강제 디렉티브 — 지평 밖 서술 금지 + 마지막 한 줄 안내만 허용.
+
+    `timeline=False` 는 무엇을 고를지 묻는 턴·앞의 이야기를 이어 묻는 턴처럼 답의 축이 시기가 아닌
+    턴에 쓴다 — '월 단위 흐름에 집중하라'·'월 단위로 구체적으로 짚고' 문장을 싣지 않고 그 자리에
+    `NO_TIMELINE_SENTENCE` 를 싣는다(한 입력에 '월 단위 흐름에 집중'과 '달별 흐름은 풀지 않는다'가
+    같이 들어가 뒤의 지시가 밀리던 결함, 2026-12-28 실답). 지평 창과 그 밖 서술 금지는 그대로다.
+    시기가 답인 틀(택일·몇 년도·언제·구조 결정)은 이 인자와 무관하게 종전 문장을 쓴다.
+    """
     parts = [
         f"[답변 지평] 이 질문의 답변 지평은 '{policy.label}'이다. "
         "제공된 자료에 더 먼 연·월이 있어도 이 지평 밖 기간은 본문에서 서술하지 말 것."
@@ -246,6 +260,8 @@ def horizon_directive(policy: HorizonPolicy) -> str:
             "줄기만 요약하라. 결론은 유력 구간 1–2개로 말하되 특정 달을 단정하지 말고, 사건 후보가 "
             "있는 달만 실행·계약 가능 시기로 들 것."
         )
+    elif policy.months_detail and not timeline:
+        parts.append(NO_TIMELINE_SENTENCE)
     elif policy.years_span and policy.months_detail:
         parts.append(
             f"당장의 흐름은 향후 {policy.months_detail}개월을 월 단위로 구체적으로 짚고, "

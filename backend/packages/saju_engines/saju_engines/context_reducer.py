@@ -940,6 +940,13 @@ SINGLE_PERIOD_SUMMARY_HEADER = (
     "[질문 달 종합 — 창에 달이 하나라 순위 없음. 아래 우세 사건·유불리·주의를 그대로 함께 "
     "밝히되, '가장 유력한 달'·'1위' 같은 비교 표현은 쓰지 말 것(이 달의 절대 강도 표현만 따를 것)]"
 )
+#: 달 서술 의무를 싣지 않는 턴의 종합 블록 머리(2026-12-28) — 고르기 틀·이어 묻는 턴. 달 순위는
+#: 시기를 가리킬 때 고를 자료로만 남긴다('누락 금지'가 달별 풀이를 턴마다 되풀이하게 했다).
+TIMELINE_OPTIONAL_RANK_HEADER = (
+    "[유력 달 종합 — 시기 참고 자료. 이 턴은 달별 흐름을 풀지 않는다: 아래 달을 차례로 서술하지 "
+    "말고, 시기를 한 문장으로 가리킬 때만 이 가운데서 고를 것(고른 달의 우세 사건·유불리는 "
+    "그대로 밝힐 것)]"
+)
 
 
 #: 질문 사건을 '동반 신호로만' 격하하지 않는 점수 하한 — tone_for_score '가능성이 높습니다'(70).
@@ -3963,7 +3970,10 @@ def serialize_llm_input(payload: LlmInput) -> str:
         # 택일(날 고르기)은 기반 최고 달·유력 달 종합 의무를 싣지 않는다(2026-10-19 데굴님 승인) —
         # 답의 골자는 [택일 결과]의 날이고, 달 순위 '누락 금지'가 답을 달 서술로 끌고 갔다.
         _date_pick = payload.resolved_intent.query_type is QueryType.DATE_RECOMMENDATION
-        _best = None if _date_pick else _best_quality_months(_ov)
+        # 답의 축이 시기가 아닌 턴(고르기 틀·이어 묻는 턴, 2026-12-28)도 달 서술 의무를 싣지
+        # 않는다 — 달 순위는 시기 참고 자료로 남기고 '반드시 짚을 것'·'누락 금지'만 뺀다.
+        _no_duty = payload.timeline_optional
+        _best = None if (_date_pick or _no_duty) else _best_quality_months(_ov)
         if _best:
             lines.append(
                 f"※ [기반 최고 {_unit}] {_best} — 질문하신 사건이 이 {_unit}에 약하거나 없더라도, "
@@ -4109,6 +4119,8 @@ def serialize_llm_input(payload: LlmInput) -> str:
                     "아니다. 아래 달을 서술할 때는 우세 사건·유불리·주의를 그대로 함께 "
                     "밝힐 것]"
                     if payload.overview_mode
+                    else TIMELINE_OPTIONAL_RANK_HEADER
+                    if _no_duty
                     else "[유력 달 종합 — 엔진 확정 골자. 각 달을 서술할 때 아래의 우세 "
                     "사건·유불리·주의를 반드시 그대로 함께 밝힐 것(누락 금지)]"
                 )
@@ -4183,7 +4195,7 @@ def serialize_llm_input(payload: LlmInput) -> str:
             # 기반 최고 달 재지목(2026-09-18 데굴님 지시) — 월별 요약 머리의 같은 값을 결론
             # 골자 옆에 한 번 더 둔다. 실로그: 머리 지시만으로는 LLM이 그 달(2026-10 강한
             # 용신운)을 통째로 건너뛰었다(전문가 반박 사례). 사후 감사(month_coverage_audit)와 쌍.
-            _best_again = _best_quality_months(payload.monthly_overview)
+            _best_again = None if _no_duty else _best_quality_months(payload.monthly_overview)
             if _best_again:
                 lines.append(
                     f"기반 최고 {_unit}: {_best_again} — 질문 사건의 후보가 없어도 반드시 "

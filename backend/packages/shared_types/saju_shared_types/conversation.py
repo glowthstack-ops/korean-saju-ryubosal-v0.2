@@ -156,6 +156,11 @@ class ConversationState(BaseModel):
     # 직전 질문 원문(앞 200자, 2026-12-11) — 사실 제시형 반문("지난달에 쫓겨났는데?") 턴에서
     # '그 사실 위에서 다시 답할 질문'을 LLM 입력에 그대로 싣는다(정규화 문자열은 띄어쓰기가 없다).
     last_question_text: str = ""
+    # 직전 턴이 실제로 답한 분야(2026-12-28) — 임베딩 보강·분야 읽기까지 거친 값이다
+    # (`last_intent` 는 룰 파싱 값이라 보강으로 잡힌 분야가 비어 있다). 같은 분야를 이어 물은
+    # 턴인지 가릴 때만 쓴다.
+    # 분석 답이 아닌 턴(되묻기·용어·정책 거부)은 None. default 라 과거 payload 역직렬화 안전.
+    last_answer_domain: Domain | None = None
     entities: list[TrackedEntity] = Field(default_factory=list)
     # 궁합 상대 첨부(크로스 디바이스 재개 복원용) — 프론트 ChatPartner 형태
     # {'mode','label', 'subjectId'|'birth'}. 매 턴 현재 첨부로 미러링(없으면 None).

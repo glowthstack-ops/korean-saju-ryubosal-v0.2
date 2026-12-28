@@ -235,6 +235,16 @@ EXECUTION_FLOW_LAYER_ENABLED: bool = (
     os.environ.get("SAJU_EXECUTION_FLOW_LAYER_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 대운 천간 오행 구간 층·월간·시간 글자 층(2026-12-28 데굴님 승인 — 직업 변동·AI 활용 강의 원고
+# 대조) — 대운 천간을 木火 / 土 / 金水 세 묶음으로 나눈 구간과 경계(큰 경계·작은 경계)를 직업 영역의
+# 대운·평생·나이대 질문과 직업 테마·총운 대운 페이지에, 월간·시간의 木·水 천간(甲·乙·壬·癸) 판정과
+# 그 글자가 대운 천간으로 드는 때를 직업 분야 질문·AI 질문과 적합 분야 섹션에 싣는다. 블록 자체는
+# 서술이고 점수 차등은 `STEM_SET_TRANSITION_ENABLED` 가 따로 정한다. 기본 ON(문구·기능층은 노출해야
+# 감수 가능). 'false'면 블록·지시문이 붙지 않는다(질문 분류는 그대로).
+STEM_PHASE_LAYER_ENABLED: bool = (
+    os.environ.get("SAJU_STEM_PHASE_LAYER_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 합격 형태 층(2026-12-05 데굴님 "모두 제안대로 진행" — 일간×세운 합격운 강의 대조) — 그 해 세운
 # 한 기둥의 십성 조합·지지 12운성(관대)·천을귀인으로 결이 맞는 전형의 형태(필기·작품 심사·면접·
 # 조직·자격증·특수 직렬)를 합격·취업 질문과 직업·학업 리포트 기간 섹션에 싣는다. 서술 전용(점수·
@@ -460,6 +470,13 @@ RELOCATION_MOBILITY_SEED_ENABLED: bool = _env_flag("SAJU_RELOCATION_MOBILITY_SEE
 # 이동·편인 휴직 career_leave). 점수 규칙이라 기본 OFF — 85사례 재생·생애 사건 원장 적중률로
 # 규칙별 ON 을 정한다(문구층은 플래그와 무관하게 항상 노출).
 CAREER_EXIT_SEED_ENABLED: bool = _env_flag("SAJU_CAREER_EXIT_SEED_ENABLED")
+# 대운 천간 오행 경계의 교운 가중 차등(2026-12-28 데굴님 "풀이로만 끝내지 말고 점수, 시기 판정에도
+# 반영해줘" — 직업 변동 강의 대조). 직업 전환 사건 키(career_change·job_gain·business_start)의 교운
+# 가중 α 를 가장 가까운 교운의 경계 종류로 바꾼다(사전 event_engine/stem_set_transition.json:
+# 큰 경계·작은 경계·같은 오행). 순위축(raw_score)만 달라지고 display score·사건 종류는 그대로다.
+# 점수 규칙이라 코드 기본은 OFF이고 `.env.beta` 에서 켠다(측정 doc/v2_2/
+# EXTERNAL_TEXT_GAP_STEM_PHASE_LECTURE.md §4).
+STEM_SET_TRANSITION_ENABLED: bool = _env_flag("SAJU_STEM_SET_TRANSITION_ENABLED")
 # 재물 강의(2026-10-29) — 원국 한쪽 + 운 천간 다른 한쪽 식상생재를 횡재 발동으로 인정. 점수 규칙이라
 # 기본 OFF — 85사례 재생으로 ON 을 정한다(문구층 wealth_lecture 는 플래그 무관 노출).
 WEALTH_NATAL_COMPLEMENT_ENABLED: bool = _env_flag("SAJU_WEALTH_NATAL_COMPLEMENT_ENABLED")
@@ -564,6 +581,7 @@ def active_versions() -> dict[str, str | bool]:
         "transit_clash_support_enabled": TRANSIT_CLASH_SUPPORT_ENABLED,
         "role_event_seed_enabled": ROLE_EVENT_SEED_ENABLED,
         "career_exit_seed_enabled": CAREER_EXIT_SEED_ENABLED,
+        "stem_set_transition_enabled": STEM_SET_TRANSITION_ENABLED,
         "relocation_mobility_seed_enabled": RELOCATION_MOBILITY_SEED_ENABLED,
         "wealth_natal_complement_enabled": WEALTH_NATAL_COMPLEMENT_ENABLED,
         "wealth_storage_strict_enabled": WEALTH_STORAGE_STRICT_ENABLED,
@@ -580,6 +598,7 @@ def active_versions() -> dict[str, str | bool]:
         "ten_god_position_layer_enabled": TEN_GOD_POSITION_LAYER_ENABLED,
         "water_dike_layer_enabled": WATER_DIKE_LAYER_ENABLED,
         "execution_flow_layer_enabled": EXECUTION_FLOW_LAYER_ENABLED,
+        "stem_phase_layer_enabled": STEM_PHASE_LAYER_ENABLED,
         "exam_form_lens_enabled": EXAM_FORM_LENS_ENABLED,
         "exam_caution_lens_enabled": EXAM_CAUTION_LENS_ENABLED,
         "study_structure_enabled": STUDY_STRUCTURE_ENABLED,

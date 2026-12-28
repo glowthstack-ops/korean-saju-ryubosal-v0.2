@@ -463,3 +463,331 @@ def test_time_direction_reason_labels() -> None:
     assert reason("그냥 일 적당히 있었으면 좋겠어", i, None, _TODAY)[0] is False
     i = parse_message("이직 제안 언제쯤 들어올까?", _TODAY).intents[0]
     assert reason("이직 제안 언제쯤 들어올까?", i, None, _TODAY) == (False, "future_phrase")
+
+
+# ── 분야 분류(2026-12-28 데굴님 결정 — 낱말 표 밖의 일·분야를 문장 뜻으로 읽는다) ──────────
+
+
+class _MemStore:
+    """스레드 상태 메모리 저장소(채팅 서비스의 store 자리)."""
+
+    def __init__(self) -> None:
+        self.states: dict[str, Any] = {}
+
+    def migrate(self) -> None:
+        return None
+
+    def load(self, thread_id: str) -> Any:
+        return self.states.get(thread_id)
+
+    def save(self, state: Any, owner_id: str = "default") -> None:
+        self.states[state.thread_id] = state
+
+
+def _fake_classifier(
+    domain: str, calls: list[tuple[str, str]], lifestyle: str = "none",
+) -> Any:
+    """`call_role_raw` 대역 — 분야 프롬프트엔 주어진 분야, 프레임 프롬프트엔 주어진 생활 항목."""
+    from saju_engines.question_frame import DOMAIN_FRAME_SYSTEM
+
+    def fake(role: str, system: str, prompt: str, **kw: Any) -> tuple[str, int, int]:
+        if system == DOMAIN_FRAME_SYSTEM:
+            calls.append(("domain", prompt))
+            return json.dumps({"topic_domain": domain}), 700, 8
+        calls.append(("frame", prompt))
+        return (
+            '{"ask_kind":"judgment","lifestyle_item":"' + lifestyle + '",'
+            '"answer_shape":"analysis","brevity":"short","topic_object":"대상"}', 1300, 50,
+        )
+
+    return fake
+
+
+def test_domain_prompt_is_closed_set_within_token_cap() -> None:
+    """분야 프롬프트 — 후보 전부·계산 금지 문장을 싣고, 긴 질문+직전 턴 요지까지 입력 한도 안."""
+    from saju_engines.llm_guard import LLMCallGuard
+    from saju_engines.question_frame import (
+        DOMAIN_FRAME_SYSTEM,
+        build_domain_prompt,
+        prev_turn_summary,
+    )
+    from saju_shared_types.intent import Domain
+    from saju_shared_types.question_frame import TopicDomain
+
+    assert "사주를 풀거나 계산하지 않" in DOMAIN_FRAME_SYSTEM
+    for value in TopicDomain:
+        assert f"- {value.value}:" in DOMAIN_FRAME_SYSTEM, value
+    # 실사용에서 결함으로 나온 낱말은 예시에 넣지 않는다 — 예시를 외워 맞히는 것을 막는 측정 모집단.
+    assert "블로그" not in DOMAIN_FRAME_SYSTEM
+    # 분야 이름은 intent 의 Domain 과 같은 값이어야 보정이 그대로 옮겨진다.
+    assert {v.value for v in TopicDomain} - {"none"} == {d.value for d in Domain} - {"general"}
+
+    prev = prev_turn_summary(Domain.CAREER, "가" * 200)
+    assert prev is not None and prev.startswith("직업 분야를 물음('") and len(prev) < 60
+    prompt = build_domain_prompt("나" * 300, prev)
+    assert prompt.startswith("직전 턴 요지: 직업 분야를 물음('") and prompt.endswith("→")
+    # 한도 상수는 그대로 — 프롬프트 쪽이 한도 안에 든다(절대 원칙 9).
+    LLMCallGuard("query_parser").check_input(
+        prompt, reserve_tokens=len(DOMAIN_FRAME_SYSTEM) // 2,
+    )
+    assert build_domain_prompt(" 블로그는?\n") == "질문: 블로그는? →"
+    assert prev_turn_summary(Domain.CAREER, "  ") is None
+    assert prev_turn_summary(None, "올해 운 어때") == "분야를 짚지 않고 물음('올해 운 어때')"
+    assert prev_turn_summary(Domain.GENERAL, "안녕") == "분야를 짚지 않고 물음('안녕')"
+
+
+def test_parse_domain_strict_on_closed_set() -> None:
+    """분야 출력 검증 — 집합 안 값만 받고, 그 밖은 전부 None(보정 없음)."""
+    from saju_engines.question_frame import parse_domain
+    from saju_shared_types.question_frame import TopicDomain
+
+    assert parse_domain('{"topic_domain":"career"}') is TopicDomain.CAREER
+    assert parse_domain('```json\n{"topic_domain": "Wealth"}\n```') is TopicDomain.WEALTH
+    assert parse_domain('분야: {"topic_domain":"none"} 입니다') is TopicDomain.NONE
+    for bad in (
+        "", "career", '{"topic_domain":"general"}', '{"topic_domain":"직업"}',
+        '{"domain":"career"}', '{"topic_domain":["career"]}', '["career"]', "{career}",
+    ):
+        assert parse_domain(bad) is None, bad
+
+
+def test_apply_domain_correction_only_on_fallback() -> None:
+    """분야 보정 — 룰이 분야를 못 정한 턴에만, 분야가 읽혔을 때만. 사건 키·시점·대상은 그대로."""
+    from saju_engines.question_frame import apply_domain_correction
+    from saju_shared_types.intent import Domain, QueryType
+    from saju_shared_types.question_frame import TopicDomain
+
+    fallback = parse_message("블로그는?", _TODAY).intents[0]
+    assert is_rule_fallback(fallback)
+    fixed, label = apply_domain_correction(fallback, TopicDomain.CAREER)
+    assert label == "applied:domain:career"
+    assert fixed.query_type is QueryType.DOMAIN_ANALYSIS and fixed.domain is Domain.CAREER
+    assert fixed.event_key is fallback.event_key and fixed.event_keys == fallback.event_keys
+    assert fixed.time_range == fallback.time_range and fixed.subjects == fallback.subjects
+    assert is_rule_fallback(fallback)  # 원본은 바뀌지 않는다
+    for domain in TopicDomain:
+        if domain is TopicDomain.NONE:
+            continue
+        out, lbl = apply_domain_correction(fallback, domain)
+        assert out.domain.value == domain.value and lbl == f"applied:domain:{domain.value}"
+
+    # 분야 없음·분류 실패 → 원본 그대로
+    for none in (TopicDomain.NONE, None):
+        same, lbl = apply_domain_correction(fallback, none)
+        assert same is fallback and lbl is None
+    # 룰이 확정한 턴은 분류기가 다른 분야를 읽어도 덮어쓰지 않는다
+    confirmed = parse_message("올해 이직운 어때?", _TODAY).intents[0]
+    assert not is_rule_fallback(confirmed)
+    same, lbl = apply_domain_correction(confirmed, TopicDomain.WEALTH)
+    assert same is confirmed and lbl is None
+
+    # 보정된 턴은 되묻기 판정을 통과한다(분야 기본 기간 적용)
+    from saju_engines.rewriter import assess
+
+    assert assess(fallback, "블로그는?").status == "too_broad"
+    assert assess(fixed, "블로그는?").status == "apply_default_period"
+
+
+def test_correct_unset_domain_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    """서비스 — 분야 게이트 OFF 면 호출 없음, ON 이면 분야 프롬프트 1회 + 관측 1건, 실패는 원본."""
+    from saju_shared_types.intent import Domain
+
+    calls: list[tuple[str, str]] = []
+    recorded: list[Any] = []
+    monkeypatch.setattr(llm_client, "call_role_raw", _fake_classifier("career", calls))
+    monkeypatch.setattr(question_frame_service, "_record", recorded.append)
+    intent = parse_message("블로그는?", _TODAY).intents[0]
+
+    monkeypatch.setenv(question_frame_service.DOMAIN_GATE_FLAG, "0")
+    same, applied = question_frame_service.correct_unset_domain("블로그는?", intent)
+    assert same is intent and applied is False and calls == [] and recorded == []
+
+    monkeypatch.setenv(question_frame_service.DOMAIN_GATE_FLAG, "1")
+    fixed, applied = question_frame_service.correct_unset_domain(
+        "블로그는?", intent, thread_id="t9",
+        prev_summary="직업 분야를 물음('유튜브도 가능성있을까?')",
+    )
+    assert applied is True and fixed.domain is Domain.CAREER
+    assert calls == [
+        ("domain", "직전 턴 요지: 직업 분야를 물음('유튜브도 가능성있을까?') / 질문: 블로그는? →"),
+    ]
+    assert len(recorded) == 1
+    row = recorded[0]
+    assert row.topic_domain == "career" and row.disagreements == ["applied:domain:career"]
+    assert row.rule_query_type == "fortune_overview" and row.thread_id == "t9" and row.ok is True
+
+    # 룰이 확정한 턴은 게이트가 켜져 있어도 부르지 않는다
+    confirmed = parse_message("올해 이직운 어때?", _TODAY).intents[0]
+    same, applied = question_frame_service.correct_unset_domain("올해 이직운 어때?", confirmed)
+    assert same is confirmed and applied is False and len(calls) == 1
+
+    # 분야 없음 → 원본, 관측은 남는다(라벨 없음)
+    monkeypatch.setattr(llm_client, "call_role_raw", _fake_classifier("none", calls))
+    same, applied = question_frame_service.correct_unset_domain("안녕", intent)
+    assert same is intent and applied is False
+    assert recorded[-1].topic_domain == "none" and recorded[-1].disagreements == []
+
+    # 서버 부재·집합 밖 값 → 원본(예외 없음)
+    def broken(*a: Any, **k: Any) -> tuple[str, int, int]:
+        raise ConnectionError("no server")
+
+    monkeypatch.setattr(llm_client, "call_role_raw", broken)
+    same, applied = question_frame_service.correct_unset_domain("블로그는?", intent)
+    assert same is intent and applied is False
+    assert recorded[-1].ok is False and recorded[-1].domain_error.startswith("ConnectionError")
+    monkeypatch.setattr(
+        llm_client, "call_role_raw", lambda *a, **k: ('{"topic_domain":"일"}', 1, 1),
+    )
+    same, applied = question_frame_service.correct_unset_domain("블로그는?", intent)
+    assert same is intent and applied is False and "parse_failed" in recorded[-1].domain_error
+
+
+def test_domain_read_directive_names_domain_and_prev_question() -> None:
+    """분야 읽기 지시문 — 읽은 분야 이름과 직전 질문 한 줄. 분야 없음이면 싣지 않는다."""
+    from saju_engines.question_frame import domain_read_directive
+    from saju_shared_types.intent import Domain
+
+    text = domain_read_directive(Domain.CAREER, "유튜브도 가능성있을까?")
+    assert text is not None and text.startswith("[질문 분야 읽기 — 이 턴]")
+    assert "직업 분야" in text and "직전 질문은 '유튜브도 가능성있을까?'였다" in text
+    assert "되묻지" in text
+    alone = domain_read_directive(Domain.WEALTH)
+    assert alone is not None and "재물 분야" in alone and "직전 질문" not in alone
+    assert domain_read_directive(Domain.GENERAL, "안녕") is None
+
+
+def _chat_thread(
+    monkeypatch: pytest.MonkeyPatch, questions: list[str], *, domain: str, gate: str,
+    lifestyle: str = "none",
+) -> tuple[list[Any], list[tuple[str, str]]]:
+    """같은 대화에 질문을 차례로 넣는다(dry-run) → (응답 목록, 분류기 호출 기록)."""
+    from datetime import time
+
+    from saju_api.services import chat_service
+    from saju_shared_types.birth_input import BirthInput
+
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(llm_client, "call_role_raw", _fake_classifier(domain, calls, lifestyle))
+    monkeypatch.setattr(question_frame_service, "_record", lambda shadow: None)
+    # 임베딩 보강은 끈다 — 환경에 따라 결과가 달라 어느 경로로 분야가 잡혔는지가 바뀐다.
+    monkeypatch.setattr(chat_service, "_augment_domain_by_similarity", lambda intent, q: intent)
+    monkeypatch.setattr(
+        chat_service, "_augment_time_by_similarity", lambda intent, q, today, month: intent,
+    )
+    monkeypatch.setenv(question_frame_service.GATE_FLAG, "1")
+    monkeypatch.setenv(question_frame_service.ENV_FLAG, "0")
+    monkeypatch.setenv(question_frame_service.DOMAIN_GATE_FLAG, gate)
+    birth = BirthInput(
+        birth_date=date(1972, 5, 2), birth_time=time(12, 0), birth_place_name="서울",
+        gender="male",
+    )
+    store = _MemStore()
+    out = [
+        chat_service.chat(birth, q, date(2026, 12, 28), dry_run=True, thread_id="qf-t", store=store)
+        for q in questions
+    ]
+    return out, calls
+
+
+def test_chat_bounce_turn_is_answered_when_domain_is_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """실사용 결함(2026-12-28) — 낱말 표 밖의 이어 묻기가 '질문 범위가 넓어요'로 튕기지 않는다."""
+    res, calls = _chat_thread(
+        monkeypatch, ["유튜브도 가능성있을까?", "블로그는?", "올해 운세 어때?"],
+        domain="career", gate="1",
+    )
+    assert [r.status for r in res] == ["dry_run", "dry_run", "dry_run"]
+    # 분야 호출은 되묻기가 나가려던 턴 한 번뿐 — 룰이 잡은 턴·시점이 있는 총운 턴엔 부르지 않는다
+    domain_calls = [p for kind, p in calls if kind == "domain"]
+    assert len(domain_calls) == 1
+    assert domain_calls[0] == (
+        "직전 턴 요지: 직업 분야를 물음('유튜브도 가능성있을까?') / 질문: 블로그는? →"
+    )
+    preview = res[1].prompt_preview or ""
+    assert "[질문 분야 읽기 — 이 턴] 이 질문은 직업 분야를 묻는 말로 읽었다" in preview
+    assert "직전 질문은 '유튜브도 가능성있을까?'였다" in preview
+    for other in (res[0], res[2]):
+        assert "[질문 분야 읽기" not in (other.prompt_preview or "")
+
+
+def test_chat_bounce_turn_keeps_bouncing_without_domain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """분야가 읽히지 않거나 분야 게이트가 꺼져 있으면 종전 그대로 되묻는다."""
+    res, calls = _chat_thread(monkeypatch, ["블로그는?"], domain="none", gate="1")
+    assert res[0].status == "too_broad" and [k for k, _ in calls].count("domain") == 1
+    assert (res[0].answer or "").startswith("질문 범위가 넓어요")
+
+    res, calls = _chat_thread(monkeypatch, ["블로그는?"], domain="career", gate="0")
+    assert res[0].status == "too_broad" and all(kind != "domain" for kind, _ in calls)
+
+
+
+def test_is_domain_unset_and_correction_keeps_rule_type() -> None:
+    """분야 미정 판정 — 단일 분야 GENERAL·결합 분야 없음. 룰이 정한 유형은 분야만 채운다."""
+    from saju_engines.question_frame import apply_domain_correction, is_domain_unset
+    from saju_shared_types.intent import Domain, QueryType
+    from saju_shared_types.question_frame import TopicDomain
+
+    unset = parse_message("블로그는?", _TODAY).intents[0]
+    assert is_domain_unset(unset)
+    assert not is_domain_unset(parse_message("올해 이직운 어때?", _TODAY).intents[0])
+    assert not is_domain_unset(unset.model_copy(update={"domains": [Domain.CAREER, Domain.WEALTH]}))
+
+    # 총운 유형은 그 분야의 분야 분석으로, 룰이 정한 다른 유형(시기 탐색)은 유형을 지킨다
+    timing = unset.model_copy(update={"query_type": QueryType.TIMING_SEARCH})
+    fixed, label = apply_domain_correction(timing, TopicDomain.WEALTH)
+    assert label == "applied:domain:wealth"
+    assert fixed.query_type is QueryType.TIMING_SEARCH and fixed.domain is Domain.WEALTH
+
+
+def test_activity_frame_misfit_needs_day_level_time() -> None:
+    """행동 가부 틀은 그날·그 시각·며칠 안 질문에만 맞는다 — 날짜 없는 질문이면 어긋난 것이다."""
+    from saju_engines.question_frame import ACTIVITY_DAY_SCOPES, activity_frame_misfit
+    from saju_shared_types.intent import QueryType, TimeScope
+
+    question = "유튜브나 블로그 같은 콘텐츠 일을 해보는건 어떨것 같아?"
+    rule = parse_message(question, _TODAY).intents[0]
+    framed = rule.model_copy(update={"query_type": QueryType.REMEDY, "activity_question": True})
+    assert rule.time_scope not in ACTIVITY_DAY_SCOPES
+    assert activity_frame_misfit(rule, framed)
+    assert not activity_frame_misfit(rule, rule)  # 프레임이 이번 턴에 켠 것이 아니다
+    for scope in (TimeScope.DATE_LEVEL, TimeScope.HOUR_LEVEL, TimeScope.SHORT_TERM):
+        dated = framed.model_copy(update={"time_scope": scope})
+        assert not activity_frame_misfit(rule, dated)  # '오늘 운동해도 돼?' — 틀을 그대로 쓴다
+
+
+def test_chat_first_question_misread_as_activity_is_answered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """실사용 결함(2026-12-28) — 첫 질문이 행동 가부로 읽혀 날짜가 없다고 되묻던 턴.
+
+    "유튜브나 블로그 같은 콘텐츠 일을 해보는건 어떨것 같아?"를 프레임이 생활 행동으로 읽으면
+    행동 가부 보정을 버리고 분야를 읽어 답한다. 분야가 읽히지 않으면 종전 그대로 되묻는다.
+    """
+    q = "유튜브나 블로그 같은 콘텐츠 일을 해보는건 어떨것 같아?"
+    res, calls = _chat_thread(monkeypatch, [q], domain="career", gate="1", lifestyle="activity")
+    assert res[0].status == "dry_run"
+    assert [kind for kind, _ in calls].count("domain") == 1
+    preview = res[0].prompt_preview or ""
+    assert "[질문 분야 읽기 — 이 턴] 이 질문은 직업 분야를 묻는 말로 읽었다" in preview
+    assert "[직업 분야 근거" in preview  # 그 일이 맞는지의 근거 블록
+
+    res, _ = _chat_thread(monkeypatch, [q], domain="none", gate="1", lifestyle="activity")
+    assert res[0].status == "too_broad"
+
+
+def test_chat_followup_turn_reads_domain_instead_of_overview(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """후속 턴 — 되묻기만 면제되고 분야 없는 종합운으로 답하던 턴에도 분야를 읽는다."""
+    res, calls = _chat_thread(
+        monkeypatch, ["유튜브를 해도 될까?", "혼자 해도 될까?"], domain="career", gate="1",
+    )
+    assert [r.status for r in res] == ["dry_run", "dry_run"]
+    domain_calls = [p for kind, p in calls if kind == "domain"]
+    assert domain_calls == [
+        "직전 턴 요지: 직업 분야를 물음('유튜브를 해도 될까?') / 질문: 혼자 해도 될까? →"
+    ]
+    assert "[질문 분야 읽기 — 이 턴]" in (res[1].prompt_preview or "")

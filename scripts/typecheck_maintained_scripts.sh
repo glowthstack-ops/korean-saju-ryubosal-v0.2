@@ -59,6 +59,9 @@ MAINTAINED=(
     scripts/measure_employment_history_loo.py
     # 채팅 입력의 입퇴사 사실 우회 수집 — 채팅이 쌓이는 대로 재실행(EMPLOYMENT_HISTORY_CALIBRATION.md §8)
     scripts/collect_chat_employment_facts.py
+    # 대운 천간 오행 경계의 교운 가중 차등 측정 — α 판정 기준선, 확정 이력이 늘 때마다 재실행
+    # (EXTERNAL_TEXT_GAP_STEM_PHASE_LECTURE.md §4)
+    scripts/measure_stem_set_transition.py
 )
 
 missing=()

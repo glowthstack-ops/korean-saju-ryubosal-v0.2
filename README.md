@@ -93,6 +93,7 @@ curl -fsSL https://ollama.com/install.sh | sh        # 1회
 SAJU_OLLAMA_BASE_URL=http://127.0.0.1:11500           # WSL2: 11434 는 Windows 예약 포트 범위일 수 있다 → 다른 포트
 SAJU_QUESTION_FRAME_SHADOW=1                          # 관측 로그(var/question_frame_shadow.jsonl)
 SAJU_QUESTION_FRAME_GATE=1                            # Q1 폴백 턴 보정 ON
+SAJU_QUESTION_FRAME_DOMAIN_GATE=1                     # 되묻기 직전 턴의 분야 읽기 ON(2026-12-28)
 ```
 
 재부팅 후에도 자동으로 뜨게 하려면 systemd 유닛 포트를 맞춘다(sudo):
