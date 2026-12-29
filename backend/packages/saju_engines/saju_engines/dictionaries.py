@@ -557,6 +557,12 @@ class PatternTransitTextFile(_AliasModel):
     version: str
     note: str | None = None
     layer_ko: dict[str, str]
+    #: 층별 상태 이름 덮어쓰기(2026-12-29) — 세운·월운 층의 new·resolved 를 '발동'·'차단'으로
+    #: 적는다.
+    layer_label: dict[str, dict[str, str]] = Field(default_factory=dict)
+    #: 세운·월운 층의 문장 덮어쓰기(유형 → 상태 → 문장, 2026-12-29) — 대운 층 문장이 '새로
+    #: 성립'으로 적는 칸을 그 기간에 한한 작동으로 적는다. 없는 칸은 `items` 의 문장을 그대로 쓴다.
+    lower_layer_text: dict[str, dict[str, str]] = Field(default_factory=dict)
     flag_text: dict[str, str]
     items: list[PatternTransitTextItem] = Field(min_length=25, max_length=25)
 
@@ -1761,6 +1767,54 @@ class AmjangTenGodTextFile(_AliasModel):
     term_meaning: str = Field(alias="termMeaning", min_length=20)
     items: list[AmjangTenGodItem] = Field(min_length=10, max_length=10)
     partner_lines: list[AmjangPartnerLine] = Field(alias="partnerLines", min_length=2, max_length=2)
+
+
+class StemPairImageItem(_AliasModel):
+    """글자 물상 1칸 — 일간이 상대 글자를 만나 이루는 그림의 이름(십간론).
+
+    day_stem·other = 일간과 상대 글자(한자 천간), name·hanja = 이름, text = 그림 뜻(길흉 없음),
+    covered_by = 같은 두 글자를 이미 판정하는 구조 패턴 id(그 패턴이 원국에서 성립하면 이 층에서
+    다시 싣지 않는다), name_note = 자료 표기와 다르게 적은 까닭·확인 필요 표시, note = 블록 줄
+    끝에 덧붙이는 한 줄(이름이 다른 판정과 헷갈릴 때).
+    """
+
+    day_stem: str = Field(alias="dayStem", min_length=1, max_length=1)
+    other: str = Field(min_length=1, max_length=1)
+    name: str = Field(min_length=4, max_length=4)
+    hanja: str = Field(min_length=4, max_length=4)
+    text: str = Field(min_length=10)
+    covered_by: str | None = Field(default=None, alias="coveredBy")
+    name_note: str | None = Field(default=None, alias="nameNote")
+    note: str | None = None
+
+
+class StemPairImageFile(_AliasModel):
+    """글자 물상 사전 (interpretations/stem_pair_image.json, 2026-12-29) — 일간 10 × 상대 글자 10.
+
+    header·rule = 원국 블록 머리말·사용 규칙, asked_frame = 글자 물상을 물은 질문의 답의 틀,
+    hour_unknown = 시주 미상일 때 블록에 덧붙이는 줄, tier_label = 천간에 드러난 칸(exposed)과
+    지지 본기로만 선 칸(hidden)의 표기, term_meaning = 물은 이름이 이 명식에 없을
+    때의 낱말 뜻 줄, covered_line = 구조 패턴이 이미 판정한 칸을 물었을 때의 안내 줄,
+    luck_header·luck_rule = 운 블록 머리말·사용 규칙, luck_status = 운 층 상태 어휘,
+    luck_legend = 운 블록의 이름 뜻 줄.
+    """
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    header: str = Field(min_length=10)
+    rule: str = Field(min_length=20)
+    asked_frame: str = Field(alias="askedFrame", min_length=20)
+    hour_unknown: str = Field(alias="hourUnknown", min_length=20)
+    none_line: str = Field(alias="noneLine", min_length=5)
+    tier_label: dict[str, str] = Field(alias="tierLabel")
+    term_meaning: str = Field(alias="termMeaning", min_length=20)
+    covered_line: str = Field(alias="coveredLine", min_length=20)
+    luck_header: str = Field(alias="luckHeader", min_length=10)
+    luck_rule: str = Field(alias="luckRule", min_length=20)
+    luck_status: dict[str, str] = Field(alias="luckStatus")
+    luck_legend: str = Field(alias="luckLegend", min_length=10)
+    items: list[StemPairImageItem] = Field(min_length=100, max_length=100)
 
 
 class WaterDikeItem(_AliasModel):
@@ -4262,6 +4316,7 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/relation_ten_god_pairs.json": RelationTenGodPairsFile,
     "interpretations/ten_god_position_text.json": TenGodPositionTextFile,
     "interpretations/amjang_ten_god_text.json": AmjangTenGodTextFile,
+    "interpretations/stem_pair_image.json": StemPairImageFile,
     "interpretations/marriage_decision_text.json": MarriageDecisionTextFile,
     "interpretations/water_dike_text.json": WaterDikeTextFile,
     "interpretations/execution_flow_text.json": ExecutionFlowTextFile,
@@ -4787,6 +4842,37 @@ def _lint_pattern_transit_text(file: PatternTransitTextFile) -> list[str]:
         )
     if set(file.layer_ko) != {"daewoon", "year", "month"}:
         errors.append(f"{head}: layer_ko 는 daewoon/year/month 3종이어야 함")
+    # 층별 상태 이름 — 세운·월운 층만, 서고 풀리는 두 상태만 덮어쓴다(대운 층은 유형별 이름 그대로).
+    if set(file.layer_label) != {"year", "month"}:
+        errors.append(f"{head}: layer_label 은 year/month 2종이어야 함(대운 층은 덮어쓰지 않는다)")
+    type_labels = {it.label for it in file.items}
+    for layer, labels in file.layer_label.items():
+        if set(labels) != {"new", "resolved"}:
+            errors.append(f"{head}: layer_label.{layer} 는 new/resolved 2칸이어야 함")
+        for status, label in labels.items():
+            if len(label) < 2 or label in type_labels:
+                errors.append(
+                    f"{head}: layer_label.{layer}.{status} '{label}' — 대운 층의 이름과 달라야 함"
+                )
+    # 세운·월운 층의 문장 덮어쓰기 — 유형 5종 안, 서고 풀리는 두 상태만, 치환자 필수.
+    for ttype, texts in file.lower_layer_text.items():
+        if ttype not in ("T1", "T2", "T3", "T4", "T5"):
+            errors.append(f"{head}: lower_layer_text 의 유형 '{ttype}' 는 T1~T5 가 아님")
+        for status, sentence in texts.items():
+            if status not in ("new", "resolved"):
+                errors.append(
+                    f"{head}: lower_layer_text.{ttype}.{status} — new/resolved 만 덮어쓸 수 있음"
+                )
+            if "{name}" not in sentence or "{layer}" not in sentence:
+                errors.append(
+                    f"{head}: lower_layer_text.{ttype}.{status} 문구에 "
+                    "{name}·{layer} 치환자 필요"
+                )
+            if "성립해요" in sentence:
+                errors.append(
+                    f"{head}: lower_layer_text.{ttype}.{status} — 세운·월운 층 문장은 구조가 "
+                    "선다고 적지 않는다"
+                )
     for it in file.items:
         if "{name}" not in it.text or "{layer}" not in it.text:
             errors.append(
@@ -6614,6 +6700,77 @@ def _lint_ten_god_position_text(file: TenGodPositionTextFile) -> list[str]:
     return errors
 
 
+#: 글자 물상 문구에 쓰지 않는 낱말 — 길흉 표지와 결과 확정 낱말(그림 뜻만 싣는다).
+_STEM_PAIR_BANNED: tuple[str, ...] = (
+    "좋다", "좋은", "나쁘", "안 좋", "팔자", "길하", "흉하", "길격", "흉격", "반드시", "틀림없",
+    "성공", "실패", "망한", "망하",
+)
+_STEM_PAIR_STEMS: tuple[str, ...] = ("甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸")
+_STEM_PAIR_STATUSES: frozenset[str] = frozenset(
+    {"new", "strengthened", "weakened", "resolved", "unchanged"}
+)
+
+
+def _lint_stem_pair_image(file: StemPairImageFile, pattern_ids: set[str]) -> list[str]:
+    """stem_pair_image.json — (일간, 상대 글자) 100칸을 한 번씩, 그림 뜻은 '모습이다.'로 맺고 길흉·
+    결과 확정 낱말 금지, coveredBy 는 구조 패턴 사전의 id, 같은 이름은 두 글자가 맞바뀐 칸에만,
+    자리표·운 상태 어휘 완비."""
+    head = "interpretations/stem_pair_image.json"
+    errors: list[str] = []
+    keys = [(it.day_stem, it.other) for it in file.items]
+    want = {(a, b) for a in _STEM_PAIR_STEMS for b in _STEM_PAIR_STEMS}
+    if set(keys) != want or len(keys) != len(set(keys)):
+        errors.append(f"{head}: (일간, 상대 글자) 100칸을 한 번씩 덮어야 한다")
+    by_name: dict[str, list[tuple[str, str]]] = {}
+    for it in file.items:
+        name = f"{it.day_stem}×{it.other} {it.name}"
+        by_name.setdefault(it.name, []).append((it.day_stem, it.other))
+        fields: list[tuple[str, str | None]] = [("text", it.text), ("note", it.note)]
+        errors.extend(_scene_text_errors(head, name, fields))
+        for bad in _STEM_PAIR_BANNED:
+            if bad in it.text or bad in (it.note or ""):
+                errors.append(f"{head}: {name} 에 길흉·결과 확정 낱말 '{bad}'")
+        if not it.text.rstrip().endswith("모습이다."):
+            errors.append(f"{head}: {name} text 는 '모습이다.'로 맺는다")
+        if it.covered_by is not None and it.covered_by not in pattern_ids:
+            errors.append(f"{head}: {name} coveredBy '{it.covered_by}' 가 구조 패턴 사전에 없다")
+    for nm, cells in by_name.items():
+        if len(cells) > 2 or (len(cells) == 2 and cells[0] != (cells[1][1], cells[1][0])):
+            errors.append(f"{head}: 이름 '{nm}' 이 서로 맞바뀐 두 칸이 아닌 여러 칸에 쓰였다")
+    for field, text in (
+        ("header", file.header), ("rule", file.rule), ("askedFrame", file.asked_frame),
+        ("hourUnknown", file.hour_unknown), ("noneLine", file.none_line),
+        ("termMeaning", file.term_meaning), ("coveredLine", file.covered_line),
+        ("luckHeader", file.luck_header), ("luckRule", file.luck_rule),
+        ("luckLegend", file.luck_legend),
+    ):
+        errors.extend(_scene_text_errors(head, field, [(field, text)]))
+    for field, text, slots in (
+        ("termMeaning", file.term_meaning, ("{name}", "{hanja}", "{dayStem}", "{other}", "{text}")),
+        ("coveredLine", file.covered_line, ("{name}", "{hanja}", "{pattern}")),
+        ("luckLegend", file.luck_legend, ("{name}", "{hanja}", "{dayStem}", "{other}", "{text}")),
+    ):
+        for slot in slots:
+            if slot not in text:
+                errors.append(f"{head}: {field} 에 자리표 {slot} 가 있어야 한다")
+    if "성립하지 않는다" not in file.term_meaning:
+        errors.append(f"{head}: termMeaning 은 이 명식에 '성립하지 않는다'는 표지를 가져야 한다")
+    if set(file.luck_status) != _STEM_PAIR_STATUSES:
+        errors.append(f"{head}: luckStatus 는 new·strengthened·weakened·resolved·unchanged 5칸")
+    if set(file.tier_label) != {"exposed", "hidden"} or not all(
+        v.strip() for v in file.tier_label.values()
+    ):
+        errors.append(f"{head}: tierLabel 은 exposed·hidden 2칸(빈 문구 금지)")
+    elif file.tier_label["exposed"] == file.tier_label["hidden"]:
+        errors.append(f"{head}: tierLabel 의 두 표기가 같으면 드러남·숨음을 가를 수 없다")
+    for field, text in (("luckHeader", file.luck_header), ("luckRule", file.luck_rule)):
+        if "지지의 본기" in text:
+            errors.append(
+                f"{head}: {field} 는 운 지지의 본기를 칸의 근거로 적지 않는다(운은 천간만)"
+            )
+    return errors
+
+
 #: 암장 십성 문구에 쓰지 않는 낱말 — 길흉 표지와 사람에게 붙이는 낙인 이름. '숨겨진 애인'·'비밀
 #: 연애'는 데굴님 결정(2026-12-29)으로 직접 쓴다 — 막지 않는다.
 _AMJANG_BANNED: tuple[str, ...] = (
@@ -7686,6 +7843,8 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_ten_god_position_text(parsed))
         elif isinstance(parsed, AmjangTenGodTextFile):
             errors.extend(_lint_amjang_ten_god_text(parsed))
+        elif isinstance(parsed, StemPairImageFile):
+            errors.extend(_lint_stem_pair_image(parsed, _structure_pattern_ids(directory)))
         elif isinstance(parsed, MarriageDecisionTextFile):
             errors.extend(_lint_marriage_decision_text(parsed))
         elif isinstance(parsed, WaterDikeTextFile):

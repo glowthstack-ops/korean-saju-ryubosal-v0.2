@@ -34,6 +34,7 @@ from saju_shared_types.constants import (
 from saju_shared_types.enums import Branch, Stem
 from saju_shared_types.manse_result import ManseV2Result
 from saju_shared_types.palace_scope import palace_column
+from saju_shared_types.pillar_gap import pillar_gap
 from saju_shared_types.repetition_structure import (
     RepetitionActivation,
     RepetitionGroup,
@@ -75,7 +76,7 @@ def structural_strength(pairs: list[RepetitionPair], count: int) -> float:
 def _pairs(positions: list[str]) -> list[RepetitionPair]:
     out: list[RepetitionPair] = []
     for a, b in combinations(positions, 2):
-        d = abs(_POSITIONS.index(b) - _POSITIONS.index(a))
+        d = pillar_gap(a, b) or 0
         out.append(RepetitionPair(a=a, b=b, distance=d, weight=DISTANCE_WEIGHT.get(d, 0.5)))
     return out
 

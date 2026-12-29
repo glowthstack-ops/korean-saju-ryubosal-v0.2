@@ -668,6 +668,60 @@ def compute_adjusted_strength(
     )
 
 
+@dataclass(frozen=True)
+class GlyphAction:
+    """운 스택을 적용한 뒤 글자 하나의 작용 상태 — 합·충 판정을 다른 서술층이 읽는 창구.
+
+    Attributes:
+        kind: 'stem' | 'branch'.
+        position: 원국 글자는 기둥(year·month·day·hour), 운 글자는 'luck'.
+        char: 글자(한자).
+        layer: 원국 글자는 'natal', 운 글자는 그 층 이름(daewoon·year·month).
+        layer_index: 운 글자의 스택 순번(0부터). 원국 글자는 -1.
+        factor: 작용 비율 — 1.0 온전 / 0.7 충 / 0.5 합으로 묶임 / 0.0 합거.
+        transformed: 合化로 다른 오행이 되었는가.
+    """
+
+    kind: str
+    position: str
+    char: str
+    layer: str
+    layer_index: int
+    factor: float
+    transformed: bool
+
+
+def glyph_actions(result: ManseV2Result, stack: Sequence[LuckGlyph]) -> list[GlyphAction]:
+    """원국 글자(일간 제외)와 운 글자의 작용 상태 목록 — 구조 상태 판정과 같은 합·충 결과다.
+
+    `compute_adjusted_strength` 가 세력을 깎을 때 쓰는 것과 같은 함수(`_apply_relation_modifiers`)
+    를 거친 값이라, 구조 상태(완화·해소)와 이 목록을 읽는 서술층(글자 물상의 운 적용)이 서로 다른
+    합·충 판정을 하지 않는다(재판정 없음).
+
+    Args:
+        result: 만세 결과(pillars 필수).
+        stack: 운 글자(대운→세운→월운 순 누적). 비어 있으면 원국 글자만(전부 온전).
+
+    Returns:
+        원국 천간(연·월·시) → 원국 지지(연·월·일·시) → 운 글자(층마다 천간·지지) 순.
+    """
+    pillars = result.pillars
+    assert pillars is not None
+    natal = _natal_glyphs(result)
+    luck = _luck_glyphs(Stem(pillars.day.stem), stack)
+    _apply_relation_modifiers(result, natal, luck, stack)
+    out = [
+        GlyphAction(g.key[0], g.key[1], g.key[2], "natal", -1, g.factor, g.transform_to is not None)
+        for g in natal
+    ]
+    for i, g in enumerate(luck):
+        out.append(GlyphAction(
+            g.key[0], g.key[1], g.key[2], stack[i // 2].layer, i // 2, g.factor,
+            g.transform_to is not None,
+        ))
+    return out
+
+
 # ── 유형별 작동 판정 ────────────────────────────────────────────────────────
 
 
@@ -1489,9 +1543,23 @@ def load_pattern_transit_text(path: Path = _TEXT_PATH) -> dict:
     return json.loads(path.read_text("utf-8"))
 
 
-def status_label_ko(transit_type: str, status: str) -> str:
-    """유형별 상태 어휘(신규 성립/활성/충족 …) — 사전 label."""
-    for it in load_pattern_transit_text()["items"]:
+def status_label_ko(transit_type: str, status: str, layer: str | None = None) -> str:
+    """상태 이름 — 대운 층은 유형별 어휘(신규 성립/활성/충족 …), 세운·월운 층은 발동·차단.
+
+    구조가 '서고 풀린다'는 말은 대운 층에만 쓴다(2026-12-29 문헌 정리 — 成格·變格의 주체는 대운,
+    세운·월운은 원국과 대운을 누르고 돕는다). 세운·월운 층의 new·resolved 는 사전 `layer_label`
+    의 이름('발동'·'차단')으로 적는다. 강화·완화는 층에 관계없이 같다. 상태 판정은 바꾸지 않는다.
+
+    Args:
+        transit_type: 'T1'~'T5'.
+        status: new | strengthened | weakened | resolved | unchanged.
+        layer: 'daewoon' | 'year' | 'month'. None 이면 대운 층 어휘.
+    """
+    text = load_pattern_transit_text()
+    override = (text.get("layer_label") or {}).get(layer or "", {}).get(status)
+    if override:
+        return str(override)
+    for it in text["items"]:
         if it["type"] == transit_type and it["status"] == status:
             return str(it["label"])
     return status
@@ -1515,6 +1583,10 @@ def pattern_change_lines(
     text = load_pattern_transit_text()
     layer_ko = text["layer_ko"].get(layer, layer)
     by_cell = {(it["type"], it["status"]): it for it in text["items"]}
+    # 세운·월운 층은 구조가 '선다'는 문장을 쓰지 않는다 — 사전이 덮어쓴 칸만 그 문장으로 바꾼다.
+    lower_text: dict[str, dict[str, str]] = (
+        text.get("lower_layer_text", {}) if layer in ("year", "month") else {}
+    )
     out: list[str] = []
     used_flags: set[str] = set()  # 같은 기간 안에서 플래그 문구는 한 번만(줄마다 반복 금지)
     for st in states:
@@ -1523,7 +1595,9 @@ def pattern_change_lines(
         cell = by_cell.get((st.transit_type, st.status_vs_parent))
         if cell is None:
             continue
-        line = f"[{cell['label']}] " + str(cell["text"]).format(name=st.name_ko, layer=layer_ko)
+        label = status_label_ko(st.transit_type, st.status_vs_parent, layer)
+        sentence = lower_text.get(st.transit_type, {}).get(st.status_vs_parent) or cell["text"]
+        line = f"[{label}] " + str(sentence).format(name=st.name_ko, layer=layer_ko)
         flags = [text["flag_text"][f] for f in st.flags
                  if f in text["flag_text"] and f not in used_flags]
         used_flags |= set(st.flags)
@@ -1554,10 +1628,10 @@ def daewoon_ganji_by_year(result: ManseV2Result) -> dict[int, str]:
 _MONTH_SYMBOL_ORDER: dict[str, int] = {"new": 0, "resolved": 1, "strengthened": 2, "weakened": 3}
 
 
-def _cell(st: PatternState) -> PatternTimelineCell:
+def _cell(st: PatternState, layer: str) -> PatternTimelineCell:
     return PatternTimelineCell(
         status=st.status_vs_parent, operating=st.operating,
-        label=status_label_ko(st.transit_type, st.status_vs_parent),
+        label=status_label_ko(st.transit_type, st.status_vs_parent, layer),
         legs=" · ".join(st.leg_notes) if st.status_vs_parent == "new" else "",
     )
 
@@ -1620,9 +1694,9 @@ def build_pattern_timeline(
         ttype = _TYPE_OF.get(pid)
         if ttype is None:
             continue
-        dcell = _cell(by_dw[pid]) if pid in by_dw else None
-        ycell = _cell(by_yr[pid]) if pid in by_yr else None
-        mcells = [(_cell(bm[pid]) if pid in bm else None) for bm in by_mo]
+        dcell = _cell(by_dw[pid], "daewoon") if pid in by_dw else None
+        ycell = _cell(by_yr[pid], "year") if pid in by_yr else None
+        mcells = [(_cell(bm[pid], "month") if pid in bm else None) for bm in by_mo]
         flags: list[str] = []
         for st in (by_dw.get(pid), by_yr.get(pid), *(bm.get(pid) for bm in by_mo)):
             if st is not None:
@@ -1634,6 +1708,9 @@ def build_pattern_timeline(
         parts = ["원국 성립" if natal_on else "원국 미성립"]
         if dcell is not None and dcell.status != "unchanged":
             parts.append(f"대운 {dcell.label}")
+        # 세운·월 칸의 이름은 층별 어휘다(2026-12-29) — 그 해·그 달에 조건이 갖춰지는 것은 '발동',
+        # 그 해에 막히는 것은 '차단'. 대운 칸과 같은 낱말('6월 신규 성립')로 적으면 구조가 새로 선
+        # 것처럼 읽힌다(`status_label_ko`).
         if ycell is not None and ycell.status != "unchanged":
             parts.append(f"세운 {ycell.label}")
         # 월 번호는 순번이 아니라 절기월 라벨(YYYY-MM)에서 읽는다 — 월운 목록은 입춘월(2월)부터
@@ -1664,7 +1741,9 @@ def build_pattern_timeline(
     tl.rows = rows
     tl.note = (
         "각 칸은 직전 층 대비 상태(대운=원국 대비, 세운=대운 대비, 월=세운 대비). "
-        "구조 작동의 변화이지 길흉이 아니다."
+        "대운 칸은 그 10년 동안 원국처럼 깔리는 판의 변화이고, 세운·월 칸은 그 해·그 달에만 "
+        "나타나는 작동이다 — 그 해·그 달에 조건이 갖춰지면 '발동', 막히면 '차단'으로 적는다"
+        "(원국 구조가 바뀌는 것은 아니다). 구조 작동의 변화이지 길흉이 아니다."
     )
     return tl
 

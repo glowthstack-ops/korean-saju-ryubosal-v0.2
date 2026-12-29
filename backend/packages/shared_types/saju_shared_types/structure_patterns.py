@@ -94,10 +94,14 @@ class DetectedPattern(BaseModel):
     #: 관성이 일간을 녹이는 구조가 되기도 한다. 사전 문구는 오행만 말하고 십성은 엔진이 여기 채운다
     #: (일간 오행 기준 계산값 — 점수·성립 판정 불변). 오행이 둘 이상 적힌 구조에만 채운다.
     chart_note: str = ""
+    #: 구조를 이루는 두 십성 글자가 원국에 놓인 자리 — "월간 丙(식신) ↔ 월지 申의 본기 庚(편재):
+    #: 붙어 있음(같은 기둥)"(2026-12-29 인접 점검 3단계). 생극·제어 구조에만 채운다. 성립 조건이
+    #: 아니라 서술용 표기다(`saju_engines.pattern_leg_position` — 성립·강도·점수 불변).
+    position_note: str = ""
 
     @property
     def llm_line(self) -> str:
-        """LLM 주입 한 줄 = llm_tag + 이 명식의 십성 + 별칭 병기 + P0 근거.
+        """LLM 주입 한 줄 = llm_tag + 이 명식의 십성 + 별칭 병기 + P0 근거 + 자리.
 
         모두 없으면 llm_tag 그대로(기존 바이트 불변).
         """
@@ -108,6 +112,8 @@ class DetectedPattern(BaseModel):
             line = f"{line} [별칭: {'·'.join(self.aliases)}]"
         if self.basis_note:
             line = f"{line} [근거: {self.basis_note}]"
+        if self.position_note:
+            line = f"{line} [자리: {self.position_note}]"
         return line
 
 
@@ -167,6 +173,24 @@ class PatternTimelineRow(BaseModel):
     summary: str = ""  # "원국 성립 → 대운 완화 → 세운 해소 → 2·3월 재활성" (사전 어휘 치환)
 
 
+class StemPairTimelineRow(BaseModel):
+    """글자 물상 한 칸의 원국 → 대운 → 세운 → 1~12월 흐름(선택 연도 기준, 2026-12-29).
+
+    일간이 운 글자(운 천간·운 지지의 본기)와 만나 서는 칸과, 원국 칸이 운 글자와 합·충으로 묶이는
+    변화를 층별(직전 층 대비)로 담는다. 칸의 상태 값은 구조 배합 흐름과 같은 어휘를 쓰고 label 만
+    글자 물상의 말(듦·겹쳐 듦·약해짐·멈춤)이다. 이름과 그림은 길흉 판정이 아니다.
+    """
+
+    other: str  # 상대 글자(한자)
+    name_ko: str
+    name_hanja: str = ""
+    natal_established: bool  # 원국에 있는 칸인가
+    daewoon: PatternTimelineCell | None = None
+    year: PatternTimelineCell | None = None
+    months: list[PatternTimelineCell | None] = Field(default_factory=list)  # 12칸(없으면 None)
+    text: str = ""  # 그림 뜻
+
+
 class PatternTimeline(BaseModel):
     """선택 연도의 구조 배합 흐름 종합(만세력 페이지 단일 영역, F8-P1 종합 뷰 — 2026-10-17)."""
 
@@ -177,4 +201,6 @@ class PatternTimeline(BaseModel):
     month_labels: list[str] = Field(default_factory=list)
     month_ganji: list[str] = Field(default_factory=list)
     rows: list[PatternTimelineRow] = Field(default_factory=list)
+    #: 글자 물상(일간 × 운 글자)의 같은 해 흐름 — 구조 배합과 따로 묶는다(2026-12-29).
+    stem_pair_rows: list[StemPairTimelineRow] = Field(default_factory=list)
     note: str = ""

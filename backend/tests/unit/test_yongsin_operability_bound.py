@@ -19,9 +19,13 @@ from saju_shared_types.enums import Branch, Stem
 
 _STD = ((Stem.JEONG, Branch.SA), (Stem.IM, Branch.JA),
         (Stem.JEONG, Branch.MI), (Stem.GYE, Branch.MYO), Stem.JEONG)
-# 용신 金 투출(庚)·乙庚合 bind → yongsin_bound (0.85)
-_BOUND = ((Stem.EUL, Branch.CHUK), (Stem.GAP, Branch.JA),
+# 용신 金 투출(庚)·월간 乙–시간 庚 合 bind → yongsin_bound (0.85)
+_BOUND = ((Stem.GYE, Branch.CHUK), (Stem.EUL, Branch.HAE),
           (Stem.GAP, Branch.JA), (Stem.GYEONG, Branch.O), Stem.GAP)
+# 같은 乙庚合이 연간–시간에 놓인 명식 — 멀리 떨어진 합은 합반 감산에 세지 않는다
+# (2026-12-30 인접 점검 4단계).
+_FAR_BOUND = ((Stem.EUL, Branch.CHUK), (Stem.GAP, Branch.JA),
+              (Stem.GAP, Branch.JA), (Stem.GYEONG, Branch.O), Stem.GAP)
 _CANON: dict[str, str | None] = {
     "yongsin": "金", "heesin": "土", "gisin": "火", "gusin": "木", "hansin": "水",
 }
@@ -35,7 +39,7 @@ def _yongsin(make_pillars, *args):
 def _res(hap_mode: str, *, contend: bool = False, direction: str | None = None,
          element: str = "金") -> StemHapResolution:
     return StemHapResolution(
-        pair=("乙", "庚"), positions=("year", "hour"), transform_element="金",
+        pair=("乙", "庚"), positions=("month", "hour"), transform_element="金",
         transform_tier="none", hap_mode=hap_mode, direction=direction, contend=contend,
         affected=[AffectedGod(stem="庚", ten_god="", element=element, role="", effect="neutral")],
     )
@@ -54,6 +58,14 @@ def test_bound_applies_on_bind(make_pillars) -> None:
     assert er.operability == round(1.0 * (1 - OPERABILITY_PENALTY["yongsin_bound"]), 4)
     assert OPERABILITY_FACTOR_SHORT["yongsin_bound"] == "합반"
     assert any("합반" in s for s in er.negative_when)
+
+
+def test_far_apart_combination_is_not_counted_as_bound(make_pillars) -> None:
+    """반례 — 연간–시간의 합은 용신을 묶는 것으로 세지 않는다(子平眞詮 "得十之二三")."""
+    er = _yongsin(make_pillars, *_FAR_BOUND)
+    assert "yongsin_bound" not in er.operability_factors
+    assert er.operability == 1.0
+    assert _yongsin_bound_factor("金", make_pillars(*_FAR_BOUND), _CANON) is False
 
 
 def test_helper_excludes_transform_and_away(make_pillars, monkeypatch) -> None:

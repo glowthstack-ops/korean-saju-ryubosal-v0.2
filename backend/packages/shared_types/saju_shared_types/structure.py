@@ -19,6 +19,10 @@ class StructuralInteraction(BaseModel):
     severity: str = "low"  # low/medium/high
     stability_effect: float = 0.0
     notes: list[str] = Field(default_factory=list)
+    #: 두 자리 관계의 거리 등급 — 'adjacent'(붙음)·'skip'(한 칸 건넘)·'far'(멀리). 세 자리 관계·
+    #: 같은 기둥·지장간 관계는 None. 표기 전용이다(`pillar_gap.relation_gap`, 2026-12-29) — 점수·
+    #: 안정도·성립 판정에는 쓰지 않는다.
+    gap: str | None = None
 
 
 class TransformationCheck(BaseModel):
@@ -57,6 +61,9 @@ class StructureAnalysis(BaseModel):
     transformed_candidates: list[TransformationCheck] = Field(default_factory=list)
     palace_interactions: list[dict] = Field(default_factory=list)
     amplifiers: list[StructuralInteraction] = Field(default_factory=list)  # 병존/간여지동
+    # 표시 전용 — 떨어져 있고 그 오행이 천간에 없어 판정에 쓰지 않는 반합(2026-12-30).
+    # interactions 에는 들지 않으므로 판정 소비처는 이 목록을 읽지 않는다.
+    weak_interactions: list[StructuralInteraction] = Field(default_factory=list)
     stability: StabilityScores
     volatility_score: float
     gongmang: GongmangAnalysis | None = None

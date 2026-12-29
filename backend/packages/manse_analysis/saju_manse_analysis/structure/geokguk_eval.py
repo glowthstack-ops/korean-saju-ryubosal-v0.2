@@ -26,7 +26,7 @@ from saju_shared_types.structure import (
 
 # 종격 전제 점수 임계는 strength_score 가 SSOT(C1-c C안 2026-10-08: 사본 상수 제거, 판정 임계
 # 자체는 불변).
-from ..relations.hap_modes import detect_hwagi
+from ..relations.hap_modes import detect_hwagi, natal_stem_pair_gate
 from ..strength.dominant_check import dominant_kind
 from ..strength.follow_check import detect_follow
 
@@ -410,17 +410,36 @@ def month_damage(
     )
 
 
+def _far_weak_stem_combination(
+    interaction: StructuralInteraction, pillars: FourPillarsResult | None,
+) -> bool:
+    """연간–시간의 떨어져 약해진 천간합인가(`StemHapResolution.far_weakened` 와 같은 기준).
+
+    간격극으로 막힌 합은 여기 들지 않는다 — 그쪽은 이번 교정 범위가 아니라 종전대로 센다.
+    """
+    if pillars is None or set(interaction.positions) != {"year", "hour"}:
+        return False
+    _blocked, weakened = natal_stem_pair_gate(pillars, "year", "hour")
+    return weakened
+
+
 def _geoksin_combined_away(structure: StructureAnalysis) -> bool:
     """월지가 합으로 변질(합거 근사) — 월지 멤버가 confirmed 변환에 포함되거나 육합·삼합에 묶임.
 
     2026-12-29: 종전 문자열 '삼합'·'combine' 은 실제 관계 이름에 없어 육합만 잡혔다 — 완성된
     삼합(three_harmony)으로 바로잡았다. 반합·방합은 종전에도 세지 않았으므로 넣지 않는다.
+    2026-12-30(데굴님 승인): 육합은 월지에 붙은 자리(연지·일지)와의 합만 센다 — 월지–시지처럼
+    떨어진 육합은 命理約言 支合論 "皆须二字紧贴方取…间以闲字即无力" 에 따라 합거로 보지 않는다
+    (월지의 충·형을 붙은 자리만 병으로 세는 것과 같은 기준).
     """
     for t in structure.transformed_candidates:
         if t.confirmed and any("month" in str(m) for m in t.members):
             return True
     return any(
-        "month" in i.positions and i.relation_type in ("six_combination", "three_harmony")
+        "month" in i.positions and (
+            i.relation_type == "three_harmony"
+            or (i.relation_type == "six_combination" and _is_adjacent(i.positions))
+        )
         for i in structure.interactions
     )
 
@@ -464,10 +483,13 @@ def _detect_failures(
     month_clashed: bool, month_void: bool, pattern_name: str | None = None,
     structure: StructureAnalysis | None = None, day_master: Stem | None = None,
     *, month: MonthDamage | None = None, wealth_effective: float | None = None,
+    pillars: FourPillarsResult | None = None,
 ) -> list[dict]:
     """원국의 병(격을 흔드는 요인)과 구제 여부 목록.
 
     Args:
+        pillars: 원국 기둥. 주어지면 정관 합거에서 연간–시간의 떨어진 합을 뺀다(간격극으로 막힌
+            합인지 가리려면 사이 천간을 봐야 한다). None 이면 자리를 가리지 않는다.
         month: 월지 접촉 판정(`month_damage`). 주어지면 `month_clashed` 대신 이 값으로 월지의 병·
             약한 요인·참고 표지를 싣는다. None 이면 `month_clashed`(붙은 충 여부)만 본다.
         wealth_effective: 재성의 보정 세력(%). 개수 기준 재다신약이 아니어도 이 값이 30 이상이고
@@ -568,10 +590,13 @@ def _detect_failures(
     # 정관이 투출한 음간 정관격이 모두 파격으로 잡힌다. hap_modes 의 combine_self 와 같은 기준이다
     # (2026-12-08 데굴님 승인). 비견·식신처럼 일간이 아닌 글자와의 합만 합거로 본다.
     if pattern_name == "정관격" and structure is not None and day_master is not None:
+        # 연간–시간 합은 멀리 떨어져 2~3할만 듣는 합이라 합거(병)로 세지 않는다(子平眞詮
+        # "隔位太远…其为祸福得十之二三而已", 2026-12-30 데굴님 승인). 월간–시간은 그대로 센다.
         officer_combined = any(
             ten_god(day_master, Stem(m)) == TenGod.JEONGGWAN
             for i in structure.interactions
             if i.relation_type == "stem_combination" and "day" not in i.positions
+            and not _far_weak_stem_combination(i, pillars)
             for m in i.members
         )
         if officer_combined:
@@ -906,7 +931,7 @@ def evaluate_geokguk(
     failures = _detect_failures(
         counts, groups, band, _month_clashed(structure), month_void,
         cand.name, structure, Stem(pillars.day.stem),
-        month=md, wealth_effective=_wealth_effective(force, pillars),
+        month=md, wealth_effective=_wealth_effective(force, pillars), pillars=pillars,
     )
     damage_types = [f["type"] for f in failures if f["active"]]
     total_active = len(damage_types)

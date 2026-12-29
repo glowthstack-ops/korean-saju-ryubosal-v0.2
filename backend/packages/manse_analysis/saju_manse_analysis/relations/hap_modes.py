@@ -39,8 +39,12 @@ from saju_shared_types.constants import (
     ten_god,
 )
 from saju_shared_types.enums import Branch, Stem
+from saju_shared_types.pillar_gap import pillar_gap
 from saju_shared_types.pillars import FourPillarsResult
 
+# 자리 때문에 등급을 내린 원국 지지합의 메모(합 작용 줄이 이 문구로 표기를 붙인다).
+SIX_GAP_NOTE = "떨어진 육합 — 化 확정으로 올리지 않음(자리 격위)"
+WEAK_HALF_NOTE = "떨어져 있고 천간에 그 오행이 없음 — 힘 약한 반합"
 # 원국 자리 순서(인접 판정용). 운(運) 천간은 위치 무관이라 별도.
 _ORDER = ("year", "month", "day", "hour")
 # 묶임이 길(boon)/흉(harm)으로 작용하는 용기신 역할.
@@ -70,6 +74,12 @@ _BOON_WHEN_BOUND = {"기신", "구신"}
 #     (사례집에 유효 공합 2건뿐) → 근거 부족으로 **기본 OFF**, 서술은 상태 모델로 노출.
 #   gonghap_xiu_conditional: 공합 유효 판정에서 월령 '휴'를 투간+독립 지원 조건부로 인정(기본 ON,
 #     OFF=旺·相만). 비교 측정 scripts/measure_gonghap_states.py.
+#   natal_gap_tier(2026-12-30 자리 인접 점검 4단계의 같은 계열): 원국 지지합의 化 등급에 자리를
+#     반영한다 — 떨어진 육합은 confirmed 로 올리지 않고(→ conditional·묶임), 떨어져 있고 그 오행이
+#     천간에도 없는 반합은 none 으로 내린다. 구조 분석(`structure_analysis`)의 자리 조건·힘 약한
+#     반합과 같은 기준이라, 끄면 '원국 관계' 줄과 '합 작용' 줄이 서로 어긋난다. 운이 낀 합에는
+#     적용하지 않는다. 측정: 무작위 1,000명식 만세력 결과(운 점수 포함) 차이 0·사례집 180명식
+#     사건 재생 행 차이 0(줄 표기가 바뀌는 명식은 육합 89·반합 35) → **기본 ON**.
 HAP_EXPERIMENTS: dict[str, bool] = {
     "trine_third_clash": True,
     "tougan_composite": True,
@@ -77,6 +87,7 @@ HAP_EXPERIMENTS: dict[str, bool] = {
     "luck_transform_exclude_weak": False,
     "gonghap_effective_scoring": False,
     "gonghap_xiu_conditional": True,
+    "natal_gap_tier": True,
 }
 
 
@@ -152,6 +163,20 @@ class StemHapResolution:
     notes: list[str] = field(default_factory=list)
     tougan: TouganInfo = _NO_TOUGAN  # 化神 투간 근거(2026-10-25) — 판정 아님
 
+    @property
+    def far_weakened(self) -> bool:
+        """원국 연간–시간 합인가(멀리 떨어져 약해진 합).
+
+        子平眞詮 論十干合而不合 "隔位太远，如甲在年干，己在时上…其为祸福得十之二三而已". 합반·
+        합거·용신 합반 감산은 이 합을 세지 않는다(2026-12-30 데굴님 승인). 월간–시간은 일간만
+        사이에 둔 자리라 여기 들지 않는다(子平眞詮은 온전한 합, 任鐵樵 실례는 쓰지 않음 —
+        견해가 갈려 현행 '약화'를 둔다).
+        """
+        return (
+            self.weakened and not self.luck_origin
+            and set(self.positions) == {"year", "hour"}
+        )
+
 
 def _natal_stems(pillars: FourPillarsResult) -> list[tuple[str, Stem]]:
     """원국 천간을 (자리, Stem)로. 시주 없으면 3주."""
@@ -191,6 +216,28 @@ def _intervening_control(
     return False
 
 
+def natal_stem_pair_gate(
+    pillars: FourPillarsResult, pos_a: str, pos_b: str,
+) -> tuple[bool, bool]:
+    """원국 두 천간 자리의 합이 (간격극으로 막히는가, 떨어져 약해지는가).
+
+    `resolve_stem_hap` 의 B 게이트와 같은 기준이다 — 다른 판정기(구조 분석의 合化 확정, 격국의
+    정관 합거)가 같은 자리 기준을 쓰도록 꺼내 둔다. 약해짐은 기둥 차 2 이상 전부이며(월간–시간
+    포함), 월간–시간을 붙은 자리로 볼지는 부르는 쪽이 정한다.
+
+    Returns:
+        (blocked, weakened). 자리 이름이 원국 기둥이 아니거나 그 자리에 기둥이 없으면
+        (False, False).
+    """
+    natal = _natal_stems(pillars)
+    by_pos = dict(natal)
+    if pos_a not in by_pos or pos_b not in by_pos:
+        return False, False
+    blocked = _intervening_control(pos_a, pos_b, by_pos[pos_a], by_pos[pos_b], natal)
+    weakened = (not blocked) and (pillar_gap(pos_a, pos_b) or 0) >= 2
+    return blocked, weakened
+
+
 def _contend_dissolved(
     pos_target: str, pos_third: str, target: Stem, third: Stem,
     natal: list[tuple[str, Stem]],
@@ -207,7 +254,7 @@ def _contend_dissolved(
         return False
     if "day" in (pos_target, pos_third):
         return False
-    if abs(_ORDER.index(pos_target) - _ORDER.index(pos_third)) >= 2:
+    if (pillar_gap(pos_target, pos_third) or 0) >= 2:
         return True
     return _intervening_control(pos_target, pos_third, target, third, natal)
 
@@ -289,8 +336,7 @@ def resolve_stem_hap(
         block_reason = "간격극" if blocked else None
         weakened = (
             both_natal and not blocked
-            and pa in _ORDER and pb in _ORDER
-            and abs(_ORDER.index(pa) - _ORDER.index(pb)) >= 2
+            and (pillar_gap(pa, pb) or 0) >= 2  # 기둥 이름이 아니면 None → 약화 아님
         )
         # 쟁합·투합: 이 쌍(i,j) 밖의 제3 천간이 sa·sb 중 하나와 또 합하는가(위치 기준).
         # 2026-10-25(데굴님 승인, SPEC §B "둘 중 하나가 隔位면 쟁투 소멸"): 제3 천간 k 가 다투는
@@ -617,6 +663,14 @@ def _six_disturbing(a: Branch, b: Branch, all_branches: list[Branch]) -> list[st
     return list(dict.fromkeys(out))
 
 
+def _half_all_apart(present: list[tuple[str, Branch]]) -> bool:
+    """반합의 서로 다른 두 글자가 붙은 자리에 하나도 없는가(원국 자리만 본다)."""
+    for (pa, ba), (pb, bb) in combinations(present, 2):
+        if ba != bb and (pillar_gap(pa, pb) or 0) == 1:
+            return False
+    return True
+
+
 def _branch_tier(target_element_value: str, month_branch: Branch,
                  *, disturbed: bool, partial: bool) -> tuple[str, float]:
     """化神/局 오행의 월령·방해·완전성으로 化 등급과 합력 산정(지지합은 보수적)."""
@@ -683,6 +737,13 @@ def resolve_branch_hap(
         tier, strength = _branch_tier(
             target.value, month_branch, disturbed=bool(disturbing), partial=False)
         luck_origin = "luck" in (pa, pb)
+        if (
+            HAP_EXPERIMENTS["natal_gap_tier"] and tier == "confirmed"
+            and not luck_origin and (pillar_gap(pa, pb) or 0) >= 2
+        ):
+            # 떨어진 원국 육합은 化 확정으로 올리지 않는다(구조 분석의 자리 조건과 같은 기준).
+            tier, strength = "conditional", 0.8
+            notes.append(SIX_GAP_NOTE)
         affected: list[AffectedGod] = []
         direction: str | None = None
         if tier != "confirmed":  # 합반/합거 — 묶인 지지 정기 십성 길흉
@@ -748,6 +809,19 @@ def resolve_branch_hap(
             continue
         tier, strength = _branch_tier(
             element.value, month_branch, disturbed=bool(co), partial=not full)
+        trine_tougan = classify_tougan(element, (), stem_pool, present)
+        trine_notes: list[str] = []
+        if (
+            HAP_EXPERIMENTS["natal_gap_tier"] and not full
+            and all(pos != "luck" for pos, _ in present)
+            and not trine_tougan.present and _half_all_apart(present)
+        ):
+            # 떨어져 있고 그 오행이 천간에도 없는 원국 반합 — 구조 분석의 '힘 약한 반합'과 같은
+            # 기준으로 등급을 내린다(任鐵樵 "遥隔无力，须天干领出可用"). 이미 불성이면 등급·합력은
+            # 그대로 두고 메모만 붙인다.
+            if tier != "none":
+                tier, strength = "none", 0.4
+            trine_notes.append(WEAK_HALF_NOTE)
         out.append(BranchHapResolution(
             kind="three_harmony" if full else "half",
             members=tuple(dict.fromkeys(b.value for _, b in present)),
@@ -758,7 +832,7 @@ def resolve_branch_hap(
             luck_origin=any(pos == "luck" for pos, _ in present),
             co_relations=co, royal_included=royal in kinds,
             strength=round(strength if full else strength * 0.7, 4),
-            tougan=classify_tougan(element, (), stem_pool, present),
+            notes=trine_notes, tougan=trine_tougan,
         ))
 
     # ── 방합 ────────────────────────────────────────────────────

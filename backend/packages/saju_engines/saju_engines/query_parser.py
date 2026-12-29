@@ -53,6 +53,7 @@ from .marital_counsel import (
 )
 from .overseas_work import JOB_KEYS_BY_KIND, PRIMARY_EVENT, detect_overseas_work
 from .pair_cross import is_pair_feel_why_question, is_pair_structure_question
+from .stem_pair_image import is_stem_pair_question
 from .ten_god_slang import has_slang
 from .time_parser import (
     PAST_GUESS_MARK_RE,
@@ -1658,6 +1659,9 @@ def _detect_query_type(text: str, subjects_mode: SubjectMode) -> QueryType:
         # 암장 십성 질문('지장간에 숨은 재능이 뭐야?', 2026-12-29)은 본인 명식의 숨은 글자를 묻는
         # 말이다 — 용어 고정 답으로 보내지 않고 아래에서 원국 풀이(Q8)로 본다.
         and not is_amjang_question(text)
+        # 글자 물상 질문('기토탁임이 무슨 뜻이야?', 2026-12-29)도 본인 명식에 그 칸이 있는지를 함께
+        # 답해야 한다 — 용어 고정 답으로 보내지 않는다.
+        and not is_stem_pair_question(text)
     ):
         return QueryType.TERMINOLOGY_EDUCATION
     # Q13 — 감정 토로 (B13).
@@ -2459,10 +2463,12 @@ def parse_message(
             elif (
                 is_self_trait_question(piece) or _last.samjae_question
                 or is_execution_question(piece) or is_amjang_question(piece)
+                or is_stem_pair_question(piece)
             ):
                 # 실행·게으름 자기 질문(2026-12-26)도 시점·분야·사건이 없으면 원국 풀이로 본다.
                 # 암장 십성 질문(2026-12-29 — '암관이 있다는데 무슨 뜻이야?'·'암재가 뭐야?')도 같다:
                 # 원국의 숨은 글자를 묻는 말이라 기간 운세가 아니라 원국 풀이로 답한다.
+                # 글자 물상 질문(2026-12-29 — '내 사주에 기토탁임 있어?')도 원국 글자를 묻는 말이다.
                 _last.query_type = QueryType.CHART_ANALYSIS
         # '뭘 해야 하는데 몸이 안 움직여요'(2026-12-26) — '몸' 때문에 건강 분야로 갔다. 아픔·병원
         # 같은 건강 문맥 낱말이 없고 시점·사건이 없는 실행 질문이면 원국 풀이로 본다.

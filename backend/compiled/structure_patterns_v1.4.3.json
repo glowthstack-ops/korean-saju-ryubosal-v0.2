@@ -4498,7 +4498,9 @@
       "llm_usage": "explanation_tag_only",
       "llm_tag": "정화련금: 등불(丁)이 쇠(庚)를 단련하는 구조 — 세밀한 열정이 재료를 완성품으로 만드는 기운",
       "classical_note": null,
-      "aliases": []
+      "aliases": [
+        "화련진금(火鍊眞金)"
+      ]
     },
     {
       "pattern_id": "BYEONGHWA_TALGWANG",
@@ -4532,7 +4534,9 @@
       "llm_usage": "explanation_tag_only",
       "llm_tag": "병화탈광: 햇빛(丙) 아래 등불(丁)이 묻히는 구조 — 강한 경쟁자·형제 곁에서 존재감이 가려질 수 있음",
       "classical_note": null,
-      "aliases": []
+      "aliases": [
+        "항아분월(姮娥奔月)"
+      ]
     },
     {
       "pattern_id": "GAPMOK_SOTO",
@@ -5729,6 +5733,6 @@
       "aliases": []
     }
   ],
-  "compiled_at": "2026-12-24T08:44:31.140017+00:00",
+  "compiled_at": "2026-12-29T12:45:57.749657+00:00",
   "snapshot_version": "1.4.3"
 }

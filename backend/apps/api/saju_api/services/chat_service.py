@@ -306,6 +306,7 @@ from saju_engines.scene_vocab import find_on_off_claims
 from saju_engines.selection_intent import detect_selection_query
 from saju_engines.shadow_scoring import domain_to_expression_key
 from saju_engines.stage_motion import MOTION_BLOCK_DIGEST_YEARS, daewoon_motion_lines
+from saju_engines.stem_pair_image import stem_pair_ask, stem_pair_block
 from saju_engines.stem_phase import stem_phase_lines, tool_glyph_lines, touching_boundaries
 from saju_engines.structural_context import (
     AI_TOOL_DIRECTIVE,
@@ -2237,20 +2238,22 @@ def _season_fortune_block(birth: BirthInput, chart, labels: list[str]) -> list[s
     return season_fortune_lines(str(chart.pillars.month.branch), years, months)
 
 
-def _natal_luck_role_lines(birth: BirthInput, chart, labels: list[str]) -> list[str]:
-    """'원국 구조 × 운에서 온 글자' 줄(헤더 포함) — 엔진 블록 함수에 운 글자를 넘긴다.
+def _role_block_luck_ganji(
+    birth: BirthInput, chart, labels: list[str],
+) -> tuple[dict[int, str], dict[str, str]] | None:
+    """역할 블록 계열이 함께 쓰는 운 글자 — (연도 → 세운 간지, 절기월 라벨 → 월운 간지).
 
-    같은 십성이라도 명식마다 역할이 다르므로(2026-11-18 데굴님 "원국의 구조는 이러한데 운에서 이런
-    십성들이 옴으로 인해서 이런식의 결과"), 운 글자의 역할·원국 대비 위치·구조 변화를 대운 → 세운 →
-    월운 순으로 싣는다. 달 줄은 질문한 달이 상한 이하일 때만 월운 간지를 조회한다. 서술 전용.
+    '원국 구조 × 운에서 온 글자' 블록과 운 층 사이의 천간 극 블록이 같은 글자를 읽도록 한 곳에서
+    모은다. 달은 질문한 달이 상한(`ROLE_BLOCK_MAX_MONTHS`) 이하일 때만 월운 간지를 조회한다.
+
+    Returns:
+        운 표가 없으면 None.
     """
-    from saju_engines.luck_structure_tags import ROLE_BLOCK_MAX_MONTHS, natal_luck_role_lines
-    from saju_engines.pattern_transit import daewoon_ganji_by_year
-    from saju_engines.structure_patterns import detect_structure_patterns
+    from saju_engines.luck_structure_tags import ROLE_BLOCK_MAX_MONTHS
 
     lc = chart.luck_cycles
     if lc is None:
-        return []
+        return None
     sewoon = {
         int(p.label[:4]): p.ganji
         for d in lc.daewoon_table for p in (getattr(d, "sewoon", None) or [])
@@ -2261,7 +2264,47 @@ def _natal_luck_role_lines(birth: BirthInput, chart, labels: list[str]) -> list[
     if 0 < len(month_labels) <= ROLE_BLOCK_MAX_MONTHS:
         for y in sorted({int(lb[:4]) - (1 if lb[5:7] == "01" else 0) for lb in month_labels}):
             month_ganji.update({m.label[:7]: m.ganji for m in luck_months(birth, y)})
+    return sewoon, month_ganji
+
+
+def _natal_luck_role_lines(birth: BirthInput, chart, labels: list[str]) -> list[str]:
+    """'원국 구조 × 운에서 온 글자' 줄(헤더 포함) — 엔진 블록 함수에 운 글자를 넘긴다.
+
+    같은 십성이라도 명식마다 역할이 다르므로(2026-11-18 데굴님 "원국의 구조는 이러한데 운에서 이런
+    십성들이 옴으로 인해서 이런식의 결과"), 운 글자의 역할·원국 대비 위치·구조 변화를 대운 → 세운 →
+    월운 순으로 싣는다. 달 줄은 질문한 달이 상한 이하일 때만 월운 간지를 조회한다. 서술 전용.
+    """
+    from saju_engines.luck_structure_tags import natal_luck_role_lines
+    from saju_engines.pattern_transit import daewoon_ganji_by_year
+    from saju_engines.structure_patterns import detect_structure_patterns
+
+    ganji = _role_block_luck_ganji(birth, chart, labels)
+    if ganji is None:
+        return []
+    sewoon, month_ganji = ganji
     return natal_luck_role_lines(
+        chart, detect_structure_patterns(chart),
+        daewoon_by_year=daewoon_ganji_by_year(chart), sewoon_by_year=sewoon,
+        month_ganji=month_ganji, labels=labels,
+    )
+
+
+def _luck_layer_stem_control_lines(birth: BirthInput, chart, labels: list[str]) -> list[str]:
+    """운 층 사이의 천간 극 줄(헤더 포함) — 대운·세운·월운 천간이 서로 극하는 관계(2026-12-29).
+
+    극을 받는 글자가 이 명식에서 맡은 역할로 그 해·그 달의 방향 문장을 붙인다(문헌 근거
+    doc/v2_2/LUCK_LAYER_LITERATURE_20261229.md §3-2). '원국 구조 × 운' 블록과 같은 운 글자·같은
+    상한을 쓴다. 서술 전용 — 점수·사건 선별 불변.
+    """
+    from saju_engines.luck_layer_stem_control import luck_layer_stem_control_lines
+    from saju_engines.pattern_transit import daewoon_ganji_by_year
+    from saju_engines.structure_patterns import detect_structure_patterns
+
+    ganji = _role_block_luck_ganji(birth, chart, labels)
+    if ganji is None:
+        return []
+    sewoon, month_ganji = ganji
+    return luck_layer_stem_control_lines(
         chart, detect_structure_patterns(chart),
         daewoon_by_year=daewoon_ganji_by_year(chart), sewoon_by_year=sewoon,
         month_ganji=month_ganji, labels=labels,
@@ -2384,8 +2427,56 @@ def _execution_years(time_range: object) -> list[int] | None:
     return list(range(int(start[:4]), int(end[:4]) + 1))
 
 
+def _stem_pair_luck_lines(
+    birth: BirthInput, chart, labels: list[str], question: str,
+    domain: str | None, event_key: str | None,
+) -> list[str]:
+    """글자 물상의 운 적용 줄(헤더 포함) — 기간의 운 글자가 일간과 만나 서는 그림(2026-12-29).
+
+    데굴님 "운에 의해서 강화되고 해소되는 것도 반영되는거지?" — 운 천간·운 지지의 본기가 일간과
+    만나 서는 칸과, 원국 칸이 운 글자와 합·충으로 묶이는 변화를 대운 → 세운 → 월운 순으로 싣는다.
+    글자 물상을 물은 질문과 종합 영역 질문에는 전체 칸, 주제 질문에는 그 주제 십성의 칸만(원국
+    블록과 같은 주제 표, 관계 영역 = 성별의 배우자성 군). 달 줄은 질문한 달이 상한 이하일 때만
+    월운 간지를 조회한다. 서술 전용.
+    """
+    from saju_engines.luck_structure_tags import ROLE_BLOCK_MAX_MONTHS
+    from saju_engines.pattern_transit import daewoon_ganji_by_year
+    from saju_engines.stem_pair_image import stem_pair_luck_lines
+    from saju_engines.ten_god_element import topic_groups
+
+    lc = chart.luck_cycles
+    if lc is None:
+        return []
+    groups: tuple[str, ...] | None = None
+    if stem_pair_ask(question) is None and domain not in (None, Domain.GENERAL.value):
+        if domain == Domain.RELATIONSHIP.value:
+            spouse = {"male": "재성", "female": "관성"}.get(
+                str((chart.input_summary or {}).get("gender") or "")
+            )
+            groups = (spouse,) if spouse else None
+        else:
+            groups = topic_groups(domain, event_key)
+        if not groups:
+            return []  # 주제 십성이 정해지지 않는 분야(건강·이사 등)에는 싣지 않는다
+    sewoon = {
+        int(p.label[:4]): p.ganji
+        for d in lc.daewoon_table for p in (getattr(d, "sewoon", None) or [])
+        if p.label[:4].isdigit()
+    }
+    month_labels = sorted({lb for lb in labels if len(lb) == 7})
+    month_ganji: dict[str, str] = {}
+    if 0 < len(month_labels) <= ROLE_BLOCK_MAX_MONTHS:
+        for y in sorted({int(lb[:4]) - (1 if lb[5:7] == "01" else 0) for lb in month_labels}):
+            month_ganji.update({m.label[:7]: m.ganji for m in luck_months(birth, y)})
+    return stem_pair_luck_lines(
+        chart, daewoon_by_year=daewoon_ganji_by_year(chart), sewoon_by_year=sewoon,
+        month_ganji=month_ganji, labels=labels, groups=groups,
+    )
+
+
 def _window_structure_block(
-    birth: BirthInput, overview, question: str, time_range=None, today: date | None = None
+    birth: BirthInput, overview, question: str, time_range=None, today: date | None = None,
+    *, domain: str | None = None, event_key: str | None = None,
 ) -> str | None:
     """기간 질문에 싣는 '운에서 서는 구조'·'창고(입고·개고)'(+ 신살을 물으면 운 신살) 블록.
 
@@ -2405,6 +2496,8 @@ def _window_structure_block(
         time_range: 질문의 시점 범위(`TimeRange`). 여러 해에 걸치면 그 해들을 세운 줄로 싣는다 —
             여러 해 질문도 요약 표는 앞 12~13개월만 월 단위라, 표의 행만 보면 뒤 해가 빠진다.
         today: 기준일 — 시점이 없는 질문의 창고 블록이 올해를 보는 데 쓴다.
+        domain: 질문 영역 값 — 글자 물상의 운 적용 줄이 주제 십성의 칸만 고르는 데 쓴다.
+        event_key: 의도 사건 키(사업 사건이면 재성·식상 칸).
 
     Returns:
         블록 문자열. 실을 내용이 없거나 시주 미상·산출 불가면 None. 달·해가 상한(12)을 넘으면
@@ -2464,7 +2557,9 @@ def _window_structure_block(
             "부담이 되는 변화(예: 재다신약 강화)도 같은 비중으로 다룰 것. 층의 크기를 지킬 것 — "
             "대운 줄이 가장 큰 배경 흐름이다. 여러 해를 볼 때는 먼저 대운의 구조 상태로 큰 흐름을 "
             "밝히고, 세운은 그 배경 위에서 해마다 달라지는 점으로, 월운은 그 해 안의 짧은 변화로 "
-            "서술한다. 기간 안에서 대운이 바뀌면 그 해를 배경이 바뀌는 지점으로 짚을 것.",
+            "서술한다. 기간 안에서 대운이 바뀌면 그 해를 배경이 바뀌는 지점으로 짚을 것. 세운·월운 "
+            "줄의 '발동'·'차단'은 그 해·그 달에만 나타나는 작동이다 — 그 줄을 두고 명식의 구조가 "
+            "새로 섰다거나 없어졌다고 말하지 말 것.",
             *lines,
         ]
     # 창고(입고·개고) — 원국 창고 상태 + 이 기간의 개고·입고(2026-11-13 데굴님 승인).
@@ -2473,6 +2568,23 @@ def _window_structure_block(
     # 질문에 올해를 끌어와 원국 풀이에 운 얘기를 섞지 않는다.
     if period_v2_config.NATAL_LUCK_ROLE_BLOCK_ENABLED and (windowed or start):
         out += _natal_luck_role_lines(birth, chart, labels)
+    # 대운이 원국과 이루는 충·형(2026-12-29) — 기간 층(연·월·일)의 관계 블록에는 대운 글자가 원국
+    # 글자와만 이루는 충·형·삼형 완성이 없다. 그 대운 10년의 배경으로 따로 싣는다(시점이 있는 질문).
+    if period_v2_config.DAEWOON_NATAL_RELATION_BLOCK_ENABLED and (windowed or start):
+        from saju_engines.daewoon_natal_relations import daewoon_natal_relation_lines
+        from saju_engines.pattern_transit import daewoon_ganji_by_year
+
+        out += daewoon_natal_relation_lines(
+            chart, daewoon_by_year=daewoon_ganji_by_year(chart), labels=labels,
+        )
+    # 운 층 사이의 천간 극(2026-12-29) — 대운과 세운, 세운·대운과 월운의 천간이 서로 극하는 관계와
+    # 극을 받는 글자의 역할로 본 방향. 운끼리의 합·충은 다른 블록에 있고 천간 극만 여기 싣는다.
+    if period_v2_config.LUCK_LAYER_STEM_CONTROL_BLOCK_ENABLED and (windowed or start):
+        out += _luck_layer_stem_control_lines(birth, chart, labels)
+    # 글자 물상의 운 적용(2026-12-29) — 시점이 있는 질문에만. 대운 글자는 그 10년 동안 원국 글자처럼
+    # 함께 서는 판, 세운·월운 글자는 그 판 위에서 스치는 그림으로 층을 나눠 싣는다.
+    if period_v2_config.STEM_PAIR_IMAGE_LAYER_ENABLED and (windowed or start):
+        out += _stem_pair_luck_lines(birth, chart, labels, question, domain, event_key)
     # 계절로 보는 길흉 구간(2026-11-18 데굴님 제공 규칙) — 시점이 있는 질문에만, 참고 줄.
     if period_v2_config.SEASON_FORTUNE_LINE_ENABLED and (windowed or start):
         out += _season_fortune_block(birth, chart, labels)
@@ -7511,7 +7623,12 @@ def chat(
     # 규칙이 domain을 못 정한(general) 질문만 임베딩 분류기로 보강(rules-first 보조 — 절대원칙 1·9).
     # 암장 십성을 물은 원국 질문(문자열 표지, 2026-12-29)은 보강하지 않는다 — '암인이 있어?'가 '암'
     # 때문에 건강 분야로 옮겨져 건강 운세로 답해졌다(dry-run 실측).
-    if not (intent.query_type is QueryType.CHART_ANALYSIS and amjang_ask(question) is not None):
+    # 글자 물상을 물은 원국 질문('내 사주에 기토탁임 있어?', 2026-12-29)도 같다 — 원국 글자를 묻는
+    # 말이라 분야를 옮기지 않는다.
+    if not (
+        intent.query_type is QueryType.CHART_ANALYSIS
+        and (amjang_ask(question) is not None or stem_pair_ask(question) is not None)
+    ):
         intent = _augment_domain_by_similarity(intent, question)
     # 규칙이 시점을 못 잡은 경우만 임베딩 시점 분류기로 보강(rules-first, 결정론 날짜 합성).
     intent = _augment_time_by_similarity(intent, question, today, luck_month)
@@ -9703,6 +9820,31 @@ def chat(
             "amjang_ten_god domain=%s asked=%s all=%s lines=%d thread=%s",
             intent.domain.value, _aj_ask is not None, _aj_all, len(_aj_lines), thread_id,
         )
+    # 글자 물상 층(2026-12-29 데굴님 "천간 글자 쌍 물상부터 진행해, 지지 본기까지 봐야해") — 일간이
+    # 원국의 다른 글자(연·월·시 천간, 네 지지의 본기)와 만나 이루는 그림의 이름(기토탁임·독산고목 등
+    # 100칸). 주제 질문에는 그 주제 십성의 칸만(암장 십성 층과 같은 주제 표), 종합 영역의 성향
+    # 질문과 글자 물상을 물은 질문(이름·'물상' 문자열 표지)에는 전체 칸을 싣는다. 물은 이름이 이
+    # 명식에 없으면 낱말 뜻 줄을 싣는다(없다는 사실이 답이다). 운에서 드는 칸은 이 블록이 아니라
+    # 기간 질문의 운 구조 블록에 층별로 실린다. 서술 전용(점수·판정 불변).
+    if result is not None and period_v2_config.STEM_PAIR_IMAGE_LAYER_ENABLED:
+        _sp_ask = stem_pair_ask(question)
+        _sp_all = intent.domain is Domain.GENERAL and (
+            is_self_portrait_question(question) or is_self_trait_question(question)
+        )
+        _sp_lines = (
+            []
+            if non_romantic_frame and _sp_ask is None
+            else stem_pair_block(
+                result, intent.domain.value,
+                event_key=intent.event_key.value if intent.event_key is not None else None,
+                all_groups=_sp_all, ask=_sp_ask,
+            )
+        )
+        trailing.extend(_sp_lines)
+        _logger.info(
+            "stem_pair_image domain=%s asked=%s all=%s lines=%d thread=%s",
+            intent.domain.value, _sp_ask is not None, _sp_all, len(_sp_lines), thread_id,
+        )
     # 실행 흐름 층(2026-12-26 새해 목표·게으름 강의 원고 대조) — 일을 시작하고 이어 가고 맺는 속도에
     # 닿는 원국 구조 두 칸(편인이 힘을 쥠 / 식신이 용·희신 천간을 묶음). 게으름·실행력을 직접 물은
     # 질문(문자열 표지 — 종합·직업·학업 영역)에는 두 칸이 없어도 '해당 없음' 줄과 지금 운 줄(현재
@@ -10332,7 +10474,9 @@ def chat(
     # 여러 달 기간 질문 — 운에서 서는 구조(와, 신살을 물으면 그 달의 운 신살)를 싣는다(2026-11-13).
     if not plan.per_subject:
         _win_block = _window_structure_block(
-            birth, payload.monthly_overview, question, intent.time_range, today
+            birth, payload.monthly_overview, question, intent.time_range, today,
+            domain=intent.domain.value,
+            event_key=intent.event_key.value if intent.event_key is not None else None,
         )
         if _win_block:
             trailing.append(_win_block)

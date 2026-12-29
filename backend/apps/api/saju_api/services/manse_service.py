@@ -37,6 +37,7 @@ from saju_engines.pattern_transit import (
     pattern_change_lines,
 )
 from saju_engines.samjae_quality import enrich_samjae_quality
+from saju_engines.stem_pair_image import stem_pair_display, stem_pair_timeline_rows
 from saju_engines.structure_patterns import (
     detect_structure_patterns,
     select_manse_display_patterns,
@@ -688,6 +689,9 @@ def _calculate(birth: BirthInput) -> ManseV2Result:
     # 암장 십성(2026-12-29) — 십성군이 천간·지지 본기에 없고 지장간 중기·여기에만 있는 경우의
     # 이름·자리·뜻. 만세력 화면 노출용이며 점수·용신·이벤트에 관여하지 않는다(시주 미상 = 빈 목록).
     result.amjang_ten_gods = amjang_display(result)
+    # 글자 물상(2026-12-29) — 일간이 연·월·시 천간과 네 지지의 본기를 만나 이루는 그림의 이름
+    # (십간론 100칸). 만세력 화면 노출용이며 점수·용신·이벤트에 관여하지 않는다.
+    result.stem_pair_images = stem_pair_display(result)
     # F8-P1 — 세운 카드 '구조 변화'(원국+대운+세운 스택). 시주 미상이면 빈 목록(정책).
     _enrich_year_pattern_changes(result, detected)
     if result.luck_cycles is not None and result.luck_cycles.monthly_luck:
@@ -1051,12 +1055,17 @@ def pattern_timeline(
         luck_months(birth, year) if include_months and result.pillars.hour is not None else []
     )
     natal = detect_structure_patterns(result)
-    return build_pattern_timeline(
-        result, natal, year=year,
-        daewoon_ganji=daewoon_ganji_by_year(result).get(year),
-        year_ganji=_year_ganji_for(result, year),
-        months=[(m.label, m.stem, m.branch) for m in months],
+    month_rows = [(m.label, m.stem, m.branch) for m in months]
+    dw_ganji = daewoon_ganji_by_year(result).get(year)
+    yr_ganji = _year_ganji_for(result, year)
+    tl = build_pattern_timeline(
+        result, natal, year=year, daewoon_ganji=dw_ganji, year_ganji=yr_ganji, months=month_rows,
     )
+    # 글자 물상의 같은 해 흐름(2026-12-29) — 일간이 운 글자와 만나 서는 칸·원국 칸의 묶임.
+    tl.stem_pair_rows = stem_pair_timeline_rows(
+        result, daewoon_ganji=dw_ganji, year_ganji=yr_ganji, months=month_rows,
+    )
+    return tl
 
 
 def luck_days(birth: BirthInput, year: int, month: int) -> list[LuckPillar]:

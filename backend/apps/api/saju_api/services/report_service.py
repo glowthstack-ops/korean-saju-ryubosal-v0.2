@@ -146,6 +146,7 @@ from saju_engines.palace_relationship_network import (
     analyze_palace_network,
     palace_network_lines,
 )
+from saju_engines.pattern_leg_position import LEG_POSITION_RULE
 from saju_engines.preparation_context import build_preparation_context
 from saju_engines.profile_engine import (
     living_room_facing_from,
@@ -202,6 +203,7 @@ from saju_engines.sinsal_direction import (
     profile_from_result,
 )
 from saju_engines.stage_motion import MOTION_BLOCK_DECADE_YEARS, daewoon_motion_lines
+from saju_engines.stem_pair_image import stem_pair_block, stem_pair_luck_lines
 from saju_engines.stem_phase import (
     stem_phase_entry_line,
     stem_phase_lines,
@@ -611,11 +613,32 @@ def _append_natal_luck_role(lines: list[str], data: _ReportData, labels: list[st
         block = data.natal_luck_role_lines(labels)
         if block:
             lines += ["", *block]
+    # 대운이 원국과 이루는 충·형(2026-12-29) — 기간 층의 관계 블록에 없는 대운–원국 충·형·삼형
+    # 완성을 그 대운 10년의 배경으로 싣는다. 섹션당 한 번.
+    if not any(ln.startswith(_DAEWOON_NATAL_RELATION_HEADER) for ln in lines):
+        dw_block = data.daewoon_natal_relation_lines(labels)
+        if dw_block:
+            lines += ["", *dw_block]
+    # 운 층 사이의 천간 극(2026-12-29) — 대운과 세운, 세운·대운과 월운의 천간이 서로 극하는 관계와
+    # 극을 받는 글자의 역할로 본 방향. 섹션당 한 번.
+    if not any(ln.startswith(_LUCK_LAYER_STEM_CONTROL_HEADER) for ln in lines):
+        sc_block = data.luck_layer_stem_control_lines(labels)
+        if sc_block:
+            lines += ["", *sc_block]
+    # 글자 물상의 운 적용(2026-12-29) — 같은 기간의 운 글자가 일간과 만나 서는 그림과 원국 칸의
+    # 묶임을 같은 층 순서(대운 → 세운 → 월운)로 싣는다. 섹션당 한 번.
+    if not any(ln.startswith(_STEM_PAIR_LUCK_HEADER) for ln in lines):
+        sp_block = data.stem_pair_luck_lines(labels)
+        if sp_block:
+            lines += ["", *sp_block]
     _append_stage_motion(lines, data, labels)
     _append_season_fortune(lines, data, labels)
 
 
 _STAGE_MOTION_HEADER = "[대운 활동 방향"
+_STEM_PAIR_LUCK_HEADER = "[글자 물상 — 운에서 드는 글자"
+_DAEWOON_NATAL_RELATION_HEADER = "[대운이 원국과 이루는 충·형"
+_LUCK_LAYER_STEM_CONTROL_HEADER = "[위 층 운과 아래 층 운 사이 — 천간의 극"
 
 
 def _append_stage_motion(lines: list[str], data: _ReportData, labels: list[str]) -> None:
@@ -2035,6 +2058,86 @@ class _ReportData:
             month_ganji=month_ganji, labels=sorted(set(labels)), max_years=max_years,
         )
 
+    def luck_layer_stem_control_lines(
+        self, labels: list[str], *, max_years: int | None = None,
+    ) -> list[str]:
+        """운 층 사이의 천간 극 줄(헤더 포함) — 채팅 기간 블록과 같은 엔진 함수(2026-12-29).
+
+        대운과 세운, 세운·대운과 월운의 천간이 서로 극하는 관계를 골라 극을 받는 글자의 역할로
+        방향 문장을 붙인다(doc/v2_2/LUCK_LAYER_LITERATURE_20261229.md §3-2). '원국 구조 × 운' 블록과
+        같은 운 글자·같은 상한이다. 플래그 OFF·시주 미상·용신 미정·라벨 없음·실을 관계 없음이면
+        빈 목록. 서술 전용(점수·판정 불변). `max_years` 는 세운 줄 상한 덮어쓰기(대운별 페이지
+        전용).
+        """
+        from saju_engines.luck_layer_stem_control import luck_layer_stem_control_lines
+        from saju_engines.pattern_transit import daewoon_ganji_by_year
+
+        lc = self.result.luck_cycles
+        if (
+            not period_v2_config.LUCK_LAYER_STEM_CONTROL_BLOCK_ENABLED
+            or lc is None or not labels
+        ):
+            return []
+        sewoon = {
+            int(p.label[:4]): p.ganji
+            for d in lc.daewoon_table for p in (getattr(d, "sewoon", None) or [])
+            if p.label[:4].isdigit()
+        }
+        month_ganji = {
+            lb: g for lb, g in self._ganji_by_label.items() if len(lb) == 7 and len(g) == 2
+        }
+        return luck_layer_stem_control_lines(
+            self.result, self.detected_patterns,
+            daewoon_by_year=daewoon_ganji_by_year(self.result), sewoon_by_year=sewoon,
+            month_ganji=month_ganji, labels=sorted(set(labels)), max_years=max_years,
+        )
+
+    def daewoon_natal_relation_lines(self, labels: list[str]) -> list[str]:
+        """대운이 원국과 이루는 충·형 줄(헤더 포함) — 채팅 기간 블록과 같은 엔진 함수(2026-12-29).
+
+        기간 층(연·월)의 관계 블록에는 대운 글자가 원국 글자와만 이루는 충·형·삼형 완성이 없어,
+        섹션 후보 기간이 걸친 대운마다 '그 대운 10년의 배경' 줄로 싣는다. 플래그 OFF·라벨 없음·
+        실을 관계 없음이면 빈 목록. 서술 전용(점수·판정 불변).
+        """
+        from saju_engines.daewoon_natal_relations import daewoon_natal_relation_lines
+        from saju_engines.pattern_transit import daewoon_ganji_by_year
+
+        if not period_v2_config.DAEWOON_NATAL_RELATION_BLOCK_ENABLED or not labels:
+            return []
+        return daewoon_natal_relation_lines(
+            self.result, daewoon_by_year=daewoon_ganji_by_year(self.result),
+            labels=sorted(set(labels)),
+        )
+
+    def stem_pair_luck_lines(
+        self, labels: list[str], *, max_years: int | None = None,
+    ) -> list[str]:
+        """글자 물상의 운 적용 줄(헤더 포함) — 채팅 기간 블록과 같은 엔진 함수(2026-12-29).
+
+        섹션 후보 기간의 운 글자(운 천간·운 지지의 본기)가 일간과 만나 서는 칸과, 원국 칸이 운
+        글자와 합·충으로 묶이는 변화를 대운 → 세운 → 월운 순으로 싣는다('원국 구조 × 운에서 온
+        글자' 블록과 같은 라벨·상한 규칙). 플래그 OFF·시주 미상·라벨 없음이면 빈 목록. `max_years`
+        는 세운 줄 상한 덮어쓰기(0 = 대운 줄만 — 대운별 페이지 전용). 서술 전용(점수·판정 불변).
+        """
+        from saju_engines.pattern_transit import daewoon_ganji_by_year
+
+        lc = self.result.luck_cycles
+        if not period_v2_config.STEM_PAIR_IMAGE_LAYER_ENABLED or lc is None or not labels:
+            return []
+        sewoon = {
+            int(p.label[:4]): p.ganji
+            for d in lc.daewoon_table for p in (getattr(d, "sewoon", None) or [])
+            if p.label[:4].isdigit()
+        }
+        month_ganji = {
+            lb: g for lb, g in self._ganji_by_label.items() if len(lb) == 7 and len(g) == 2
+        }
+        return stem_pair_luck_lines(
+            self.result, daewoon_by_year=daewoon_ganji_by_year(self.result),
+            sewoon_by_year=sewoon, month_ganji=month_ganji, labels=sorted(set(labels)),
+            max_years=max_years,
+        )
+
     def axis_lens_lines(self, labels: list[str], lens_key: str) -> list[str]:
         """축 글자 도래 블록 — 채팅 말미와 같은 엔진 함수(2026-11-20 영상 스크립트 대조).
 
@@ -2107,6 +2210,20 @@ class _ReportData:
         if not period_v2_config.AMJANG_TEN_GOD_LAYER_ENABLED:
             return []
         return amjang_block(self.result, domain, groups=groups)
+
+    def stem_pair_lines(
+        self, domain: str | None, *, groups: tuple[str, ...] | None = None,
+    ) -> list[str]:
+        """글자 물상 블록 — 채팅 말미와 같은 엔진 함수(2026-12-29 십간론 100칸).
+
+        일간이 원국의 다른 글자(연·월·시 천간, 네 지지의 본기)와 만나 이루는 그림의 이름 가운데
+        섹션 주제 십성의 칸만 싣는다(암장 십성 층과 같은 주제 표). 원국 글자만 보므로 성향 섹션에만
+        쓴다. groups 를 주면 주제 군을 그 군들로 정한다(총운 F-06c). 플래그 OFF·해당 칸 없음이면 빈
+        목록. 서술 전용(점수·판정 불변).
+        """
+        if not period_v2_config.STEM_PAIR_IMAGE_LAYER_ENABLED:
+            return []
+        return stem_pair_block(self.result, domain, groups=groups)
 
     def marriage_decision_lines(
         self, cands: list[EventCandidate], *, years: list[int] | None = None, full: bool = True,
@@ -3593,7 +3710,22 @@ class _ReportData:
         by_year = daewoon_ganji_by_year(self.result)
         labels = [str(y) for y in range(y0, y1 + 1) if by_year.get(y) == ganji]
         block = self.natal_luck_role_lines(labels, max_years=ROLE_BLOCK_DECADE_YEARS)
-        return ["", *block] if block else []
+        # 글자 물상의 운 적용(2026-12-29) — 대운별 페이지에는 대운 줄만 싣는다. 대운 글자는 그
+        # 10년 동안 원국 글자처럼 함께 서는 판이고, 세운 글자는 해마다 스치는 그림이라 10해를 다
+        # 실으면 페이지의 큰 줄기를 가린다.
+        sp_block = self.stem_pair_luck_lines(labels, max_years=0)
+        out: list[str] = ["", *block] if block else []
+        # 대운이 원국과 이루는 충·형(2026-12-29) — 이 대운 10년의 배경.
+        dw_block = self.daewoon_natal_relation_lines(labels)
+        if dw_block:
+            out += ["", *dw_block]
+        # 운 층 사이의 천간 극(2026-12-29) — 이 대운의 천간과 그 10년 세운 천간 사이.
+        sc_block = self.luck_layer_stem_control_lines(labels, max_years=ROLE_BLOCK_DECADE_YEARS)
+        if sc_block:
+            out += ["", *sc_block]
+        if sp_block:
+            out += ["", *sp_block]
+        return out
 
     def decade_structure_lines(self, y0: int, y1: int, ganji: str) -> list[str]:
         """[이 대운의 구조 상태] — 대운별 페이지(F-14-D*)의 대운 층·세운 층 구조 줄(2026-11-13).
@@ -4053,6 +4185,8 @@ class _ReportData:
                 "(엔진 판정, 기간 한정 작동). 구조 작동의 변화이지 길흉이 아니다 — "
                 "재물운 상승·하락으로 번역하지 말 것. 층의 크기를 지킬 것 — 대운 줄이 가장 큰 배경 "
                 "흐름이고, 세운은 그 위에서 해마다 달라지는 점, 달 줄은 그 해 안의 짧은 변화다. "
+                "세운·달 줄의 '발동'·'차단'은 그 해·그 달에만 나타나는 작동이다 — 그 줄을 두고 "
+                "명식의 구조가 새로 섰다거나 없어졌다고 말하지 말 것. "
                 "도움이 되는 변화만 고르지 말고 부담이 되는 변화도 함께 다룰 것]"
             )
             lines += backdrop_lines
@@ -5253,6 +5387,10 @@ def build_section_context(
                 *[p.llm_line for p in _patterns],  # 별칭 병기(F6)
                 _STRUCTURE_PATTERN_INSTRUCTION,
             ]
+            # 구조 줄의 '[자리: …]' 표기를 읽는 법(2026-12-29 인접 점검 3단계) — 실린 패턴에 자리
+            # 표기가 없으면 미주입(기존 섹션 프롬프트 byte 불변).
+            if any(p.position_note for p in _patterns):
+                lines.append(LEG_POSITION_RULE)
             # 사슬 구조의 '[이 명식: 金 식상 → 水 재성 — …]' 표기를 읽는 법(2026-12-24) — 실린
             # 패턴에 사슬 표기가 없으면 미주입(기존 섹션 프롬프트 byte 불변).
             _chain_legend = chain_note_legend(_patterns)
@@ -5281,6 +5419,11 @@ def build_section_context(
         _aj_natal = data.amjang_lines(spec.topic)
         if _aj_natal:
             lines += ["", *_aj_natal]
+        # 글자 물상 층(2026-12-29) — 일간이 같은 주제 십성의 글자를 만나 이루는 그림의 이름.
+        # 해당 칸이 없으면 미주입.
+        _sp_natal = data.stem_pair_lines(spec.topic)
+        if _sp_natal:
+            lines += ["", *_sp_natal]
     # 총운 F-06c(적성·일하는 방식·재물 그릇, 원국 전용 — 2026-12-24 데굴님 "총운 F-06c에도 일하는
     # 방식 블록을 넣고") — 섹션이 직업과 재물을 함께 다루므로 관성·식상·재성 세 군의 원국 줄을 한
     # 블록으로 싣는다. 총운은 주제(spec.topic)가 없어 위 분기를 타지 않는다.
@@ -5300,12 +5443,20 @@ def build_section_context(
         _aj_full = data.amjang_lines(None, groups=_ELEMENT_MODE_FULL_SECTION_GROUPS[sid])
         if _aj_full:
             lines += ["", *_aj_full]
+        # 글자 물상 층(2026-12-29) — 같은 세 군의 글자를 일간이 만나 이루는 그림의 이름.
+        _sp_full = data.stem_pair_lines(None, groups=_ELEMENT_MODE_FULL_SECTION_GROUPS[sid])
+        if _sp_full:
+            lines += ["", *_sp_full]
     # 암장 십성 층의 배우자 줄(2026-12-29 데굴님 결정 "숨겨진 애인, 비밀 연애라고 직접 서술") —
     # 본인의 관계 성향을 말하는 섹션에만(남성 암재·여성 암관). 비연애 궁합에는 싣지 않는다.
     if sid in _AMJANG_PARTNER_SECTIONS and not data.non_romantic_pair:
         _aj_partner = data.amjang_lines("relationship")
         if _aj_partner:
             lines += ["", *_aj_partner]
+        # 글자 물상 층(2026-12-29) — 일간이 배우자성 글자를 만나 이루는 그림의 이름.
+        _sp_partner = data.stem_pair_lines("relationship")
+        if _sp_partner:
+            lines += ["", *_sp_partner]
     # 실행 흐름 층(2026-12-26) — 성향 섹션(총운 F-06 성격·취향·행동 패턴, 직업 테마 J-02 일에 대한
     # 태도, 학업 테마 C-02 명식 속 주제 구조)에 일의 속도에 닿는 원국 구조를 싣는다. 성립한 칸이
     # 없으면 미주입(기존 섹션 프롬프트 byte 불변).

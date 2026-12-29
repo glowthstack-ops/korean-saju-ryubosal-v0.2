@@ -49,6 +49,7 @@ from saju_shared_types.llm_input import (
 )
 from saju_shared_types.manse_result import ManseV2Result
 from saju_shared_types.palace_scope import palace_column
+from saju_shared_types.pillar_gap import GAP_LABEL_KO, gap_label_ko, relation_gap
 from saju_shared_types.twelve_sinsal import TWELVE_SINSAL_POSITIONAL
 
 from . import period_v2_config
@@ -963,6 +964,57 @@ _PILLAR_PALACE_LABEL: dict[str, str] = {
 }
 
 
+#: 원국 관계 줄의 거리 표기를 읽는 법(2026-12-29 인접 점검 2단계) — 표기가 실린 프롬프트에만 붙는다.
+#: 근거: 任鐵樵 "紧冲为克，遥冲为动"(붙은 충은 깨고 떨어진 충은 움직인다), 子平眞詮 "隔位太远…
+#: 得十之二三"(멀리 떨어진 합은 2~3할). 판정·점수는 바꾸지 않는 서술 지시다.
+RELATION_GAP_RULE = (
+    "원국 관계 줄의 [한 칸 건넘]·[멀리 떨어짐]은 두 글자가 붙어 있지 않다는 표기다(엔진 판정) — "
+    "붙은 관계보다 가볍게 서술한다. 떨어진 충은 부딪쳐 깨지는 것으로 말하지 않고 흔들려 움직이는 "
+    "정도로, 떨어진 합은 묶는 힘이 느슨한 것으로 말한다. 표기가 없는 줄에는 거리 이야기를 덧붙이지 "
+    "말 것."
+)
+_GAP_RANK: dict[str, int] = {"adjacent": 0, "skip": 1, "far": 2}
+# 판정에 쓰지 않는 반합(떨어져 있고 그 오행이 천간에 없음, 2026-12-30)의 표기와 읽는 법.
+WEAK_HALF_MARK = "[힘 약함]"
+WEAK_HALF_RULE = (
+    f"원국 관계 줄의 {WEAK_HALF_MARK}은 두 글자가 떨어져 있고 그 오행이 천간에도 없어 엔진이 "
+    "합의 작용으로 세지 않은 반합이다 — 그 오행의 세력을 이룬다거나 충을 풀어 준다고 "
+    "서술하지 말고, 두 글자가 같은 쪽을 본다는 정도까지만 말한다."
+)
+
+
+def relation_gap_mark(kind: str | None) -> str:
+    """원국 관계 줄 끝의 거리 표기 — " [한 칸 건넘]" 꼴. 붙은 관계·등급 없음·꺼짐은 빈 문자열."""
+    if not period_v2_config.RELATION_GAP_MARK_ENABLED:
+        return ""
+    label = gap_label_ko(kind)
+    return f" [{label}]" if label else ""
+
+
+def has_relation_gap_mark(lines: list[str]) -> bool:
+    """원국 관계 줄에 거리 표기가 하나라도 실렸는가(사용 규칙 줄을 붙일지 정한다)."""
+    return any(f"[{label}]" in ln for ln in lines for label in GAP_LABEL_KO.values())
+
+
+def _stem_clash_gap(result: ManseV2Result, stems: list[str]) -> str | None:
+    """원국 천간충 한 쌍의 거리 등급 — 같은 글자 쌍이 여러 자리에 있으면 가장 가까운 것."""
+    pillars = result.pillars
+    if pillars is None or len(stems) != 2:
+        return None
+    spots = [
+        (name, str(getattr(pillars, name).stem))
+        for name in ("year", "month", "day", "hour")
+        if getattr(pillars, name) is not None
+    ]
+    kinds = [
+        relation_gap("stem", [pa, pb])
+        for i, (pa, sa) in enumerate(spots) for pb, sb in spots[i + 1:]
+        if {sa, sb} == set(stems)
+    ]
+    ranked = sorted((k for k in kinds if k is not None), key=lambda k: _GAP_RANK[k])
+    return ranked[0] if ranked else None
+
+
 def natal_stem_clashes(result: ManseV2Result) -> list[tuple[list[str], list[str], int | None]]:
     """원국 네 천간 사이의 천간충(甲庚·乙辛·丙壬·丁癸) — (두 글자, 궁 라벨, 일간 글자의 위치) 목록.
 
@@ -1043,7 +1095,10 @@ def _natal_relations(result: ManseV2Result) -> tuple[list[str], list[str]]:
         label, text_id = relation_label(inter.relation_type, inter.members)
         palaces = "·".join(dict.fromkeys(inter.palaces)) if inter.palaces else ""
         members = "·".join(inter.members)
-        line = f"{label}: {members}" + (f" ({palaces})" if palaces else "")
+        line = (
+            f"{label}: {members}" + (f" ({palaces})" if palaces else "")
+            + relation_gap_mark(inter.gap)  # 떨어진 관계만 표기(붙은 관계는 그대로)
+        )
         if line in lines:  # 같은 관계가 같은 자리로 두 번 실리지 않게
             continue
         # 천간 관계에서 일간이 낀 글자는 '일간'으로 적는다(positions 는 members 와 같은 순서).
@@ -1057,10 +1112,26 @@ def _natal_relations(result: ManseV2Result) -> tuple[list[str], list[str]]:
             ids.append(text_id)
         if len(lines) >= _MAX_RELATION_LINES:
             break
+    # 판정에 쓰지 않는 반합 — 표시 전용 목록에서 가져와 표기를 붙인다.
+    # 십성·오행 구절은 붙이지 않는다.
+    for inter in sa.weak_interactions:
+        if len(lines) >= _MAX_RELATION_LINES:
+            break
+        label, _text_id = relation_label(inter.relation_type, inter.members)
+        palaces = "·".join(dict.fromkeys(inter.palaces)) if inter.palaces else ""
+        line = (
+            f"{label}: {'·'.join(inter.members)}" + (f" ({palaces})" if palaces else "")
+            + relation_gap_mark(inter.gap) + f" {WEAK_HALF_MARK}"
+        )
+        if line not in lines:
+            lines.append(line)
     if layer_on:
         for stems, palace_labels, self_index in natal_stem_clashes(result)[:_MAX_STEM_CLASH_LINES]:
             label, text_id = relation_label("clash", stems)
-            line = f"{label}: {'·'.join(stems)} ({'·'.join(palace_labels)})"
+            line = (
+                f"{label}: {'·'.join(stems)} ({'·'.join(palace_labels)})"
+                + relation_gap_mark(_stem_clash_gap(result, stems))
+            )
             lines.append(line + _phrase("stem_clash", stems, self_index))
             if text_id and text_id not in ids:
                 ids.append(text_id)

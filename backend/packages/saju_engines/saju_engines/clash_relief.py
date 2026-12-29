@@ -27,6 +27,7 @@ from saju_manse_core.calendar.sexagenary_cycle import year_ganzi
 from saju_shared_types.constants import BRANCH_CLASHES, BRANCH_ELEMENT
 from saju_shared_types.enums import Branch
 from saju_shared_types.manse_result import ManseV2Result
+from saju_shared_types.pillar_gap import is_adjacent
 
 from . import period_v2_config
 
@@ -120,8 +121,7 @@ def _presence_note(
         if target_pos is None:
             notes.append(f"원국 {_PALACE_KO[pos]}에 있음")
             continue
-        dist = abs(_PALACE_INDEX[pos] - _PALACE_INDEX[target_pos])
-        if dist == 1:
+        if is_adjacent(pos, target_pos):
             notes.append(f"원국 {_PALACE_KO[pos]}에 있음(인접 — 묶임이 가까워 완화 우세)")
         else:
             notes.append(f"원국 {_PALACE_KO[pos]}에 있음(격위 — 떨어져 있어 완화 약함)")

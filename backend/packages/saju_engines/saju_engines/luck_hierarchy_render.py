@@ -145,6 +145,16 @@ def _clash_direction_note(inter: HierarchyInteraction) -> str:
     return ""
 
 
+#: 층의 범위 지시(2026-12-29 운 풀이 위계 의견 대조 — 데굴님 "보완 2건 제안대로 진행해"). 구조 상태
+#: 문구에는 '기간 한정 작동'이 있으나 합·국·충·형을 싣는 이 블록에는 없어, 세운·월운 글자가 이룬
+#: 삼합·방합을 명식 구조의 변화처럼 서술할 여지가 있었다.
+HIERARCHY_LAYER_SCOPE_RULE = (
+    "층의 범위: 대운 글자가 낀 관계는 그 10년 내내 깔리는 배경이다. 세운·월운·일진 글자가 낀 "
+    "합·국·충·형은 그 해·그 달·그 날에만 작동한다 — 그 기간에 드러나는 일로 말하고, 명식의 구조가 "
+    "바뀐 것처럼 말하지 말 것."
+)
+
+
 def render_hierarchy_narrative(h: LuckHierarchy) -> list[str]:
     """본문용 압축 뷰. 엔진 불일치 관계는 들어가지 않는다."""
     usable = [i for i in h.interactions if i.can_render_narrative()]
@@ -161,6 +171,7 @@ def render_hierarchy_narrative(h: LuckHierarchy) -> list[str]:
         "활성 층위: " + " · ".join(
             f"{LAYER_KO[p.layer]} {p.ganji}" for p in h.active_layers
         ),
+        HIERARCHY_LAYER_SCOPE_RULE,
     ]
     # ① 클러스터 — 대표 1문장 + 보조 한 줄. 대표의 축 라벨을 그대로 쓴다.
     for cluster in h.clusters:

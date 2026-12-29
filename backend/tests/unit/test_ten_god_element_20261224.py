@@ -307,10 +307,12 @@ def test_natal_relation_lines_carry_phrase_once_per_glyph_pair(chart_b: ManseV2R
     lines, _ids = ci._natal_relations(chart_b)
     clash = [ln for ln in lines if ln.startswith("사해충: ")]
     assert len(clash) == 2  # 월지·시지, 일지·시지 두 자리
+    # 월지·시지는 일지를 사이에 둔 자리라 거리 표기가 붙는다(2026-12-29 인접 점검 2단계).
     assert clash[0] == (
-        "사해충: 亥·巳 (직업·환경궁·자녀·결과궁) — 亥 정재(水) ↔ 巳 정인(火): "
+        "사해충: 亥·巳 (직업·환경궁·자녀·결과궁) [한 칸 건넘] — 亥 정재(水) ↔ 巳 정인(火): "
         "돈·현실과 배움·문서·뒷받침 사이 · 오행으로는 水가 火를 누르는 관계(식힌다)"
     )
+    assert "[한 칸 건넘]" not in clash[1]  # 일지·시지는 붙은 자리
     assert "↔" not in clash[1]  # 같은 글자 쌍은 되풀이하지 않는다
     # 申·巳 는 합과 파가 함께 서지만 구절은 먼저 실린 줄에만 붙는다.
     pair = [ln for ln in lines if "申·巳" in ln]
