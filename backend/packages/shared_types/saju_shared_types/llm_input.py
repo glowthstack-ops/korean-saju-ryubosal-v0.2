@@ -54,6 +54,9 @@ class BirthChartSummary(BaseModel):
     strength: str = ""  # '중화신강'
     useful_gods: UsefulGods = Field(default_factory=UsefulGods)
     geokguk: str = ""  # '정재격 · 중성 · 반성반패'(항목 9 — 격국 정보)
+    # 격국의 병·약한 요인·참고 줄(2026-12-29 데굴님 "격국 줄에 병·약한 요인도 싣고") — 만세력 화면의
+    # 세 줄과 같은 엔진 판정을 격국 줄 바로 아래에 싣는다. 시주 미상이면 비운다(시지에 따라 달라짐).
+    geokguk_factors: list[str] = Field(default_factory=list)
     # 표면(천간·지지) 부재 오행의 지장간 잠복(2026-07-03 — '완전 부재'와 '숨은 존재' 구분).
     # 예: '木: 표면에 없음 — 亥 중기 甲(정관) 잠복'. 없으면 빈 목록(라인 미부착).
     hidden_latents: list[str] = Field(default_factory=list)

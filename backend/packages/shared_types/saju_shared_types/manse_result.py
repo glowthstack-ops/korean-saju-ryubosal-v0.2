@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from .amjang import AmjangTenGod
 from .analysis import ForceAnalysis
 from .calibration import CalibrationQuestionSet
 from .hour_unknown import HourUnknownAnalysis
@@ -50,6 +51,10 @@ class ManseV2Result(BaseModel):
     #: (`select_manse_display_patterns`). 길흉 미확정 구조 라벨이며 점수에 관여하지 않는다
     #: (2026-10-17).
     structure_patterns: list[DetectedPattern] | None = None
+    #: 암장 십성(암재·암관·암인·암식·암비) — 십성군이 천간(일간 제외)·지지 본기에 없고 지장간
+    #: 중기·여기에만 있는 경우의 이름·자리·뜻. 만세력 화면 노출용이며 점수에 관여하지 않는다
+    #: (2026-12-29). 시주 미상이면 빈 목록(판정하지 않는다).
+    amjang_ten_gods: list[AmjangTenGod] | None = None
 
     metadata: EngineMetadata
     trace: dict[str, Any] = Field(default_factory=dict)

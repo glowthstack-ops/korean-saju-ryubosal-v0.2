@@ -144,16 +144,19 @@ def test_confidence_is_a_weighted_selection_input() -> None:
     """사례 A 점수를 인수 단위로 분해한다.
 
         土  0.6033 × 0.25 = 0.150825 → 0.1508
-        水  0.7000 × 0.20 = 0.140000 → 0.1400
+        水  0.6500 × 0.20 = 0.130000 → 0.1300
+
+    2026-12-29 격 선정 교정(중기·여기 비겁 후보 배제)으로 사례 A 의 격이 월겁격 → 상관격이
+    되어 水 차순위가 pattern_sangsin(0.7) → johu(0.65) 로 바뀌었다. 계산식은 그대로다.
 
     표시값이 아니라 반올림 전 원시 정밀도로 비교한 뒤, production 이 보고한 4자리 값과
     맞춘다. 계산식이나 축 가중치가 바뀌면 여기서 깨진다.
     """
     y = _case_a()
     earth_raw = Decimal("0.6033") * Decimal("0.25")
-    water_raw = Decimal("0.7000") * Decimal("0.20")
+    water_raw = Decimal("0.6500") * Decimal("0.20")
     assert earth_raw == Decimal("0.150825")
-    assert water_raw == Decimal("0.140000")
+    assert water_raw == Decimal("0.130000")
 
     quantum = Decimal("0.0001")
     useful = y.useful_candidates
@@ -161,7 +164,7 @@ def test_confidence_is_a_weighted_selection_input() -> None:
     assert Decimal(str(useful[1].score)) == water_raw.quantize(quantum)
     # 분해에 쓴 confidence 가 실제 모델 값이다.
     assert Decimal(str(_model_of(y, "eokbu_normal").confidence)) == Decimal("0.6033")
-    assert Decimal(str(_model_of(y, "pattern_sangsin").confidence)) == Decimal("0.7")
+    assert Decimal(str(_model_of(y, "johu").confidence)) == Decimal("0.65")
 
 
 def test_confidence_alone_does_not_rank_the_decision() -> None:
@@ -172,7 +175,7 @@ def test_confidence_alone_does_not_rank_the_decision() -> None:
     """
     y = _case_a()
     primary_conf = Decimal(str(_model_of(y, "eokbu_normal").confidence))
-    runner_conf = Decimal(str(_model_of(y, "pattern_sangsin").confidence))
+    runner_conf = Decimal(str(_model_of(y, "johu").confidence))
     assert primary_conf < runner_conf
     assert Decimal(str(y.useful_candidates[0].score)) > Decimal(str(y.useful_candidates[1].score))
     # confidence 최고 모델이 선택 모델이 아니다.
@@ -188,10 +191,10 @@ def test_case_a_primary_and_runner_up_elements() -> None:
 
 
 def test_case_a_scores_are_on_one_comparable_scale() -> None:
-    """0.1508·0.1400 은 같은 `useful` 테이블 값이고 정렬 키의 2차 항목이다."""
+    """0.1508·0.1300 은 같은 `useful` 테이블 값이고 정렬 키의 2차 항목이다."""
     useful = _case_a().useful_candidates
-    assert (useful[0].score, useful[1].score) == (0.1508, 0.14)
-    assert round(useful[0].score - useful[1].score, 4) == 0.0108
+    assert (useful[0].score, useful[1].score) == (0.1508, 0.13)
+    assert round(useful[0].score - useful[1].score, 4) == 0.0208
 
 
 def test_selection_uses_the_same_scores_it_reports() -> None:
@@ -210,7 +213,7 @@ def test_selected_model_is_a_reporting_label() -> None:
     """보조 모델도 후보로 올라온다 — `selected_model` 은 역할표 채택 근거가 아니다."""
     y = _case_a()
     assert y.final["selected_model"] == "eokbu_normal"
-    assert y.useful_candidates[1].model == "pattern_sangsin"
+    assert y.useful_candidates[1].model == "johu"
     assert y.final["confidence"] == 0.6033
 
 

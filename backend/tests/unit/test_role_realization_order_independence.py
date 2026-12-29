@@ -176,10 +176,15 @@ def test_all_water_replays_are_identical(sessions) -> None:
 
 
 def test_water_baseline_matches_the_b1_finding(sessions) -> None:
-    """b1 에서 고정한 실현 경로가 순서와 무관하게 유지된다."""
+    """b1 에서 고정한 실현 경로가 순서와 무관하게 유지된다.
+
+    2026-12-29 격 선정 교정(중기·여기 비겁 후보 배제)으로 사례 A 의 격이 월겁격 → 상관격이
+    되어 水 차순위 모델이 pattern_sangsin → johu 로 바뀌었다. 부분맵이라 승격이 막히는 경로는
+    그대로다.
+    """
     r = sessions["E2"][0]["result"]
-    assert r.top_model_type == "pattern_sangsin"
-    assert r.selected_model_type == "pattern_sangsin"   # 조회 성공
+    assert r.top_model_type == "johu"
+    assert r.selected_model_type == "johu"              # 조회 성공
     assert r.model_complete is False                    # 부분맵이라 승격 불가
     assert r.model_map_promoted is False
     assert r.realization_origin is RoleRealizationOrigin.STATIC_FALLBACK_ROLE_MAP

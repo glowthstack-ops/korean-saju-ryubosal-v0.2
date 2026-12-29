@@ -237,7 +237,10 @@ def test_selection_stage_outputs_are_unchanged() -> None:
     useful = y.useful_candidates
     assert [(c.element, c.score, c.model, c.reason) for c in useful] == [
         ("土", 0.1508, "eokbu_normal", "yongsin"),
-        ("水", 0.14, "pattern_sangsin", "yongsin"),
+        # 2026-12-29 격 선정 교정(중기·여기 비겁 후보 배제)으로 사례 A 의 격이 월겁격 → 상관격이
+        # 되어 水 차순위 모델이 pattern_sangsin(0.7×0.20) → johu(0.65×0.20) 로 바뀌었다.
+        # 부분맵·정적 폴백 경로는 그대로다.
+        ("水", 0.13, "johu", "yongsin"),
     ]
     # competing 은 선택 단계에서 계산되고 실현이 건드리지 않는다.
     assert (useful[0].score - useful[1].score) < 0.12

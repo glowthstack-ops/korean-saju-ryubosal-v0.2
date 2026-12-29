@@ -26,6 +26,7 @@ from saju_manse_analysis.luck.luck_cycles import month_pillar_as_luck
 from saju_engines import counseling_arbiter, period_v2_config
 from saju_engines.addendum_gate_modifier import profile_career_key_map
 from saju_engines.ai_tell_audit import audit_ai_tells
+from saju_engines.amjang_ten_god import amjang_block
 from saju_engines.answer_label_audit import rewrite_rank_labels, rewrite_raw_period_labels
 from saju_engines.candidate_semantics import candidate_semantics
 from saju_engines.career_field import build_career_field_facts, render_career_field_lines
@@ -125,6 +126,12 @@ from saju_engines.marital_counsel import (
     own_turn_lines,
     pair_marital_lines,
     pair_stem_feed_lines,
+)
+from saju_engines.marriage_decision_window import (
+    daewoon_clash_tag,
+    decision_window_block,
+    has_sewoon_clash,
+    pair_decision_window_block,
 )
 from saju_engines.marriage_resource import analyze_marriage_resource
 from saju_engines.marriage_windows import marriage_window_lines
@@ -976,6 +983,14 @@ _EXECUTION_FLOW_SECTIONS: dict[str, str | None] = {
 _ELEMENT_MODE_FULL_SECTION_GROUPS: dict[str, tuple[str, ...]] = {
     "F-06c": ("관성", "식상", "재성"),
 }
+# 암장 십성 층(2026-12-29)의 배우자 줄(숨겨진 애인·비밀 연애 주의형)을 싣는 관계 성향 섹션 —
+# 애정 테마 R-03 배우자·인연 구조, 총운 F-06b 관계·연애 성향과 배우자상, 궁합 RP-02 나의 애정
+# 성향. 본인의 원국 성향을 말하는 섹션에만 싣는다(기간 섹션·상대 풀이 섹션에는 싣지 않는다).
+_AMJANG_PARTNER_SECTIONS = {"R-03", "F-06b", "RP-02"}
+# 결혼 결정 안정 창(2026-12-29) 전체 블록을 싣는 관계 기간 섹션 — 애정 테마 R-05 향후 5년, 총운
+# F-17, 한해풀이 Y-08, 궁합 RP-06(두 사람 블록 포함). 그 밖의 관계 기간 섹션(R-06·RP-07·F-17c·
+# 연도별 상세)에는 그 섹션이 보는 해에 세운의 일지 충 해가 있을 때만 싣는다(되풀이 방지).
+_MARRIAGE_DECISION_FULL_SECTIONS = {"R-05", "F-17", "Y-08", "RP-06"}
 # 월별 흐름 표(예측 창 각 해 12개월 전체, 연도별 그룹)를 부착하는 섹션 — 좋은·주의·평범 달
 # 누락 없이. 한해풀이 Y-05 + 테마 FOCUS '주목할 달' + generic FOCUS 타임라인(2026-06-23 보강).
 _MONTH_OVERVIEW_SECTIONS = {"Y-05", "W-07", "J-06", "R-06", "RP-07", "RL-06", "C-04"}
@@ -2078,6 +2093,61 @@ class _ReportData:
             return []
         return position_block(self.result, domain, groups=groups)
 
+    def amjang_lines(
+        self, domain: str | None, *, groups: tuple[str, ...] | None = None,
+    ) -> list[str]:
+        """암장 십성 블록 — 채팅 말미와 같은 엔진 함수(2026-12-29 암재·암관·암인·암식·암비 조사).
+
+        섹션 주제의 십성군이 원국 천간(일간 제외)·지지 본기에 없고 지장간 중기·여기에만 숨은 경우의
+        풀이를 싣는다(데굴님 결정 "좁게"). domain 이 "relationship" 이면 성별의 배우자성 군과 배우자
+        줄(숨겨진 애인·비밀 연애 주의형)만 싣는다. 원국 글자만 보므로 성향 섹션에만 쓴다. groups 를
+        주면 주제 군을 그 군들로 정한다(총운 F-06c). 플래그 OFF·시주 미상·해당 글자 없음이면 빈
+        목록. 서술 전용(점수·판정 불변).
+        """
+        if not period_v2_config.AMJANG_TEN_GOD_LAYER_ENABLED:
+            return []
+        return amjang_block(self.result, domain, groups=groups)
+
+    def marriage_decision_lines(
+        self, cands: list[EventCandidate], *, years: list[int] | None = None, full: bool = True,
+    ) -> list[str]:
+        """결혼 결정 안정 창 블록 — 채팅 말미와 같은 엔진 함수(2026-12-29 결혼운 강의 대조).
+
+        이 명식의 일지(배우자 자리)를 충하는 글자와, 섹션이 보는 해 가운데 세운이 일지를 충하는 해·
+        지지가 일지를 충하는 대운을 싣는다. 대운 충은 10년 배경으로만, '서두르지 말라'는 권고는 세운
+        충 해에만 붙는다(데굴님 결정). 기혼 프로필(부부 운 결 블록이 맡는다)·비연애 궁합에는 싣지
+        않는다. 궁합 리포트(로맨스 관계)의 전체 블록에는 두 사람의 창을 나란히 덧붙인다.
+
+        Args:
+            cands: 섹션 후보 — 결혼·인연 신호 후보의 해가 세운 충 해와 겹치면 읽는 법 줄이 붙는다.
+            years: 볼 세운 연도. None 이면 예측 창의 해 전부.
+            full: 거짓이면 본 해에 세운 충 해가 있을 때만 싣는다(연도별 상세·달 정리 섹션).
+        """
+        if (
+            not period_v2_config.MARRIAGE_DECISION_WINDOW_ENABLED
+            or getattr(self, "relationship_status", None) == "married"
+            or getattr(self, "non_romantic_pair", False)
+        ):
+            return []
+        picked = years or _forecast_years(self._spec, self.today)
+        if not full and not has_sewoon_clash(self.result, picked):
+            return []
+        lines = decision_window_block(
+            self.result, picked,
+            cand_years=wealth_storage_years(
+                c.period for c in cands
+                if str(c.event_key) in ("marriage_signal", "new_relationship")
+            ),
+        )
+        partner = getattr(self, "partner_result", None)
+        if full and lines and partner is not None:
+            pair = pair_decision_window_block(
+                self.result, partner, picked, "본인", getattr(self, "partner_label", "상대"),
+            )
+            if pair:
+                lines = [*lines, "", *pair]
+        return lines
+
     def water_dike_lines(self) -> list[str]:
         """제방 블록 — 채팅 말미와 같은 엔진 함수(2026-12-25 데굴님 제공 정리).
 
@@ -2197,8 +2267,15 @@ class _ReportData:
             periods=periods,
         )
 
-    def lecture_block(self, domain: str | None, cands: list[EventCandidate]) -> list[str]:
+    def lecture_block(
+        self, domain: str | None, cands: list[EventCandidate], *,
+        decision_years: list[int] | None = None, decision_full: bool = False,
+    ) -> list[str]:
         """테마 기간 섹션의 운 간지별 강의 문구(2026-10-30 점검 배선) — 채팅 말미 블록과 같은 함수.
+
+        관계 섹션에는 결혼 결정 안정 창(2026-12-29, `marriage_decision_lines`)을 함께 싣는다 —
+        `decision_full` 이면 전체 블록(후보가 없어도), 아니면 `decision_years`(없으면 예측 창)에
+        세운의 일지 충 해가 있을 때만.
 
         2026-10-29 강의 번역층의 운 간지별 문구(직장 운 결·재물 운 결·이별운 운 문구)는 채팅 말미
         블록에만 배선돼 테마 리포트의 기간 섹션(J-05/J-06·W-06/W-07·R-05/R-06·연도별 상세)에서
@@ -2230,6 +2307,8 @@ class _ReportData:
             # 이동지 양면 줄(2026-11-03) — 후보 유무와 무관하게 보유 글자가 있으면 항상(채팅과
             # 같은 줄).
             return [*mobility_marker_flip_lines(self.result), *relief]
+        if domain == "relationship" and not cands:
+            return self.marriage_decision_lines([], years=decision_years, full=decision_full)
         if domain not in ("career", "wealth", "relationship") or not cands:
             return []
         # 축 글자 도래 층(2026-11-20) — 직업 섹션은 자리·자격 렌즈(관성·인성) + 사업 사건 후보
@@ -2307,6 +2386,7 @@ class _ReportData:
             ]
         return [
             *love_separation_block(self.result, periods), *_marital,
+            *self.marriage_decision_lines(cands, years=decision_years, full=decision_full),
             RELATIONSHIP_DIFFERENCE_PERSPECTIVE,
             *(self.axis_lens_lines(_child, _child_lens) if _child_lens is not None else []),
             *relief,
@@ -3865,6 +3945,17 @@ class _ReportData:
                     self.summary.day_master, d.ganji,
                     str((self.result.input_summary or {}).get("gender") or ""),
                 )
+                # 그 대운의 지지가 일지(배우자 자리)를 충하면 읽는 법을 덧붙인다(2026-12-29, 채팅
+                # 간지달력과 같은 문구). 기혼 프로필·비연애 궁합·재물·직업 주제 섹션에는 붙이지
+                # 않는다.
+                if (
+                    _ps_dw and period_v2_config.MARRIAGE_DECISION_WINDOW_ENABLED
+                    and domain in (None, "relationship")
+                    and self._spec.topic in (None, "relationship")
+                    and not getattr(self, "non_romantic_pair", False)
+                    and getattr(self, "relationship_status", None) != "married"
+                ):
+                    _ps_dw += daewoon_clash_tag(self.result, d.ganji)
                 lines.append(
                     f"대운 {d.ganji}(천간 {d.stem}={d.stem_ten_god}/지지 {d.branch}="
                     f"{d.branch_ten_god}) {d.approx_start_date.year}-{d.approx_end_date.year}, "
@@ -5185,6 +5276,11 @@ def build_section_context(
         _tp_natal = data.ten_god_position_lines(spec.topic)
         if _tp_natal:
             lines += ["", *_tp_natal]
+        # 암장 십성 층(2026-12-29) — 같은 주제 십성군이 지장간 중기·여기에만 숨은 경우의 풀이.
+        # 해당 글자가 없으면 미주입.
+        _aj_natal = data.amjang_lines(spec.topic)
+        if _aj_natal:
+            lines += ["", *_aj_natal]
     # 총운 F-06c(적성·일하는 방식·재물 그릇, 원국 전용 — 2026-12-24 데굴님 "총운 F-06c에도 일하는
     # 방식 블록을 넣고") — 섹션이 직업과 재물을 함께 다루므로 관성·식상·재성 세 군의 원국 줄을 한
     # 블록으로 싣는다. 총운은 주제(spec.topic)가 없어 위 분기를 타지 않는다.
@@ -5200,6 +5296,16 @@ def build_section_context(
         )
         if _tp_full:
             lines += ["", *_tp_full]
+        # 암장 십성 층(2026-12-29) — 같은 세 군 가운데 지장간에만 숨은 군.
+        _aj_full = data.amjang_lines(None, groups=_ELEMENT_MODE_FULL_SECTION_GROUPS[sid])
+        if _aj_full:
+            lines += ["", *_aj_full]
+    # 암장 십성 층의 배우자 줄(2026-12-29 데굴님 결정 "숨겨진 애인, 비밀 연애라고 직접 서술") —
+    # 본인의 관계 성향을 말하는 섹션에만(남성 암재·여성 암관). 비연애 궁합에는 싣지 않는다.
+    if sid in _AMJANG_PARTNER_SECTIONS and not data.non_romantic_pair:
+        _aj_partner = data.amjang_lines("relationship")
+        if _aj_partner:
+            lines += ["", *_aj_partner]
     # 실행 흐름 층(2026-12-26) — 성향 섹션(총운 F-06 성격·취향·행동 패턴, 직업 테마 J-02 일에 대한
     # 태도, 학업 테마 C-02 명식 속 주제 구조)에 일의 속도에 닿는 원국 구조를 싣는다. 성립한 칸이
     # 없으면 미주입(기존 섹션 프롬프트 byte 불변).
@@ -5349,10 +5455,14 @@ def build_section_context(
             lines += ["", *_sm_month]
         # 테마 연도별 상세 — 그 해 구간의 도메인 후보에 운 간지별 강의 문구(2026-10-30 배선).
         if _mp_domain is not None:
-            _mp_lec = data.lecture_block(_mp_domain, [
-                c for c in data.domain_candidates(_mp_domain, n=24)
-                if c.period in _mp_months or (_yp is not None and c.period == str(_yp))
-            ])
+            _mp_lec = data.lecture_block(
+                _mp_domain,
+                [
+                    c for c in data.domain_candidates(_mp_domain, n=24)
+                    if c.period in _mp_months or (_yp is not None and c.period == str(_yp))
+                ],
+                decision_years=[_yp] if _yp is not None else None,
+            )
             if _mp_lec:
                 lines += ["", *_mp_lec]
         # 재물 창고(2026-12-10) — 재물 테마 연도별 상세: 그 해의 작용과 그 해부터 이어지는 기간.
@@ -5532,7 +5642,10 @@ def build_section_context(
         # 테마 기간 섹션 — 운 간지별 강의 문구(직장 운 결·재물 운 결·이별운 운 문구, 2026-10-30
         # 배선). 정책 분기(J-05 등)·일반 도메인 분기 모두 같은 도메인 후보를 쓴다.
         if section_domain in ("career", "wealth", "relationship"):
-            _dom_lec = data.lecture_block(section_domain, data.domain_candidates(section_domain))
+            _dom_lec = data.lecture_block(
+                section_domain, data.domain_candidates(section_domain),
+                decision_full=sid in _MARRIAGE_DECISION_FULL_SECTIONS,
+            )
             if _dom_lec:
                 lines += ["", *_dom_lec]
             # 재물 창고(2026-12-10) — 재물 섹션: 후보 기간이 걸친 해(후보가 없으면 예측 창의 해).

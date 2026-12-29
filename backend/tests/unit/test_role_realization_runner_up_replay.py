@@ -126,7 +126,12 @@ def test_replay_does_not_mutate_its_inputs(monkeypatch) -> None:
 
 
 def test_water_standalone_replay_records_the_actual_path(monkeypatch) -> None:
-    """水 단독 재생의 실현 경로 전체를 사실대로 고정한다."""
+    """水 단독 재생의 실현 경로 전체를 사실대로 고정한다.
+
+    2026-12-29 격 선정 교정(중기·여기 비겁 후보 배제)으로 사례 A 의 격이 월겁격 → 상관격이
+    되어 水 차순위 모델이 pattern_sangsin(신뢰도 0.7) → johu(0.65) 로 바뀌었다. 조회 성공 →
+    부분맵 → 정적 폴백이라는 경로와 최종 역할표는 그대로다.
+    """
     _, captured = _fresh_capture(monkeypatch)
     execution = resolve_realized_roles(
         **{**captured, "selected_yongsin_element": _RUNNER_UP}
@@ -134,8 +139,8 @@ def test_water_standalone_replay_records_the_actual_path(monkeypatch) -> None:
     r = execution.result
 
     assert r.selected_yongsin_element == "水"                 # 1 강제 오행
-    assert r.top_model_type == "pattern_sangsin"              # 2 재도출된 모델 종류
-    assert r.selected_model_type == "pattern_sangsin"         # 3·4 조회 키와 결과
+    assert r.top_model_type == "johu"                         # 2 재도출된 모델 종류
+    assert r.selected_model_type == "johu"                    # 3·4 조회 키와 결과
     assert r.model_complete is False                          # 5
     assert r.special_role_kind is None                        # 6
     assert r.model_map_promoted is False                      # 7
@@ -143,7 +148,7 @@ def test_water_standalone_replay_records_the_actual_path(monkeypatch) -> None:
         RoleRealizationOrigin.STATIC_FALLBACK_ROLE_MAP
     )
     assert r.reason_codes == ("static_fallback:model_incomplete",)  # 9
-    assert r.selected_model_confidence == Decimal("0.7")      # 10
+    assert r.selected_model_confidence == Decimal("0.65")     # 10
     assert r.warnings == ()
     assert r.final_role_map.as_dict() == {
         "yongsin": "水", "heesin": "金", "gisin": "土", "gusin": "火", "hansin": "木",
@@ -153,7 +158,8 @@ def test_water_standalone_replay_records_the_actual_path(monkeypatch) -> None:
 def test_fallback_cause_is_an_incomplete_map_not_a_lookup_miss(monkeypatch) -> None:
     """직접 원인을 고정한다 — 결과가 같아도 계약이 다르다.
 
-    조회는 **성공**했다(pattern_sangsin·yongsin=水). 승격이 막힌 이유는 그 모델의
+    조회는 **성공**했다(johu·yongsin=水 — 2026-12-29 이전에는 pattern_sangsin).
+    승격이 막힌 이유는 그 모델의
     역할표가 부분맵이기 때문이다. 01c1-b0 이전이라면 primary 의 eokbu_normal 을
     물려받아 조회 실패로 떨어졌을 것이고, 같은 `STATIC_FALLBACK` 을 틀린 근거로
     기록했을 것이다.
@@ -169,7 +175,7 @@ def test_fallback_cause_is_an_incomplete_map_not_a_lookup_miss(monkeypatch) -> N
 
     water_model = next(
         m for m in captured["model_outputs"]
-        if m.model_type == "pattern_sangsin" and m.yongsin == "水"
+        if m.model_type == "johu" and m.yongsin == "水"
     )
     missing = [
         k for k in ("yongsin", "heesin", "gisin", "gusin", "hansin")
@@ -207,10 +213,10 @@ def test_forced_replay_does_not_change_the_production_decision(monkeypatch) -> N
     assert after.final["selected_model"] == "eokbu_normal"
     assert after.canonical_roles == production.canonical_roles
     assert [(c.element, c.score, c.model) for c in after.useful_candidates] == [
-        ("土", 0.1508, "eokbu_normal"), ("水", 0.14, "pattern_sangsin"),
+        ("土", 0.1508, "eokbu_normal"), ("水", 0.13, "johu"),
     ]
     margin = after.useful_candidates[0].score - after.useful_candidates[1].score
-    assert round(margin, 4) == 0.0108
+    assert round(margin, 4) == 0.0208
 
 
 # ── 사후 비교 — 근거가 아니라 관측 ───────────────────────────────────────
