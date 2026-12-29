@@ -83,7 +83,7 @@ def test_officer_combining_with_day_master_is_not_hapgeo(
 @pytest.mark.parametrize(
     ("birth_date", "birth_time"),
     [
-        ("1965-01-28", "19:30"),  # 甲辰 丁丑 壬午 己酉 — 연간 甲(식신)이 시간 己(정관)와 합
+        ("1975-04-12", "10:30"),  # 乙卯 庚辰 戊子 丁巳 — 월간 庚(식신)이 연간 乙(정관)과 합
         ("2007-09-06", "02:30"),  # 丁亥 戊申 癸卯 癸丑 — 시간 癸(비견)가 월간 戊(정관)와 합
     ],
 )
@@ -95,6 +95,18 @@ def test_officer_combined_by_other_stem_is_still_hapgeo(
     assert r.geokguk is not None and r.geokguk.main_structure == "정관격"
     assert r.geokguk.evaluation is not None
     assert "officer_combined_away" in r.geokguk.evaluation.damage_types
+
+
+def test_far_apart_officer_combination_is_not_hapgeo() -> None:
+    """반례 — 연간–시간처럼 멀리 떨어진 합은 정관 합거로 세지 않는다(2026-12-30 인접 점검 4단계).
+
+    甲辰 丁丑 壬午 己酉 — 연간 甲(식신)과 시간 己(정관)의 합. 합거가 아니므로 식신견관이 선다.
+    """
+    r = _chart("1965-01-28", "19:30")
+    assert r.geokguk is not None and r.geokguk.main_structure == "정관격"
+    assert r.geokguk.evaluation is not None
+    assert "officer_combined_away" not in r.geokguk.evaluation.damage_types
+    assert "shiksin_attacks_officer" in _failures(r)
 
 
 def test_geok_break_officer_pattern_includes_food() -> None:
@@ -190,8 +202,8 @@ def test_indirect_seal_break_stays_outside_officer_pattern(
 
 
 def test_food_break_not_double_counted_when_officer_is_combined_away() -> None:
-    """반례 — 식신(甲)이 정관(己)을 합거한 정관격은 합거 하나로만 센다."""
-    r = _chart("1965-01-28", "19:30")  # 甲辰 丁丑 壬午 己酉
+    """반례 — 식신(庚)이 정관(乙)을 합거한 정관격은 합거 하나로만 센다."""
+    r = _chart("1975-04-12", "10:30")  # 乙卯 庚辰 戊子 丁巳
     fs = _failures(r)
     assert "officer_combined_away" in fs
     assert "shiksin_attacks_officer" not in fs
@@ -213,7 +225,7 @@ def test_food_break_is_emitted_as_a_structure_pattern_line() -> None:
 def test_food_pattern_line_absent_outside_officer_pattern() -> None:
     """반례 — 식신격·편관격·정관 합거 정관격에는 식신견관 줄이 없다."""
     for birth_date, birth_time in (
-        ("1964-11-27", "13:30"), ("1955-04-11", "15:30"), ("1965-01-28", "19:30"),
+        ("1964-11-27", "13:30"), ("1955-04-11", "15:30"), ("1975-04-12", "10:30"),
     ):
         ids = {d.pattern_id for d in detect_structure_patterns(_chart(birth_date, birth_time))}
         assert "SIKSIN_GYEONGWAN" not in ids, birth_date

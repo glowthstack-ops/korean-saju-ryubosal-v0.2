@@ -716,6 +716,8 @@ export interface ManseResult {
   structure_analysis: {
     interactions: Array<Record<string, unknown>>;
     amplifiers?: Array<Record<string, unknown>>;
+    // 표시 전용 — 떨어져 있고 그 오행이 천간에 없어 판정에 쓰지 않는 반합(2026-12-30).
+    weak_interactions?: Array<Record<string, unknown>>;
     gongmang: Record<string, unknown> | null;
   };
   geokguk: Record<string, unknown>;
@@ -735,6 +737,25 @@ export interface ManseResult {
   // 암장 십성(암재·암관·암인·암식·암비) — 십성군이 천간·지지 본기에 없고 지장간 중기·여기에만 숨은
   // 경우. 시주 미상·해당 없음이면 빈 목록, 구버전 응답에는 없을 수 있어 optional.
   amjang_ten_gods?: AmjangTenGodItem[] | null;
+  // 글자 물상(일간 × 상대 글자, 십간론 100칸) — 일간이 연·월·시 천간과 네 지지의 본기를 만나 이루는
+  // 그림의 이름. 길흉 판정이 아니다. 구버전 응답에는 없을 수 있어 optional.
+  stem_pair_images?: StemPairImageItem[] | null;
+}
+
+// 글자 물상 1칸(백엔드 StemPairImage).
+export interface StemPairImageItem {
+  name: string; // 기토탁임·독산고목 등
+  hanja: string;
+  day_stem: string;
+  other: string; // 상대 글자(한자)
+  ten_god: string;
+  // 상대 글자가 놓인 자리 — kind 'stem' = 그 기둥의 천간, 'main' = 그 기둥 지지의 본기.
+  spots: Array<{ pillar: string; kind: "stem" | "main"; branch?: string | null }>;
+  text: string;
+  note?: string | null;
+  // 천간 자리가 하나라도 있으면 true(지지 본기로만 서면 false). tier_label = "천간에 드러남"·"지지에 숨음".
+  exposed?: boolean;
+  tier_label?: string;
 }
 
 // 암장 십성 1건 — 숨은 글자 하나(백엔드 AmjangTenGod).
@@ -763,6 +784,8 @@ export interface StructurePatternItem {
   evidence: string[];
   // P0 세력 보정 근거(억부 6종만, 구버전 응답에는 없음) — "표면 29%·보정 세력 37%·신약 — 뚜렷한 성립".
   basis_note?: string;
+  // 구조를 이루는 두 십성 글자의 자리(생극·제어 구조만) — "월간 丙(식신) ↔ 월지 申의 본기 庚(편재): 붙어 있음(같은 기둥)".
+  position_note?: string;
   // 오행으로 적힌 구조의 오행이 이 명식에서 어느 십성군인지(구버전 응답에는 없음) — "火=비겁 · 金=재성".
   chart_note?: string;
 }
@@ -795,7 +818,21 @@ export interface PatternTimeline {
   month_labels: string[];
   month_ganji: string[];
   rows: PatternTimelineRow[];
+  // 글자 물상(일간 × 운 글자)의 같은 해 흐름 — 구버전 응답에는 없을 수 있어 optional.
+  stem_pair_rows?: StemPairTimelineRow[];
   note: string;
+}
+// 글자 물상 한 칸의 원국 → 대운 → 세운 → 월 흐름(백엔드 StemPairTimelineRow). 칸 label = 듦·겹쳐 듦·약해짐·멈춤.
+// 운에서 칸을 세우는 글자는 운 천간뿐이다(운 지지의 본기는 세지 않는다).
+export interface StemPairTimelineRow {
+  other: string;
+  name_ko: string;
+  name_hanja: string;
+  natal_established: boolean;
+  daewoon: PatternTimelineCell | null;
+  year: PatternTimelineCell | null;
+  months: (PatternTimelineCell | null)[];
+  text: string;
 }
 
 // 간지달력

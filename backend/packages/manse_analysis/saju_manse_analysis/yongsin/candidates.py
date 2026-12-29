@@ -23,6 +23,7 @@ from saju_shared_types.constants import (
     group_elements,
 )
 from saju_shared_types.enums import Branch, Element, Stem
+from saju_shared_types.pillar_gap import is_adjacent
 from saju_shared_types.pillars import FourPillarsResult
 from saju_shared_types.structure import GeokgukResult, StructureAnalysis
 from saju_shared_types.yongsin import (
@@ -73,12 +74,8 @@ from .role_realization import (
 )
 from .special_cases import detect_special_cases
 
-# 격각(隔位, 비인접) 판정용 인접 자리쌍 — 年月·月日·日時 만 인접. 나머지(年日·年時·月時)=격각.
-_ADJ_POSITION_PAIRS = frozenset({
-    frozenset({"year", "month"}),
-    frozenset({"month", "day"}),
-    frozenset({"day", "hour"}),
-})
+# 격각(隔位, 비인접) 판정 — 年月·月日·日時 만 인접, 나머지(年日·年時·月時)=격각. 기준은 공용 함수
+# `saju_shared_types.pillar_gap.is_adjacent`(2026-12-29 인접 점검 — 같은 정의를 한곳으로 모음).
 
 # 2계층 역할(YONGSIN_OPERATIONAL_ROLE_SPEC) — 한글 라벨(키 순서 `_ROLE_KEYS` 는
 # role_realization 이 SSOT).
@@ -640,7 +637,7 @@ def _gyeokgak_operability_factors(
             continue
         b1, b2 = entry["branches"]
         gyeokgak = any(
-            pa != pb and frozenset({pa, pb}) not in _ADJ_POSITION_PAIRS
+            pa != pb and not is_adjacent(pa, pb)
             for pa in pos_of.get(b1, []) for pb in pos_of.get(b2, [])
         )
         if gyeokgak:
@@ -718,6 +715,8 @@ def _yongsin_bound_factor(
         return False
     fav = {el: _ROLE_KO[k] for el, k in _role_by_element(canonical_roles).items()}
     for r in resolve_stem_hap(pillars, fav):
+        if r.far_weakened:  # 연간–시간 합 — 멀리 떨어져 묶는 힘이 약함(2026-12-30)
+            continue
         if r.hap_mode == "transform" or r.direction == "away":  # 合化·합거 제외
             continue
         if (r.hap_mode == "bind" or r.contend) and any(
@@ -1142,7 +1141,7 @@ def _output_disease(
             continue
         if (
             p.stem_ten_god == "편인"
-            and frozenset({pos, food_pos}) in _ADJ_POSITION_PAIRS
+            and is_adjacent(pos, food_pos)
         ):
             evidence.append(f"{pos}간 편인 — 인접 천간 偏印奪食 접촉")
             return "indirect_resource_robs_food", evidence

@@ -72,7 +72,10 @@ def test_window_block_uses_year_lines_for_multi_year_questions() -> None:
     assert body[0].startswith("대운 ") and any(ln.startswith("세운 ") for ln in body[1:])
     # 연 단위 표(행이 해)도 세운 줄로 싣는다.
     yearly = chat_service._window_structure_block(_BIRTH, _rows(["2028", "2029"]), "q")
-    assert yearly is not None and "세운 戊申 2028년" in yearly and "월운 " not in yearly
+    # 월운 줄이 없다 — 줄 머리로 본다(글자 물상 블록의 사용 규칙 문장에 '월운 줄의 칸'이라는
+    # 낱말이 있어 문자열 포함으로는 가릴 수 없다, 2026-12-29).
+    assert yearly is not None and "세운 戊申 2028년" in yearly
+    assert not any(ln.startswith("월운 ") for ln in yearly.splitlines())
     # 반례: 해를 걸친 짧은 범위(11월~1월)에는 다음 해 세운 줄을 붙이지 않는다.
     short = chat_service._window_structure_block(
         _BIRTH, _rows(_WINDOW), "취업운", SimpleNamespace(start="2026-11", end="2027-01")
@@ -115,10 +118,11 @@ def test_daewoon_change_inside_window_gets_its_own_backdrop_line() -> None:
         _BIRTH, [], "재물운 흐름", SimpleNamespace(start="2026-11", end="2036-10")
     )
     assert block is not None
-    # 구조 줄의 대운 머리만 본다(창고 블록의 대운 줄은 '(원국 대비'가 없다).
+    # 구조 줄의 대운 머리만 본다(창고 블록의 대운 줄은 '(원국 대비'가 없고, 글자 물상의 운 줄은
+    # '(원국 대비)' 로 닫혀 덮는 해를 적지 않는다 — 2026-12-29).
     heads = [
         ln.split(": ")[0] for ln in block.splitlines()
-        if ln.startswith("대운 ") and "(원국 대비" in ln
+        if ln.startswith("대운 ") and "(원국 대비 — " in ln
     ]
     assert heads == [
         "대운 壬辰(원국 대비 — 2026~2034년의 큰 배경)",

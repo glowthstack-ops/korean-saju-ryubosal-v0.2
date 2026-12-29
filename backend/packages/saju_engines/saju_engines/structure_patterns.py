@@ -44,6 +44,7 @@ from saju_shared_types.structure_patterns import (
 )
 from saju_shared_types.twelve_sinsal import self_sinsal_bases
 
+from . import period_v2_config
 from .event_scoring import favorability_map
 from .health_vulnerability import analyze_health_vulnerability
 from .pattern_conditions import (
@@ -58,6 +59,7 @@ from .pattern_conditions import (
     full_group_of,
     natal_condition_input,
 )
+from .pattern_leg_position import leg_position_note
 from .relationship_relative_sinsal import get_relative_sinsal
 from .ten_god_element import chain_chart_note
 
@@ -492,6 +494,12 @@ def detect_structure_patterns(
                     if cond_in is not None and hour_known and dm_cannot_carry(pid, cond_in.band)
                     else ""
                 ),
+                # 구조를 이루는 두 십성 글자의 자리(2026-12-29) — 성립은 위에서 이미 정해졌고
+                # 여기서는 표기만 붙인다. 시주 미상·드러난 글자 없는 다리는 빈 문자열.
+                position_note=(
+                    leg_position_note(result, pid)
+                    if period_v2_config.STRUCTURE_LEG_POSITION_NOTE_ENABLED else ""
+                ),
             )
         )
 
@@ -582,8 +590,11 @@ def detect_structure_patterns(
         if r.hap_mode == "transform":
             continue  # 합화(化)는 P0 combination_clash 밖 — 합화격/용신 계층 소관
         affected_tg = {a.ten_god for a in r.affected}
+        # 연간–시간 합은 멀리 떨어져 2~3할만 듣는 합이라 묶임(합반)으로 세지 않는다 — 합반·
+        # 거살유관·거관유살·기신합거·탐합망극이 서지 않는다(2026-12-30 데굴님 승인, 쟁합은 그대로).
+        bind = r.hap_mode == "bind" and not r.far_weakened
         # 원국 합은 direction 없이 bind(합반)로만 판정되므로 거살/거관/기신합거는 bind·away 공통.
-        bound_or_away = r.hap_mode == "bind" or r.direction == "away"
+        bound_or_away = bind or r.direction == "away"
         if bound_or_away and gwansal_mixed:  # 거살유관/거관유살(F6): 관살 병존 + 편관/정관 묶임
             if "편관" in affected_tg and "정관" not in affected_tg:
                 emit("GEOSAL_YUGWAN", 0.55, scope, (pair, "편관 합반·정관 잔류"))
@@ -596,7 +607,7 @@ def detect_structure_patterns(
         # 합래(HAPRAE)는 내지 않는다(2026-10-25 사문 정리) — 엔진이 direction='toward' 를
         # 할당한 적이 없어 도달 불가였다. 운 글자가 원국 글자를 데려오는 뜻은 bind·away 의
         # notes("운 글자 합래")로 서술만 남긴다. 사전 항목은 보존(detector_source 에 미도달 표기).
-        if r.hap_mode == "bind":
+        if bind:
             emit("HAPBAN", 0.55, scope, (pair,))
             # 탐합망극(F6): 묶인 천간이 원국의 다른 천간(합 밖)을 극하는 오행이면 그 극이 약해진다.
             bound_pos = set(r.positions)

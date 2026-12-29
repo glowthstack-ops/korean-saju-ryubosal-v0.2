@@ -87,8 +87,12 @@ from .amhap_luck import detect_luck_amhap
 from .assistant_commitments import PRIOR_STATEMENTS_HEADER
 from .candidate_semantics import ganji_result_nuance, review_month_from_signals
 from .chart_interpretation import (
+    RELATION_GAP_RULE,
+    WEAK_HALF_MARK,
+    WEAK_HALF_RULE,
     build_chart_interpretation,
     domain_interaction_note,
+    has_relation_gap_mark,
     incoming_stage_note,
     incoming_ten_god_note,
 )
@@ -138,6 +142,7 @@ from .marriage_output_guard import (
 from .marriage_telemetry import build_marriage_telemetry, emit_marriage_telemetry
 from .month_coverage_audit import best_quality_rows
 from .opportunity_engine import EVENT_DOMAINS, detect_opportunities, format_opportunity_notes
+from .pattern_leg_position import LEG_POSITION_RULE
 from .relation_claim_audit import canonical_claim_lines
 from .relationship_hints import is_non_romantic_relation
 from .scene_vocab import SCENE_KIND, SCENE_VOCAB_USE_RULE
@@ -3403,6 +3408,11 @@ def serialize_chart_prefix(summary: BirthChartSummary, ci: ChartInterpretation |
                 lines.append(PALACE_LIFE_RULE)
         if ci.natal_relations:
             lines.append("원국 관계: " + " / ".join(ci.natal_relations))
+            # 떨어진 관계 표기가 실렸을 때만 읽는 법을 붙인다(표기 없으면 기존 바이트 불변).
+            if has_relation_gap_mark(ci.natal_relations):
+                lines.append(RELATION_GAP_RULE)
+            if any(WEAK_HALF_MARK in ln for ln in ci.natal_relations):
+                lines.append(WEAK_HALF_RULE)
         if ci.hap_modes:
             # 합 작용 모드·신뢰도는 엔진 판정 — 단정 말고 신뢰도(확정/조건부/불성)대로 서술하고,
             # 합거된 십성은 그 기간 기능이 약화/전환됨을 반영(HAP_INTERACTION_SPEC).
@@ -3443,11 +3453,22 @@ def _append_structure_patterns(lines: list[str], patterns: list[DetectedPattern]
         for p in patterns:
             lines.append(_pattern_four_stage_line(p))
         _append_chain_note_legend(lines, patterns)
+        _append_leg_position_rule(lines, patterns)
         return
     lines += ["", "[구조 패턴 — 의미 설명 태그(구조 라벨일 뿐, 사건·길흉 확정 아님·도메인은 후보)]"]
     for p in patterns:
         lines.append(p.llm_line)  # llm_tag + 별칭 병기(F6, 별칭 없으면 바이트 동일)
     _append_chain_note_legend(lines, patterns)
+    _append_leg_position_rule(lines, patterns)
+
+
+def _append_leg_position_rule(lines: list[str], patterns: list[DetectedPattern]) -> None:
+    """구조 줄의 '[자리: …]' 표기를 읽는 법 한 줄(2026-12-29 인접 점검 3단계).
+
+    실린 패턴에 자리 표기가 하나도 없으면 아무것도 붙이지 않는다(기존 블록 바이트 불변).
+    """
+    if any(p.position_note for p in patterns):
+        lines.append(LEG_POSITION_RULE)
 
 
 def _append_chain_note_legend(lines: list[str], patterns: list[DetectedPattern]) -> None:
@@ -3490,9 +3511,10 @@ def _pattern_four_stage_line(p: DetectedPattern) -> str:
     conds = " · ".join(dict.fromkeys(p.evidence)) or "사전 성립 조건 없음"
     alias = f" [별칭: {'·'.join(p.aliases)}]" if p.aliases else ""
     chart = f" [이 명식: {p.chart_note}]" if p.chart_note else ""
+    place = f" [자리: {p.position_note}]" if p.position_note else ""
     return (
         f"{p.name_ko}: [작용] {tag}{chart} [영역·후보] {areas} [양상] {mode} "
-        f"[성립 조건] {conds}{alias}"
+        f"[성립 조건] {conds}{alias}{place}"
     )
 
 

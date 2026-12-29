@@ -85,7 +85,8 @@ def test_timeline_marks_only_the_month_with_the_glyph() -> None:
         r for r in pattern_timeline(_DEGOOL, 2026).rows
         if r.pattern_id == "JAEGWANIN_SANGSAENG"
     )
-    assert row.summary == "원국 미성립 → 3월 신규 성립"
+    # 월 층에서 조건이 갖춰지는 것은 '발동'으로 적는다(2026-12-29 — 구조가 선다는 말은 대운 층에만).
+    assert row.summary == "원국 미성립 → 3월 발동"
     cell = next(c for c in row.months if c is not None and c.status == "new")
     assert "관성 卯(월운)" in cell.legs
 
@@ -94,7 +95,8 @@ def test_window_lines_and_change_lines_carry_leg_glyphs(degool) -> None:
     lines = pt.window_structure_lines([pattern_timeline(_DEGOOL, 2026)], ["2026-03", "2026-12"])
     march = next(ln for ln in lines if ln.startswith("월운 2026-03"))
     december = next(ln for ln in lines if ln.startswith("월운 2026-12"))
-    assert "재관인상생 신규 성립(재성 " in march and "관성 卯(월운)" in march
+    # 월운 층의 이름은 '발동'이다(2026-12-29 — 구조가 선다는 말은 대운 층에만 쓴다).
+    assert "재관인상생 발동(재성 " in march and "관성 卯(월운)" in march
     assert "재관인상생" not in december
     natal = detect_structure_patterns(degool)
     states = pt.evaluate_pattern_states(

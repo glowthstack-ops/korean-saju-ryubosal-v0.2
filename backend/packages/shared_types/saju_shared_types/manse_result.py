@@ -18,6 +18,7 @@ from .hour_unknown import HourUnknownAnalysis
 from .luck import LuckCycles
 from .pillars import FourPillarsResult
 from .sinsal import TraditionalExtras
+from .stem_pair_image import StemPairImage
 from .structure import GeokgukResult, StructureAnalysis
 from .structure_patterns import DetectedPattern
 from .time_correction import SolarTermBasis, TimeCorrectionResult
@@ -55,6 +56,10 @@ class ManseV2Result(BaseModel):
     #: 중기·여기에만 있는 경우의 이름·자리·뜻. 만세력 화면 노출용이며 점수에 관여하지 않는다
     #: (2026-12-29). 시주 미상이면 빈 목록(판정하지 않는다).
     amjang_ten_gods: list[AmjangTenGod] | None = None
+    #: 글자 물상(일간 × 상대 글자, 십간론 100칸) — 일간이 연·월·시 천간과 네 지지의 본기를 만나
+    #: 이루는 그림의 이름·자리·뜻. 만세력 화면 노출용이며 점수에 관여하지 않는다(2026-12-29).
+    #: 시주 미상이면 아는 세 기둥의 글자만 본다.
+    stem_pair_images: list[StemPairImage] | None = None
 
     metadata: EngineMetadata
     trace: dict[str, Any] = Field(default_factory=dict)

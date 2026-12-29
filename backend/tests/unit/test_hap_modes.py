@@ -179,11 +179,16 @@ def test_branch_six_with_co_relations() -> None:
     assert any("형" in c for c in six.co_relations)
     assert six.transform_tier != "confirmed"
     assert any("합·충 경쟁" in n for n in six.notes)  # 巳亥충
-    p2 = _pillars("庚申", "壬子", "丙子", "癸巳", dm="丙")  # 子월 水 왕, 충 없음
+    p2 = _pillars("壬子", "壬子", "丙申", "癸巳", dm="丙")  # 子월 水 왕, 충 없음, 申·巳 붙음
     six2 = next(r for r in resolve_branch_hap(p2, favorability={"水": "기신"})
                 if r.kind == "six" and set(r.members) == {"申", "巳"})
     assert six2.transform_tier == "confirmed" and six2.hap_mode == "transform"
     assert any("보조 신호" in n for n in six2.notes)
+    # 같은 조건이라도 연지·시지처럼 떨어진 육합은 확정으로 올리지 않는다(2026-12-30 자리 조건).
+    p3 = _pillars("庚申", "壬子", "丙子", "癸巳", dm="丙")
+    six3 = next(r for r in resolve_branch_hap(p3, favorability={"水": "기신"})
+                if r.kind == "six" and set(r.members) == {"申", "巳"})
+    assert six3.transform_tier == "conditional" and six3.hap_mode == "bind"
 
 
 def test_six_inhae_break_does_not_block_and_full_punishment_does() -> None:

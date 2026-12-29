@@ -277,8 +277,20 @@ def _natal_line(profile: NatalStructureProfile) -> str:
     return line
 
 
-def _reading_phrases(profile: NatalStructureProfile, r: LuckLayerReading) -> str:
-    """층 읽기 → '원국 구조에 한 일' 구절(없으면 변화 없음)."""
+#: 세운·월운 줄의 상태 낱말(2026-12-29 문헌 정리) — 구조가 '서고 풀린다'는 말은 대운 줄에만 쓴다.
+#: 그 해·그 달에 조건이 갖춰지는 것은 '발동', 그 해에 막히는 것은 '차단'(`pattern_transit.
+#: status_label_ko` 의 층별 이름과 같은 낱말).
+_STATUS_KO_LOWER = {**_STATUS_KO, "new": "발동", "resolved": "차단"}
+
+
+def _reading_phrases(
+    profile: NatalStructureProfile, r: LuckLayerReading, *, lower_layer: bool = False,
+) -> str:
+    """층 읽기 → '원국 구조에 한 일' 구절(없으면 변화 없음).
+
+    `lower_layer` 가 참이면(세운·월운 줄) 구조 변화의 낱말을 발동·차단으로 적는다.
+    """
+    status_ko = _STATUS_KO_LOWER if lower_layer else _STATUS_KO
     groups = [r.stem_group] + ([r.branch_group] if r.branch_group != r.stem_group else [])
     out: list[str] = []
     supplied = [GROUP_KO[g] for g in groups if g in profile.absent_groups]
@@ -292,7 +304,7 @@ def _reading_phrases(profile: NatalStructureProfile, r: LuckLayerReading) -> str
     for name, kind, status in r.changes:
         merged.setdefault((name, status), []).append(_KIND_KO[kind])
     for (name, status), kinds in list(merged.items())[:ROLE_BLOCK_MAX_CHANGES]:
-        out.append(f"{name}({' 겸 '.join(kinds)}) {_STATUS_KO[status]}")
+        out.append(f"{name}({' 겸 '.join(kinds)}) {status_ko[status]}")
     if TAG_MB_ECHO in r.tags:
         out.append("원국 월지와 같은 글자")
     elif TAG_MB_CLASH in r.tags:
@@ -308,7 +320,8 @@ def _layer_line(
     """층 한 줄 — '대운 壬辰: 천간 정재(구신)·지지 겁재(용신) — 원국 구조에 한 일'."""
     stem = f"천간 {r.stem_god}" + (f"({r.stem_role})" if r.stem_role else "")
     branch = f"지지 {r.branch_god}" + (f"({r.branch_role})" if r.branch_role else "")
-    return f"{prefix} {ganji}: {stem}·{branch} — {_reading_phrases(profile, r)}"
+    phrases = _reading_phrases(profile, r, lower_layer=prefix != "대운")
+    return f"{prefix} {ganji}: {stem}·{branch} — {phrases}"
 
 
 def natal_luck_role_lines(

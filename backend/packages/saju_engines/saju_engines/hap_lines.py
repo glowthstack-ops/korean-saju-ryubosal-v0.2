@@ -10,6 +10,8 @@ manse_analysis의 `resolve_stem_hap`(판정)을 호출해, 합화/합반/합거/
 from __future__ import annotations
 
 from saju_manse_analysis.relations.hap_modes import (
+    SIX_GAP_NOTE,
+    WEAK_HALF_NOTE,
     BranchHapResolution,
     StemHapResolution,
     resolve_branch_hap,
@@ -145,6 +147,11 @@ def _format_branch(r: BranchHapResolution) -> str:
         body += " · 동시 " + "·".join(r.co_relations)
     if r.kind in ("six", "three_harmony", "half") and r.transform_element:
         body += f" · {r.tougan.label()}"  # 化神 투간 근거(판정 아님)
+    # 자리 때문에 등급이 내려간 원국 합(2026-12-30) — 천간합 줄의 '隔位 약화'와 같은 표기.
+    if SIX_GAP_NOTE in r.notes:
+        body += " · 隔位 약화"
+    if WEAK_HALF_NOTE in r.notes:
+        body += " · 힘 약함"
     return f"{prefix}{body}"
 
 

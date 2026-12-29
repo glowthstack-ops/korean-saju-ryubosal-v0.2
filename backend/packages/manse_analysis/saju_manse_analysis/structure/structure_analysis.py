@@ -21,6 +21,7 @@ from saju_shared_types.constants import (
     ten_god,
 )
 from saju_shared_types.enums import Branch, Element, Stem, TenGod
+from saju_shared_types.pillar_gap import is_adjacent, relation_gap
 from saju_shared_types.pillars import FourPillarsResult
 from saju_shared_types.structure import (
     GongmangAnalysis,
@@ -31,6 +32,7 @@ from saju_shared_types.structure import (
 )
 
 from .._chart import ROOT_BRANCH_WEIGHT, ROOT_HIDDEN_WEIGHT
+from ..relations.hap_modes import natal_stem_pair_gate
 
 _PALACE = {
     "year": "뿌리·가족궁", "month": "직업·환경궁", "day": "배우자궁", "hour": "자녀·결과궁",
@@ -62,6 +64,8 @@ _TRANSFORM_KIND_COEF = {
     "stem_combination": 1.00,
     "six_combination": 0.80,
 }
+# 표시 전용 반합(떨어져 있고 그 오행이 천간에 없음)에 붙이는 설명.
+WEAK_HALF_HARMONY_NOTE = "떨어져 있고 그 오행이 천간에 없어 힘이 약한 반합(판정에 쓰지 않음)"
 _T_FULL = 0.58  # 완전 합화(confirmed) 임계
 _T_HALF = 0.40  # 가합(possible) 임계
 
@@ -162,6 +166,12 @@ def _transformation(
     # 완전 합화는 월령 지원이 전제(계절·월지). 가합(possible)은 통근만으로도 인정.
     confirmed = score >= _T_FULL and month_supports and not blockers
     possible = score >= _T_HALF and not blockers
+    # 자리 조건(2026-12-30 데굴님 승인): 떨어진 합은 化 확정으로 올리지 않는다. 가합(possible)과
+    # 점수는 그대로 두고 확정만 막는다 — 사유는 blockers 에 '자리:…' 로 남긴다.
+    position_block = _transform_position_block(rel, pillars) if confirmed else None
+    if position_block is not None:
+        confirmed = False
+        blockers = [*blockers, position_block]
     return TransformationCheck(
         members=rel.members,
         target_element=str(target),
@@ -173,6 +183,49 @@ def _transformation(
     )
 
 
+def _transform_position_block(rel: Relation, pillars: FourPillarsResult) -> str | None:
+    """두 글자 합의 化 확정을 막는 자리 사유. 없으면 None.
+
+    - 천간합: 사이 글자가 합 글자를 극하면 '자리:간격극'(子平眞詮 "合而不敢合也，有若无也"),
+      붙어 있지 않으면 '자리:격위'. 월간–시간은 일간만 사이에 둔 자리라 붙은 것으로 본다
+      (命理約言 看化局法 "合月时乃化，即合年亦不在化例" — 化는 일간이 월간·시간과 합할 때).
+    - 육합: 붙어 있지 않으면 '자리:격위'(命理約言 支合論 "皆须二字紧贴方取…间以闲字即无力").
+    삼합·방합처럼 세 자리 이상인 합은 여기서 보지 않는다.
+    """
+    if len(rel.positions) != 2:
+        return None
+    pos_a, pos_b = rel.positions
+    if rel.rel_type == "stem_combination":
+        blocked, _weakened = natal_stem_pair_gate(pillars, pos_a, pos_b)
+        if blocked:
+            return "자리:간격극"
+        return None if relation_gap("stem", rel.positions) == "adjacent" else "자리:격위"
+    if rel.rel_type == "six_combination":
+        return None if is_adjacent(pos_a, pos_b) else "자리:격위"
+    return None
+
+
+def _is_weak_half_harmony(rel: Relation, pillars: FourPillarsResult) -> bool:
+    """떨어져 있고 그 오행이 천간에도 없는 반합인가(판정에 쓰지 않는 반합).
+
+    任鐵樵 "其二支会局者，以相贴为妙…他字间之，亦遥隔无力，须天干领出可用". 서로 다른 두
+    글자가 붙은 자리에 하나라도 있거나, 합으로 이루려는 오행이 원국 천간에 나와 있으면 그대로
+    쓴다(2026-12-30 데굴님 승인).
+    """
+    if rel.rel_type != "half_harmony" or rel.transform_element is None:
+        return False
+    branch_at = {pos: str(getattr(pillars, pos).branch) for pos in rel.positions}
+    for pos_a in rel.positions:
+        for pos_b in rel.positions:
+            if branch_at[pos_a] != branch_at[pos_b] and is_adjacent(pos_a, pos_b):
+                return False
+    stem_elements = {
+        str(STEM_ELEMENT[Stem(p.stem)])
+        for p in (pillars.year, pillars.month, pillars.day, pillars.hour) if p
+    }
+    return str(rel.transform_element) not in stem_elements
+
+
 def analyze_structure(
     pillars: FourPillarsResult,
     relations: list[Relation],
@@ -180,6 +233,10 @@ def analyze_structure(
     root_positions: set[str],
     gongmang_branches: list[str],
 ) -> StructureBundle:
+    # 떨어져 힘이 없는 반합은 판정(안정도·합화·구조 보정)에서 빼고 표시 전용 목록으로 싣는다.
+    weak_relations = [r for r in relations if _is_weak_half_harmony(r, pillars)]
+    if weak_relations:
+        relations = [r for r in relations if not _is_weak_half_harmony(r, pillars)]
     month_branch = Branch(pillars.month.branch)
     heavenly_stems = {
         Stem(p.stem) for p in (pillars.year, pillars.month, pillars.day, pillars.hour) if p
@@ -205,6 +262,8 @@ def analyze_structure(
             severity=_SEVERITY.get(rel.rel_type, "low"),
             stability_effect=effect,
             notes=rel.notes,
+            # 거리 등급(표기 전용) — 아래 안정도·合化 계산은 이 값을 읽지 않는다.
+            gap=relation_gap(rel.scope, rel.positions),
         )
         if rel.rel_type in ("stem_duplication", "branch_duplication", "gan_yeo_ji_dong"):
             amplifiers.append(item)
@@ -256,6 +315,23 @@ def analyze_structure(
         gongmang=gongmang,
         structure_modifier=modifier,
         structure_modifier_breakdown=breakdown,
+        weak_interactions=[
+            StructuralInteraction(
+                relation_type=rel.rel_type,
+                scope=rel.scope,
+                positions=rel.positions,
+                members=rel.members,
+                palaces=[_PALACE[p] for p in rel.positions if p in _PALACE],
+                affected_elements=_affected(rel, day_master)[0],
+                affected_ten_gods=_affected(rel, day_master)[1],
+                transform_element=rel.transform_element,
+                severity="low",
+                stability_effect=0.0,
+                notes=[*rel.notes, WEAK_HALF_HARMONY_NOTE],
+                gap=relation_gap(rel.scope, rel.positions),
+            )
+            for rel in weak_relations
+        ],
         calculation_trace={
             "stability_modifier_table": _STABILITY_EFFECT,
             "relation_count": len(relations),

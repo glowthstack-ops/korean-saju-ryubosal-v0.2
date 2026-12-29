@@ -225,6 +225,55 @@ AMJANG_TEN_GOD_LAYER_ENABLED: bool = (
     os.environ.get("SAJU_AMJANG_TEN_GOD_LAYER_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 글자 물상 층(2026-12-29 데굴님 "천간 글자 쌍 물상부터 진행해, 지지 본기까지 봐야해" —
+# doc/v2_2/STRUCTURE_TERMS_AUDIT_2026-12-29.md) — 일간이 원국의 다른 글자(연·월·시 천간, 네 지지의
+# 본기)와 만나 이루는 그림의 이름 100칸(기토탁임·독산고목 등)을 엔진이 판정해 싣는다. 채팅은 질문
+# 주제의 십성 칸만(암장 십성 층과 같은 주제 표), 성향 질문과 글자 물상을 물은 질문은 전체 칸.
+# 리포트는 암장 십성 줄이 붙는 성향 섹션. 운에서 드는 칸·원국 칸의 묶임은 기간 질문의 운 구조
+# 블록에 층별로 싣는다. 서술 전용(점수·판정 불변), 기본 ON. 'false'면 줄이 붙지 않는다.
+STEM_PAIR_IMAGE_LAYER_ENABLED: bool = (
+    os.environ.get("SAJU_STEM_PAIR_IMAGE_LAYER_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 대운이 원국과 이루는 충·형 배경 블록(2026-12-29 운 풀이 위계 의견 대조 —
+# doc/v2_2/EXTERNAL_TEXT_GAP_LUCK_LAYER_ROLES_20261229.md, 데굴님 "보완 2건 제안대로 진행해") — 기간
+# 블록은 연·월·일 층의 관계만 모아, 대운 글자가 원국 글자와만 이루는 충·형·삼형 완성이 프롬프트에
+# 실리지 않았다. 사전계산과 같은 탐지기로 그 관계를 골라 '그 대운 10년의 배경' 줄로 싣는다(채팅
+# 기간 질문의 구조 블록·리포트 기간 섹션·대운별 페이지). 서술 전용(점수·분야별 상태 불변), 기본 ON.
+DAEWOON_NATAL_RELATION_BLOCK_ENABLED: bool = (
+    os.environ.get("SAJU_DAEWOON_NATAL_RELATION_BLOCK_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 위 층 운과 아래 층 운 사이의 천간 극 블록(2026-12-29 문헌 정리 —
+# doc/v2_2/LUCK_LAYER_LITERATURE_20261229.md §3-2, 데굴님 "2번의 보류 2건도 바로 진행해야 할 것
+# 같은데?") — 대운과 세운, 세운·대운과 월운의 천간이 서로 극하는 관계(滴天髓 「歲運」의 戰)를 골라
+# 극을 받는 글자의 역할(용·희신 / 기·구신)로 방향 문장을 붙인다. 대운과 세운의 간지가 같은 해,
+# 천간 극과 지지 충이 함께 든 해도 같은 줄에 적는다. '원국 구조 × 운' 블록과 같은 자리(채팅 기간
+# 질문의 구조 블록·리포트 기간 섹션·대운별 페이지). 서술 전용(점수·사건 선별·운 품질 판정 불변),
+# 기본 ON. 'false'면 블록이 붙지 않는다.
+LUCK_LAYER_STEM_CONTROL_BLOCK_ENABLED: bool = (
+    os.environ.get("SAJU_LUCK_LAYER_STEM_CONTROL_BLOCK_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 원국 관계의 거리 표기(2026-12-29 인접 점검 2단계 — doc/v2_2/ADJACENCY_AUDIT_2026-12-29.md,
+# 데굴님 "1~3단계 제안대로 진행") — 원국 관계 줄에서 두 글자가 붙어 있지 않은 관계에
+# '[한 칸 건넘]'·'[멀리 떨어짐]'을 붙이고, 그 표기가 실린 프롬프트에 읽는 법 한 줄을 더한다
+# (떨어진 충 = 흔들려 움직이는 정도, 떨어진 합 = 묶는 힘이 느슨함). 표기 전용(성립 판정·점수·
+# 안정도 불변), 기본 ON. 'false'면 표기와 규칙 줄이 붙지 않는다. 만세력 화면의 거리 표기는
+# 계산 결과(`StructuralInteraction.gap`)를 그대로 보여 주므로 이 플래그와 무관하다.
+RELATION_GAP_MARK_ENABLED: bool = (
+    os.environ.get("SAJU_RELATION_GAP_MARK_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 십성 구조의 자리 표기(2026-12-29 인접 점검 3단계) — 생극·제어 구조(식신생재·관인상생·식신제살
+# 등)를 이루는 두 십성 글자가 원국 어느 자리에 놓였는지(붙어 있음 / 한 칸 건너 / 천간과 지지로
+# 갈림 / 멀리)를 감지 결과에 싣고 [구조 패턴] 줄 끝에 '[자리: …]'로 붙인다. 성립 조건은 그대로다
+# (문헌상 거리는 성립 조건이 아니라 작용 여부·격의 높낮이를 가른다 — 子平眞詮·滴天髓 通關 原注).
+# 서술 전용(성립·강도·점수 불변), 기본 ON. 'false'면 자리 표기가 붙지 않는다.
+STRUCTURE_LEG_POSITION_NOTE_ENABLED: bool = (
+    os.environ.get("SAJU_STRUCTURE_LEG_POSITION_NOTE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 결혼 결정 안정 창(2026-12-29 결혼운 강의 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_MARRIAGE_DECISION.md,
 # 데굴님 결정: 대운 충은 배경으로만·권고는 세운 충 해에만) — 운 지지가 일지(배우자 자리)를 충하는
 # 세운 해와 대운 기간을 엔진이 계산해 결혼 결정·결혼 시기 질문(미혼·연인 맥락)에 싣는다. 세운 충
@@ -618,6 +667,11 @@ def active_versions() -> dict[str, str | bool]:
         "ten_god_element_layer_enabled": TEN_GOD_ELEMENT_LAYER_ENABLED,
         "ten_god_position_layer_enabled": TEN_GOD_POSITION_LAYER_ENABLED,
         "amjang_ten_god_layer_enabled": AMJANG_TEN_GOD_LAYER_ENABLED,
+        "stem_pair_image_layer_enabled": STEM_PAIR_IMAGE_LAYER_ENABLED,
+        "daewoon_natal_relation_block_enabled": DAEWOON_NATAL_RELATION_BLOCK_ENABLED,
+        "luck_layer_stem_control_block_enabled": LUCK_LAYER_STEM_CONTROL_BLOCK_ENABLED,
+        "relation_gap_mark_enabled": RELATION_GAP_MARK_ENABLED,
+        "structure_leg_position_note_enabled": STRUCTURE_LEG_POSITION_NOTE_ENABLED,
         "marriage_decision_window_enabled": MARRIAGE_DECISION_WINDOW_ENABLED,
         "water_dike_layer_enabled": WATER_DIKE_LAYER_ENABLED,
         "execution_flow_layer_enabled": EXECUTION_FLOW_LAYER_ENABLED,

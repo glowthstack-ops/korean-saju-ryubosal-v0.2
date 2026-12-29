@@ -14,7 +14,7 @@ import {
   JA_HOUR_RULE_DESC, JA_HOUR_RULE_LABEL,
   type CalibrationResult, type JaHourRule, type LuckPillar, type LuckSinsal, type ManseResult,
   type FolkTabooHit, type SamjaeInfo,
-  type Profile, type StructurePatternItem, type PatternTimeline, type PatternTimelineCell, type PatternTimelineRow,
+  type Profile, type StemPairImageItem, type StructurePatternItem, type PatternTimeline, type PatternTimelineCell, type PatternTimelineRow,
 } from "@/lib/types";
 
 // 백엔드 응답에 일부 필드가 없어도(구버전/부분 데이터) 깨지지 않도록 방어.
@@ -648,6 +648,9 @@ const REL_LABEL: Record<string, string> = {
 // 지장간 기반 관계(암합·지장간합)는 보조 신호 — 다이어그램에서 제외하고
 // '원국 구조 상세' 목록에만 표기(자합은 동일 기둥이라 화살표 도식 자체가 불가).
 const DIAGRAM_EXCLUDE = new Set(["hidden_stem_combination", "hidden_hidden_combination"]);
+// 두 자리 관계의 거리 표기(백엔드 StructuralInteraction.gap) — 붙은 관계(adjacent)는 표기하지 않는다.
+// 천간의 월간–시간은 사이에 일간만 있어 백엔드가 붙은 것으로 준다.
+const GAP_LABEL: Record<string, string> = { skip: "한 칸 건넘", far: "멀리 떨어짐" };
 // 컬럼 배치 순서 — 상단 사주 명식과 동일하게 시·일·월·년(좌→우).
 const COL_ORDER = ["hour", "day", "month", "year"] as const;
 
@@ -744,7 +747,8 @@ function itemLine(item: Record<string, unknown>, pillars: Pillars): string {
       .join(" × ");
     return `${itemLabel(item)}: ${readable}${pos ? ` (${pos})` : ""}`;
   }
-  return `${itemLabel(item)}: ${chars}${pos ? ` (${pos})` : ""}`;
+  const gap = GAP_LABEL[String(item.gap ?? "")];
+  return `${itemLabel(item)}: ${chars}${pos ? ` (${pos})` : ""}${gap ? ` · ${gap}` : ""}`;
 }
 
 // 표시 순서: 천간합 → 천간충 → 지지합 → 지지충 → 지지형 → 지지파 → 지지해.
@@ -781,7 +785,9 @@ const colCenter = (i: number) => (i + 0.5) * 25;
 function InteractionRow({ item, pillars }: { item: Record<string, unknown>; pillars: Pillars }) {
   const scope = String(item.scope);
   const positions = (item.positions as string[]) ?? [];
-  const label = REL_LABEL[String(item.relation_type)] ?? "관계";
+  // 떨어진 관계는 라벨 옆에 거리를 적는다(백엔드 gap — 붙은 관계는 그대로).
+  const gap = GAP_LABEL[String(item.gap ?? "")];
+  const label = (REL_LABEL[String(item.relation_type)] ?? "관계") + (gap ? ` · ${gap}` : "");
   const cols = [...new Set(positions.map((p) => COL_ORDER.indexOf(p as typeof COL_ORDER[number])))]
     .filter((c) => c >= 0)
     .sort((a, b) => a - b);
@@ -832,13 +838,27 @@ function patternLine(p: StructurePatternItem): string {
   const desc = p.llm_tag.replace(/^[^:]+:\s*/, "");
   const alias = p.aliases.length ? ` (별칭: ${p.aliases.join("·")})` : "";
   const basis = p.basis_note ? ` · ${p.basis_note}` : "";
+  // 구조를 이루는 두 십성 글자가 놓인 자리(백엔드 계산값) — 성립 조건이 아니라 붙어 있는지 떨어져 있는지의 표기다.
+  const place = p.position_note ? ` · 자리: ${p.position_note}` : "";
   // 오행 구조는 이 명식에서 그 오행이 어느 십성인지 함께 적는다(백엔드 계산값).
   const chart = p.chart_note ? ` (이 명식: ${p.chart_note})` : "";
-  return `${p.name_ko}(${p.name_hanja}) — ${desc}${chart}${alias}${basis}`;
+  return `${p.name_ko}(${p.name_hanja}) — ${desc}${chart}${alias}${basis}${place}`;
+}
+
+// 글자 물상 한 칸의 자리 표기 — "연간 庚 · 연지 申의 본기 庚" 꼴(천간 → 지지 본기). 백엔드 프롬프트 줄과 같은 꼴.
+const STEM_PAIR_PILLAR_KO: Record<string, string> = { year: "연", month: "월", day: "일", hour: "시" };
+function stemPairSpot(it: StemPairImageItem): string {
+  const stems = it.spots.filter((s) => s.kind === "stem").map((s) => `${STEM_PAIR_PILLAR_KO[s.pillar] ?? s.pillar}간`);
+  const mains = it.spots.filter((s) => s.kind === "main").map((s) => `${STEM_PAIR_PILLAR_KO[s.pillar] ?? s.pillar}지 ${s.branch ?? ""}`);
+  const parts: string[] = [];
+  if (stems.length > 0) parts.push(`${stems.join("·")} ${it.other}`);
+  if (mains.length > 0) parts.push(`${mains.join("·")}의 본기 ${it.other}`);
+  return parts.join(" · ");
 }
 
 export function StructurePanel({ result }: { result: ManseResult }) {
   const patterns = result.structure_patterns ?? [];
+  const stemPairs = result.stem_pair_images ?? [];
   const hourUnknown = isHourUnknown(result);
   const hu = hourUnknownOf(result);
   // 시주 미상: 백엔드가 '후보 전부 일치' 배합만 남긴다. 갈리는 배합은 이름만 흐리게 두고 레이어로 덮는다.
@@ -853,6 +873,8 @@ export function StructurePanel({ result }: { result: ManseResult }) {
   // 정렬: 천간 항목 → 지지 항목.
   const amplifiers = result.structure_analysis.amplifiers ?? [];
   const allItems = [...items, ...amplifiers].sort((a, b) => itemOrder(a) - itemOrder(b));
+  // 판정에 쓰지 않는 반합(떨어져 있고 그 오행이 천간에 없음) — 상세 목록 끝에 표기와 함께 싣는다.
+  const weakItems = result.structure_analysis.weak_interactions ?? [];
   const gm = result.structure_analysis.gongmang as Record<string, unknown> | null;
   const dayVoid = (gm?.day_basis_empty_branches as string[] | undefined) ?? [];
   // 년 기준 공망은 표시하지 않는다(2026-11-12 데굴님: 연주·일주 병용 기준은 일주만 인정).
@@ -883,11 +905,24 @@ export function StructurePanel({ result }: { result: ManseResult }) {
           격 후보·대운 상세 정리와 위치를 통일(2026-09-22 데굴님 지시). */}
       <Collapsible title="원국 구조 상세" className="mx-4 mt-3">
         <ul className="space-y-0.5">
-          {allItems.length === 0 && (
+          {allItems.length === 0 && weakItems.length === 0 && (
             <li className="text-gray-400">합·충·형·파·해·병존 등 특이 항목 없음</li>
           )}
           {allItems.map((it, idx) => <li key={idx}>{itemLine(it, pillars)}</li>)}
+          {weakItems.map((it, idx) => (
+            <li key={`weak-${idx}`} className="text-gray-400">{itemLine(it, pillars)} · 힘 약함</li>
+          ))}
         </ul>
+        {weakItems.length > 0 && (
+          <div className="mt-0.5 text-gray-400">
+            &lsquo;힘 약함&rsquo;은 두 글자가 떨어져 있고 그 오행이 천간에도 없어 합의 작용으로 세지 않은 반합입니다.
+          </div>
+        )}
+        {[...allItems, ...weakItems].some((it) => GAP_LABEL[String(it.gap ?? "")]) && (
+          <div className="mt-0.5 text-gray-400">
+            &lsquo;한 칸 건넘&rsquo;·&lsquo;멀리 떨어짐&rsquo;은 두 글자가 붙어 있지 않다는 표기입니다. 붙은 관계보다 작용이 가볍습니다.
+          </div>
+        )}
         {/* 구조 배합(십성·오행 배합) — 백엔드 선별본 그대로, 강도 내림차순·상한 없음(2026-10-17 데굴님 승인). */}
         {(patterns.length > 0 || hourUnknown) && (
           <div className="mt-1.5 border-t border-gray-200 pt-1.5">
@@ -921,6 +956,30 @@ export function StructurePanel({ result }: { result: ManseResult }) {
                   <li>상관생재(傷官生財) — 표현·기획이 수익으로 연결되는 구조</li>
                 </ul>
               </GhostOverlay>
+            )}
+          </div>
+        )}
+        {/* 글자 물상(2026-12-29) — 일간이 연·월·시 천간과 지지의 본기를 만나 이루는 그림의 이름(십간론).
+            구조 배합과 달리 세력을 보지 않고 글자가 만난 모양만 이름 붙인 것이라 따로 묶는다.
+            천간에 드러난 칸과 지지에 숨은 칸을 갈라 적는다(백엔드 tier_label). 辰·戌·丑·未의 본기는 칸을 만들지 않는다. */}
+        {stemPairs.length > 0 && (
+          <div className="mt-1.5 border-t border-gray-200 pt-1.5">
+            <div className="mb-0.5 flex items-center font-bold text-gray-700">
+              글자 물상(일간 기준)
+              <InfoTooltip text="일간이 원국의 다른 글자(연·월·시 천간, 지지의 본기)와 만나 이루는 그림에 붙은 이름입니다. 그 글자가 천간에 드러나 있으면 겉으로 보이는 그림이고, 지지에만 숨어 있으면 속에 깔린 그림입니다. 辰·戌·丑·未의 본기는 다른 오행을 품은 흙이라 세지 않습니다. 두 글자가 만난 모양을 가리킬 뿐 길흉 판정이 아니며, 실제 작용은 용신과 세력, 운의 흐름과 함께 봅니다." />
+            </div>
+            <ul className="space-y-0.5">
+              {stemPairs.map((it) => (
+                <li key={it.other}>
+                  {it.name}({it.hanja}) — {stemPairSpot(it)}({it.ten_god})
+                  {it.tier_label ? <span className={it.exposed === false ? "text-gray-400" : "text-gray-600"}> · {it.tier_label}</span> : null}
+                  : {it.text}
+                  {it.note ? ` ${it.note}` : ""}
+                </li>
+              ))}
+            </ul>
+            {hourUnknown && (
+              <div className="mt-0.5 text-gray-400">시주 미상 — 연·월·일 세 기둥의 글자만 본 것입니다.</div>
             )}
           </div>
         )}
@@ -1234,61 +1293,171 @@ function PatternTimelinePanel({ tl, loading }: { tl: PatternTimeline | null; loa
       </GhostOverlay>
     );
   }
-  if (tl.rows.length === 0) return null;
+  const stemPairRows = tl.stem_pair_rows ?? [];
+  if (tl.rows.length === 0 && stemPairRows.length === 0) return null;
+  // 배치(2026-12-30 데굴님 지적 — "구조 캘린더와 구조 설명이 떨어져 있어 혼란"): 표마다 한 묶음으로 두고
+  // 묶음 안에서 기호 → 표 → 그 표의 설명 → 읽는 법 순으로 싣는다. 구조 배합의 설명이 글자 물상 표 아래에
+  // 떨어져 있던 것을 제 표 바로 아래로 옮겼고, 글자 물상은 마우스 오버로만 보이던 뜻을 표 아래에 적는다.
   return (
     <Collapsible title={`${tl.year}년 구조 배합 흐름 (원국 → 대운 → 세운 → 월)`} className="mt-2">
-      <div className="mb-1.5 text-[10px] leading-snug text-gray-400">
-        ＋신규 성립 · ↑강화 · ↓완화 · ×해소 · ●작동 중 · ·변동 없음 — 각 칸은 직전 층 대비(대운=원국, 세운=대운, 월=세운).
-        구조 작동의 변화이지 길흉 판정이 아닙니다.
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-center text-[11px]">
-          <thead className="text-gray-400">
-            <tr className="border-b">
-              <th className="px-1 py-1 text-left">배합</th>
-              <th className="px-1 py-1">원국</th>
-              <th className="px-1 py-1">대운{tl.daewoon_ganji ? ` ${tl.daewoon_ganji}` : ""}</th>
-              <th className="border-r-2 border-gray-300 px-1 py-1">세운{tl.year_ganji ? ` ${tl.year_ganji}` : ""}</th>
-              {/* 월 순서는 간지 스트립과 같게 우→좌 오름차순(12월이 왼쪽) — 2026-10-17 데굴님 지적.
-                  칸마다 왼쪽 구분선을 두어 월 경계를 보이게 한다. */}
-              {[...tl.month_labels].map((m, i) => ({ m, i })).reverse().map(({ m, i }) => (
-                <th key={m} className="border-l border-gray-200 px-1 py-1 font-normal" title={`${m} ${tl.month_ganji[i] ?? ""}`}>
-                  {Number(m.slice(5))}
-                </th>
+      <p className="text-[10px] leading-snug text-gray-500">
+        각 칸은 직전 층 대비(대운=원국, 세운=대운, 월=세운)입니다.
+      </p>
+      {tl.rows.length > 0 && (
+        <TimelineSection title="구조 배합" className="mt-2">
+          <TimelineLegend items={PATTERN_LEGEND} />
+          <TimelineTable
+            tl={tl} head="배합" natalLabel="성립"
+            rows={tl.rows.map((r) => ({ ...r, key: r.pattern_id }))}
+          />
+          <div className="mt-3 text-[10px] font-medium text-gray-500">구조별 흐름</div>
+          <ul className="mt-1 divide-y divide-gray-100 border-y border-gray-100 text-[11px] text-gray-700">
+            {tl.rows.map((r) => {
+              const flags = r.flags.map((f) => FLAG_KO[f]).filter(Boolean);
+              return (
+                <li key={r.pattern_id} className="py-1.5 sm:flex sm:gap-3">
+                  <div className="shrink-0 font-semibold text-gray-800 sm:w-20">{r.name_ko}</div>
+                  <div className="min-w-0">
+                    <FlowSteps summary={r.summary} />
+                    {flags.length > 0 && (
+                      <div className="mt-0.5 text-[10px] leading-snug text-gray-500">{flags.join(" · ")}</div>
+                    )}
+                    {legLines(r, tl.month_labels).map((ln) => (
+                      <div key={ln} className="mt-0.5 text-[10px] leading-snug text-gray-500">근거 글자 — {ln}</div>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-2 text-[10px] leading-snug text-gray-400">
+            대운 칸은 그 10년 동안 원국처럼 깔리는 판의 변화이고, 세운·월 칸은 그 해·그 달에만 나타나는 작동입니다 — 세운·월 칸의 ＋는 그 기간에 조건이 갖춰지는 &lsquo;발동&rsquo;, ×는 그 해에 막히는 &lsquo;차단&rsquo;입니다(원국 구조가 바뀌는 것은 아닙니다).
+            구조 작동의 변화이지 길흉 판정이 아닙니다.
+          </p>
+        </TimelineSection>
+      )}
+      {/* 글자 물상(2026-12-29) — 일간이 운 천간과 만나 서는 그림과 원국 칸의 묶임.
+          구조 배합과 같은 층 비교(대운=원국, 세운=대운, 월=세운)지만 세력이 아니라 글자가 만난 모양이라 묶음을 따로 둔다. */}
+      {stemPairRows.length > 0 && (
+        <TimelineSection title="글자 물상(일간 기준)" className="mt-3">
+          <TimelineLegend items={STEM_PAIR_LEGEND} />
+          <TimelineTable
+            tl={tl} head="물상" natalLabel="있음"
+            rows={stemPairRows.map((r) => ({ ...r, key: r.other, title: r.text }))}
+          />
+          <div className="mt-3 text-[10px] font-medium text-gray-500">물상의 뜻</div>
+          <ul className="mt-1 divide-y divide-gray-100 border-y border-gray-100 text-[11px] text-gray-700">
+            {stemPairRows.map((r) => (
+              <li key={r.other} className="py-1.5 sm:flex sm:gap-3">
+                <div className="shrink-0 font-semibold text-gray-800 sm:w-20">{r.name_ko}</div>
+                <div className="min-w-0 leading-snug">{r.text}</div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[10px] leading-snug text-gray-400">
+            대운 칸은 그 10년 동안 원국 글자처럼 함께 서는 그림, 세운·월 칸은 그 해·그 달에만 스치는 그림입니다.
+            두 글자가 만난 모양의 이름이지 길흉 판정이 아닙니다.
+          </p>
+        </TimelineSection>
+      )}
+    </Collapsible>
+  );
+}
+// 표의 기호 범례 — 칸과 같은 색으로 보여 표와 이어 읽게 한다.
+const PATTERN_LEGEND: Array<[string, string, string]> = [
+  ["＋", "신규 성립", CELL_CLASS.new], ["↑", "강화", CELL_CLASS.strengthened], ["↓", "완화", CELL_CLASS.weakened],
+  ["×", "해소", CELL_CLASS.resolved], ["●", "작동 중", "text-gray-500"], ["·", "변동 없음", "text-gray-400"],
+];
+const STEM_PAIR_LEGEND: Array<[string, string, string]> = [
+  ["＋", "듦", CELL_CLASS.new], ["↑", "겹쳐 듦", CELL_CLASS.strengthened], ["↓", "약해짐", CELL_CLASS.weakened],
+  ["×", "멈춤", CELL_CLASS.resolved], ["●", "서 있음", "text-gray-500"],
+];
+function TimelineLegend({ items }: { items: Array<[string, string, string]> }) {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-500">
+      {items.map(([sym, label, cls]) => (
+        <span key={label} className="inline-flex items-center gap-1">
+          <span className={`inline-block w-3 text-center text-[11px] ${cls}`}>{sym}</span>
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}
+/** 표 하나와 그 설명을 한데 묶는 흰 바탕 묶음 — 펼친 카드의 회색 바탕 위에서 경계가 보이게 한다. */
+function TimelineSection({ title, className = "", children }: { title: string; className?: string; children: ReactNode }) {
+  return (
+    <section className={`rounded-md border border-gray-200 bg-white ${className}`}>
+      <h4 className="border-b border-gray-100 px-2.5 py-2 text-xs font-semibold text-gray-800">{title}</h4>
+      <div className="px-2.5 py-2.5">{children}</div>
+    </section>
+  );
+}
+interface TimelineTableRow {
+  key: string;
+  name_ko: string;
+  name_hanja: string;
+  natal_established: boolean;
+  daewoon: PatternTimelineCell | null;
+  year: PatternTimelineCell | null;
+  months: Array<PatternTimelineCell | null>;
+  title?: string;
+}
+/** 원국 → 대운 → 세운 → 월 표(구조 배합·글자 물상 공용). 이름 칸은 좁은 화면에서 옆으로 밀어도 남게 고정한다. */
+function TimelineTable({ tl, head, natalLabel, rows }: {
+  tl: PatternTimeline; head: string; natalLabel: string; rows: TimelineTableRow[];
+}) {
+  return (
+    <div className="mt-2 overflow-x-auto">
+      <table className="w-full text-center text-[11px]">
+        <thead className="text-gray-500">
+          <tr className="border-b border-gray-200">
+            <th className="sticky left-0 bg-white px-1 py-1.5 text-left font-medium">{head}</th>
+            <th className="whitespace-nowrap px-1 py-1.5 font-medium">원국</th>
+            <th className="whitespace-nowrap px-1 py-1.5 font-medium">대운{tl.daewoon_ganji ? ` ${tl.daewoon_ganji}` : ""}</th>
+            <th className="whitespace-nowrap border-r-2 border-gray-300 px-1 py-1.5 font-medium">세운{tl.year_ganji ? ` ${tl.year_ganji}` : ""}</th>
+            {/* 월 순서는 간지 스트립과 같게 우→좌 오름차순(12월이 왼쪽) — 2026-10-17 데굴님 지적.
+                칸마다 왼쪽 구분선을 두어 월 경계를 보이게 한다. */}
+            {[...tl.month_labels].map((m, i) => ({ m, i })).reverse().map(({ m, i }) => (
+              <th key={m} className="border-l border-gray-200 px-1 py-1.5 font-normal" title={`${m} ${tl.month_ganji[i] ?? ""}`}>
+                {Number(m.slice(5))}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {rows.map((r) => (
+            <tr key={r.key}>
+              <td className="sticky left-0 whitespace-nowrap bg-white px-1 py-1.5 text-left text-gray-700" title={r.title}>
+                {r.name_ko}{r.name_hanja ? <span className="ml-0.5 text-[10px] text-gray-400">{r.name_hanja}</span> : null}
+              </td>
+              <td className="whitespace-nowrap px-1 py-1.5">{r.natal_established ? <span className="text-gray-700">{natalLabel}</span> : <span className="text-gray-300">–</span>}</td>
+              <td className={`whitespace-nowrap px-1 py-1.5 ${cellClass(r.daewoon)}`}>{r.daewoon && r.daewoon.status !== "unchanged" ? r.daewoon.label : cellSymbol(r.daewoon)}</td>
+              <td className={`whitespace-nowrap border-r-2 border-gray-300 px-1 py-1.5 ${cellClass(r.year)}`}>{r.year && r.year.status !== "unchanged" ? r.year.label : cellSymbol(r.year)}</td>
+              {r.months.map((c, i) => ({ c, i })).reverse().map(({ c, i }) => (
+                <td key={i} className={`border-l border-gray-200 px-1 py-1.5 ${cellClass(c)}`} title={c ? `${tl.month_labels[i]} ${c.label}${c.legs ? ` — ${c.legs}` : ""}` : tl.month_labels[i]}>
+                  {cellSymbol(c)}
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {tl.rows.map((r) => (
-              <tr key={r.pattern_id}>
-                <td className="whitespace-nowrap px-1 py-1 text-left text-gray-700">
-                  {r.name_ko}{r.name_hanja ? <span className="ml-0.5 text-[10px] text-gray-400">{r.name_hanja}</span> : null}
-                </td>
-                <td className="px-1 py-1">{r.natal_established ? <span className="text-gray-700">성립</span> : <span className="text-gray-300">–</span>}</td>
-                <td className={`px-1 py-1 ${cellClass(r.daewoon)}`}>{r.daewoon && r.daewoon.status !== "unchanged" ? r.daewoon.label : cellSymbol(r.daewoon)}</td>
-                <td className={`border-r-2 border-gray-300 px-1 py-1 ${cellClass(r.year)}`}>{r.year && r.year.status !== "unchanged" ? r.year.label : cellSymbol(r.year)}</td>
-                {r.months.map((c, i) => ({ c, i })).reverse().map(({ c, i }) => (
-                  <td key={i} className={`border-l border-gray-200 px-1 py-1 ${cellClass(c)}`} title={c ? `${tl.month_labels[i]} ${c.label}${c.legs ? ` — ${c.legs}` : ""}` : tl.month_labels[i]}>
-                    {cellSymbol(c)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="mt-2 space-y-0.5 text-[11px] text-gray-700">
-        {tl.rows.map((r) => (
-          <li key={r.pattern_id}>
-            <span className="font-semibold">{r.name_ko}</span> — {r.summary}
-            {r.flags.some((f) => FLAG_KO[f]) && <span className="ml-1 text-[10px] text-gray-400">({r.flags.map((f) => FLAG_KO[f]).filter(Boolean).join(" · ")})</span>}
-            {legLines(r, tl.month_labels).map((ln) => (
-              <div key={ln} className="ml-2 text-[10px] text-gray-500">근거 글자 — {ln}</div>
-            ))}
-          </li>
-        ))}
-      </ul>
-    </Collapsible>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+/** 엔진이 만든 흐름 한 줄("원국 성립 → 대운 해소 → 4·5월 강화")을 단계마다 끊어 보이게 한다(문구는 그대로). */
+function FlowSteps({ summary }: { summary: string }) {
+  const steps = summary.split(" → ");
+  return (
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 leading-snug">
+      {steps.map((s, i) => (
+        <span key={i} className="inline-flex items-center gap-1">
+          {i > 0 && <span aria-hidden="true" className="text-gray-300">→</span>}
+          <span className={i === 0 ? "text-gray-500" : "text-gray-800"}>{s}</span>
+        </span>
+      ))}
+    </div>
   );
 }
 /** 신규 성립 칸의 다리별 근거 글자(엔진 값) — 어느 글자가 어느 십성으로 구조를 세웠는지. */
