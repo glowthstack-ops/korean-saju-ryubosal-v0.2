@@ -8,7 +8,7 @@ import { ConsensusBadge, GhostInline, GhostOverlay, hourUnknownOf, isHourUnknown
 import { FolkCompass, folkDegreeLabel } from "./FolkCompass";
 import { fetchLuckMonths, fetchPatternTimeline, fetchSinsalGlossary, type SinsalGlossaryEntry } from "@/lib/api";
 import { visibleSinsal } from "@/lib/sinsal-display";
-import { ELEMENT_KO, elementLabel, elementStyle, ganjiKo } from "@/lib/elements";
+import { ELEMENT_KO, STEM_ELEMENT, elementLabel, elementStyle, ganjiKo } from "@/lib/elements";
 import { applyCalibrationToLuckCycles, applyCalibrationToLuckPillars } from "@/lib/luck-calibration";
 import {
   JA_HOUR_RULE_DESC, JA_HOUR_RULE_LABEL,
@@ -383,6 +383,10 @@ function TenGodGroupChart({ data }: { data: Record<string, number> }) {
   );
 }
 
+// 암장 십성 자리·단계 표기.
+const AMJANG_PILLAR_KO: Record<string, string> = { year: "연지", month: "월지", day: "일지", hour: "시지" };
+const AMJANG_STAGE_KO: Record<string, string> = { middle: "중기", residual: "여기" };
+
 const DIST_MODES = [
   { key: "raw", label: "사주원국", desc: "지장간 미적용 · 원국 표면 글자 기준" },
   { key: "env", label: "지장간+환경보정", desc: "지장간 반영 · 일간 제외 환경 분포" },
@@ -393,6 +397,11 @@ export function DistributionPanel({ result }: { result: ManseResult }) {
   const fe = result.force_analysis.five_elements;
   const tg = result.force_analysis.ten_gods;
   const amjang = fe.hidden_only_elements ?? [];
+  const amjangGods = result.amjang_ten_gods ?? [];
+  // 십성 풀이 줄이 이미 보여 주는 글자는 오행 기준 목록에서 뺀다(같은 지장간 글자를 두 번 보이지 않게).
+  // 오행 기준 목록의 글자는 한글('갑'), 십성 풀이 줄의 글자는 한자('甲')로 실려 온다 — 둘 다로 견준다.
+  const amjangGodStems = new Set(amjangGods.flatMap((a) => [a.stem, ganjiKo(a.stem)]));
+  const amjangRest = amjang.flatMap((h) => h.sources).filter((s) => !amjangGodStems.has(s.stem));
   const [mode, setMode] = useState<(typeof DIST_MODES)[number]["key"]>("env");
 
   // 모드별 데이터 소스(오행/십성).
@@ -457,22 +466,47 @@ export function DistributionPanel({ result }: { result: ManseResult }) {
           <ChartHeading title="십성" right="일간 제외" over={tgOver} weak={tgWeak} absent={tgAbsent} />
           <TenGodGroupChart data={src.tg} />
         </div>
-        {/* 암장: 오행이자 십성 → 하단에 합쳐, 위치별 지장간·오행(색배지)·십성을 함께 표기. */}
-        {amjang.length > 0 && (
+        {/* 암장(2026-12-29 한 블록으로 합침 — 데굴님 "두 개가 겹치는 것 같은데?"): 종전 '암장'(오행 기준)과
+            '암장 십성'이 같은 지장간 글자를 두 번 보여 줬다. 십성 풀이가 있는 글자는 이름·자리·오행·십성·풀이를
+            한 줄 묶음으로, 풀이가 없는 글자(시주 미상·구버전 응답)는 종전처럼 자리·오행·십성만 보인다. */}
+        {(amjangGods.length > 0 || amjangRest.length > 0) && (
           <div className="text-[11px] text-gray-500">
             <div className="text-[11px]">
               <span className="font-semibold text-gray-700">암장</span>
-              <span className="text-gray-400"> - 지장간에만 있음</span>
+              <span className="text-gray-400"> - 천간·지지 본기에 없고 지장간에만 있음</span>
             </div>
-            <ul className="mt-0.5 space-y-0.5">
-              {amjang.flatMap((h) => h.sources).map((s, i) => (
-                <li key={i} className="flex flex-wrap items-center gap-1.5">
+            {/* 머리말(암장) 아래 딸린 항목임이 보이고 항목끼리도 갈리게, 항목마다 옅은 상자를 둔다
+                (암장이 여럿인 명식에서 줄이 이어져 보이던 문제) — 항목 이름은 머리말보다 한 단계 가볍게. */}
+            <ul className="mt-1 space-y-1">
+              {amjangGods.map((a, i) => (
+                <li key={`g${i}`} className="rounded border border-gray-200 bg-gray-50 px-2 py-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium text-gray-600">
+                      {a.name}({a.hanja})
+                    </span>
+                    <span className="text-gray-600">
+                      {a.hosts
+                        .map((h) => `${h.branch}(${AMJANG_PILLAR_KO[h.pillar] ?? h.pillar}) ${AMJANG_STAGE_KO[h.stage] ?? h.stage}`)
+                        .join(" · ")}{" "}
+                      {a.stem}
+                    </span>
+                    {/* 오행: 사주 원국 범례와 동일한 색 배지 */}
+                    <span className={`rounded px-1.5 py-0.5 ${elementStyle(STEM_ELEMENT[a.stem])}`}>
+                      {elementLabel(STEM_ELEMENT[a.stem])}
+                    </span>
+                    {/* 십성: 십성 그래프 과다/부족 표시와 동일한 단일 컬러 칩 */}
+                    {tgBadge(a.ten_god)}
+                  </div>
+                  <p className="mt-0.5 leading-relaxed text-gray-600">{a.text}</p>
+                  {a.partner_text && <p className="mt-0.5 leading-relaxed text-gray-600">{a.partner_text}</p>}
+                </li>
+              ))}
+              {amjangRest.map((s, i) => (
+                <li key={`r${i}`} className="flex flex-wrap items-center gap-1.5 rounded border border-gray-200 bg-gray-50 px-2 py-1">
                   <span className="text-gray-600">{s.position} {s.stage} {s.stem}</span>
-                  {/* 오행: 사주 원국 범례와 동일한 색 배지 */}
                   <span className={`rounded px-1.5 py-0.5 ${elementStyle(s.element)}`}>
                     {elementLabel(s.element)}
                   </span>
-                  {/* 십성: 십성 그래프 과다/부족 표시와 동일한 단일 컬러 칩 */}
                   {tgBadge(s.ten_god)}
                 </li>
               ))}
@@ -505,8 +539,15 @@ export function GeokgukPanel({ result }: { result: ManseResult }) {
   // C1-c C안(2026-10-08): 종격 두 기준(격국 신호 vs 용신 검출)이 어긋난 명식에만 안내(판정 통일 아님).
   const fc = g.follow_consistency as Record<string, unknown> | null | undefined;
   const aux = (g.auxiliary_structures as string[] | undefined) ?? [];
-  // 파격은 코드 대신 한글 근거(evidence)+구제 여부로 표시.
-  const failures = ((e?.failures as Array<Record<string, unknown>> | undefined) ?? []).filter((f) => f.active);
+  // 병은 코드 대신 한글 근거(evidence)+구제 여부로 표시.
+  // active=false 항목은 병으로 세지 않는다(2026-12-29): tier 'minor' = 약한 요인(월지 해·자형),
+  // 'note' = 참고 표지(시지와의 요충·떨어진 자리의 형·풀린 자형).
+  const allFailures = (e?.failures as Array<Record<string, unknown>> | undefined) ?? [];
+  const failures = allFailures.filter((f) => f.active);
+  const failureMinor = allFailures.filter((f) => !f.active && f.tier === "minor");
+  const failureNotes = allFailures.filter((f) => !f.active && f.tier !== "minor");
+  const failureDetail = (f: Record<string, unknown>) =>
+    `${String(f.evidence)}${f.rescue_evidence ? ` — ${String(f.rescue_evidence)}` : ""}`;
   const sfGrade = String(e?.success_failure_grade ?? "");
   // 특수격으로 치환된 명식의 성패 평가는 밀려난 정격 후보를 잰 값이다 — 무엇을 잰 값인지 밝힌다.
   const sfBasis = special?.override && special.jeonggyeok ? `정격 ${String(special.jeonggyeok)} 기준: ` : "";
@@ -560,7 +601,17 @@ export function GeokgukPanel({ result }: { result: ManseResult }) {
           <div className="text-gray-500">{String(e.clarity_policy)}</div>
           {failures.length > 0 && (
             <div className="text-amber-700">
-              {sfBasis ? "정격 기준 " : ""}병(파격): {failures.map((f) => `${String(f.evidence)}${f.rescued ? "(구제 있음)" : "(구제 없음)"}`).join(" · ")}
+              {sfBasis ? "정격 기준 " : ""}격을 흔드는 요인(병): {failures.map((f) => `${String(f.evidence)}${f.rescued ? "(구제 있음)" : "(구제 없음)"}`).join(" · ")}
+            </div>
+          )}
+          {failureMinor.length > 0 && (
+            <div className="text-amber-600">
+              약한 요인: {failureMinor.map(failureDetail).join(" · ")}
+            </div>
+          )}
+          {failureNotes.length > 0 && (
+            <div className="text-gray-500">
+              참고(병으로 세지 않음): {failureNotes.map(failureDetail).join(" · ")}
             </div>
           )}
         </div>

@@ -32,6 +32,12 @@ export function naeumElement(naeum?: string | null): string | undefined {
   return NAEUM_KO_TO_HANJA[naeum.slice(-1)];
 }
 
+// 천간 오행 — 지장간 글자처럼 오행이 따로 실려 오지 않는 자리의 색 배지용.
+export const STEM_ELEMENT: Record<string, string> = {
+  "甲": "木", "乙": "木", "丙": "火", "丁": "火", "戊": "土",
+  "己": "土", "庚": "金", "辛": "金", "壬": "水", "癸": "水",
+};
+
 // 천간 음양(陰陽). 지지는 본기(정기) 지장간의 음양으로 표기한다(체용 기준: 巳=양화, 亥=양수).
 export const STEM_YINYANG: Record<string, "양" | "음"> = {
   "甲": "양", "乙": "음", "丙": "양", "丁": "음", "戊": "양",

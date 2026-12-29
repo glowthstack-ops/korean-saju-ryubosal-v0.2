@@ -26,6 +26,8 @@ _REASON_BY_REL = {
     "punishment": "month_branch_punished",
     "self_punishment": "month_branch_self_punished",
 }
+#: 월지와 붙은 자리(연지·일지). 떨어진 자리(시지)의 충은 요충이라 근거 이름을 따로 둔다.
+_ADJACENT_TO_MONTH = frozenset({"year", "day"})
 # 특수격 주격 치환 임계값(타입별, 보수적). 미만이면 정격 유지 + '병행 검토' 신호만.
 #   dominant 0.60 ≈ 압도 오행 80%+, follow 0.70 ≈ root_score ≤ 3(거의 무근).
 #   → 가전왕/가종격(경계)은 치환하지 않고 병행 표기해 오확정을 막는다.
@@ -140,11 +142,20 @@ def detect_geokguk(
     if not month_damaged_rels:
         reasons.append("month_branch_supported")
     for i in month_damaged_rels:
-        reasons.append(_REASON_BY_REL.get(i.relation_type, "month_branch_damaged"))
+        reason = _REASON_BY_REL.get(i.relation_type, "month_branch_damaged")
+        if i.relation_type == "clash" and not (_ADJACENT_TO_MONTH & set(i.positions)):
+            reason = "month_branch_clashed_remote"
+        reasons.append(reason)
     if month_void:
         reasons.append("month_branch_void")
 
-    if month_damaged_rels or month_void:
+    # 평가가 없을 때(force 미전달)의 임시 등급 — 붙은 자리의 충·형과 공망만 '패'로 본다
+    # (2026-12-29: 요충·자형은 병으로 세지 않는다. 평가가 있으면 아래에서 성패 등급으로 덮어쓴다).
+    month_broken = any(
+        i.relation_type in ("clash", "punishment") and _ADJACENT_TO_MONTH & set(i.positions)
+        for i in month_damaged_rels
+    )
+    if month_broken or month_void:
         formation_level = "패"
     elif main_qi_exposed or same_ten_god_exposed:
         formation_level = "성"

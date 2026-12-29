@@ -955,6 +955,35 @@ class HiddenLatentTextFile(_AliasModel):
     items: list[HiddenLatentTextItem] = Field(min_length=10, max_length=10)
 
 
+#: marriage_decision_text.json id 정확 커버리지(2026-12-29 결혼 결정 안정 창) — 엔진
+#: `marriage_decision_window.MARRIAGE_DECISION_TEXT_IDS` 와 같다(단위 테스트가 대조한다).
+MARRIAGE_DECISION_TEXT_IDS: tuple[str, ...] = (
+    "header", "pair_water_fire", "pair_wood_metal", "pair_earth", "struck",
+    "grade_overlap", "grade_sewoon", "grade_daewoon", "grade_none", "cand_overlap",
+    "advice_after", "advice_rush", "advice_virtue", "rule", "reason",
+    "pair_header", "pair_one", "pair_both", "pair_none", "pair_rule", "daewoon_tag",
+)
+
+
+class MarriageDecisionTextItem(_AliasModel):
+    """결혼 결정 안정 창 문구 1건 (marriage_decision_text.json, 2026-12-29) — 서술 전용."""
+
+    id: str
+    condition: str = Field(min_length=4)
+    text: str = Field(min_length=10)
+    basis: str = Field(min_length=10)
+
+
+class MarriageDecisionTextFile(_AliasModel):
+    """결혼 결정 안정 창 문구 사전 — id 21종 정확 커버리지(머리말·충의 결 3·방향·등급 4·후보 대조·
+    함께 전할 말 3·사용 규칙·지시문 근거·두 사람 5·대운표 꼬리)."""
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    items: list[MarriageDecisionTextItem] = Field(min_length=21, max_length=21)
+
+
 #: storage_gate_text.json id 정확 커버리지(2026-11-13 창고 입고·개고 서술층).
 STORAGE_GATE_TEXT_IDS: tuple[str, ...] = (
     "header", "rule", "open_good", "open_bad", "open_neutral",
@@ -1689,6 +1718,49 @@ class TenGodPositionTextFile(_AliasModel):
     header: str = Field(min_length=10)
     rule: str = Field(min_length=20)
     items: list[TenGodPositionItem] = Field(min_length=8, max_length=8)
+
+
+class AmjangTenGodItem(_AliasModel):
+    """암장 십성 1칸 — 그 십성이 지장간 중기·여기에만 숨어 있을 때의 모습(십성 단위).
+
+    ten_god = 이 칸의 십성(정·편을 한 칸에 묶지 않는다), group = 그 십성의 십성군(암재·암관·암인·
+    암식·암비 이름은 군 단위), basis = 근거(데굴님 제공 표의 해당 구절·고전 원문·조사에서 근거를
+    찾지 못한 경우 그 사실).
+    """
+
+    ten_god: _TenGodName = Field(alias="tenGod")
+    group: _GroupName
+    text: str = Field(min_length=20)
+    basis: str = Field(min_length=10)
+
+
+class AmjangPartnerLine(_AliasModel):
+    """암장 십성의 배우자 줄 — 남성 암재(숨겨진 애인)·여성 암관(비밀 연애) 주의형."""
+
+    sex: Literal["male", "female"]
+    group: _GroupName
+    text: str = Field(min_length=20)
+    basis: str = Field(min_length=10)
+
+
+class AmjangTenGodTextFile(_AliasModel):
+    """암장 십성 사전 (interpretations/amjang_ten_god_text.json, 2026-12-29) — 십성 10칸.
+
+    header = 블록 머리말, rule = 블록 끝 사용 규칙, asked_frame = 암장 십성을 물은 질문의 답의 틀,
+    hour_unknown = 시주 미상인데 물은 질문에 싣는 줄, term_meaning = 물은 십성군이 이 명식에서
+    암장이 아닐 때 싣는 낱말 뜻 줄(자리표 {name}·{hanja}·{group}·{texts}).
+    """
+
+    version: str
+    note: str | None = None
+    reviewed: bool
+    header: str = Field(min_length=10)
+    rule: str = Field(min_length=20)
+    asked_frame: str = Field(alias="askedFrame", min_length=20)
+    hour_unknown: str = Field(alias="hourUnknown", min_length=20)
+    term_meaning: str = Field(alias="termMeaning", min_length=20)
+    items: list[AmjangTenGodItem] = Field(min_length=10, max_length=10)
+    partner_lines: list[AmjangPartnerLine] = Field(alias="partnerLines", min_length=2, max_length=2)
 
 
 class WaterDikeItem(_AliasModel):
@@ -4189,6 +4261,8 @@ SCHEMA_BY_PATH: dict[str, type[BaseModel]] = {
     "interpretations/element_pair_flow.json": ElementPairFlowFile,
     "interpretations/relation_ten_god_pairs.json": RelationTenGodPairsFile,
     "interpretations/ten_god_position_text.json": TenGodPositionTextFile,
+    "interpretations/amjang_ten_god_text.json": AmjangTenGodTextFile,
+    "interpretations/marriage_decision_text.json": MarriageDecisionTextFile,
     "interpretations/water_dike_text.json": WaterDikeTextFile,
     "interpretations/execution_flow_text.json": ExecutionFlowTextFile,
     "interpretations/stem_phase_text.json": StemPhaseTextFile,
@@ -6540,6 +6614,94 @@ def _lint_ten_god_position_text(file: TenGodPositionTextFile) -> list[str]:
     return errors
 
 
+#: 암장 십성 문구에 쓰지 않는 낱말 — 길흉 표지와 사람에게 붙이는 낙인 이름. '숨겨진 애인'·'비밀
+#: 연애'는 데굴님 결정(2026-12-29)으로 직접 쓴다 — 막지 않는다.
+_AMJANG_BANNED: tuple[str, ...] = (
+    "좋다", "좋은", "나쁘", "안 좋", "팔자", "길하", "흉하", "바람둥이", "불륜",
+)
+#: 배우자 줄의 성별 → 십성군(남 재성·여 관성) — 엔진의 배우자성 정의와 같다.
+_AMJANG_PARTNER_GROUP: dict[str, str] = {"male": "재성", "female": "관성"}
+_AMJANG_ENDINGS: tuple[str, ...] = ("쉽다.", "수 있다.", "편이다.", "필요가 있다.")
+
+
+def _lint_amjang_ten_god_text(file: AmjangTenGodTextFile) -> list[str]:
+    """amjang_ten_god_text.json — 십성 10칸을 한 번씩, 십성과 십성군 일치, 배우자 줄은 남 재성·
+    여 관성 한 줄씩·주의형 어미, 길흉 표지·단정 어휘 금지, 가능성형 어미."""
+    head = "interpretations/amjang_ten_god_text.json"
+    errors: list[str] = []
+    gods = [it.ten_god for it in file.items]
+    all_gods = set().union(*_DOHWA_GROUP_TEN_GODS.values())
+    if set(gods) != all_gods or len(gods) != len(set(gods)):
+        errors.append(f"{head}: 십성 10칸을 한 번씩 덮어야 한다")
+    for it in file.items:
+        if it.ten_god not in _DOHWA_GROUP_TEN_GODS[it.group]:
+            errors.append(f"{head}: {it.ten_god} 이 group '{it.group}' 에 속하지 않는다")
+        errors.extend(_scene_text_errors(head, it.ten_god, [("text", it.text)]))
+        for bad in _AMJANG_BANNED:
+            if bad in it.text:
+                errors.append(f"{head}: {it.ten_god} 에 길흉·낙인 낱말 '{bad}'")
+        if not it.text.rstrip().endswith(_AMJANG_ENDINGS):
+            errors.append(f"{head}: {it.ten_god} text 는 가능성형 어미로 맺는다")
+    pairs = sorted((pl.sex, pl.group) for pl in file.partner_lines)
+    if pairs != sorted(_AMJANG_PARTNER_GROUP.items()):
+        errors.append(f"{head}: partnerLines 는 male·재성, female·관성 한 줄씩이어야 한다")
+    for pl in file.partner_lines:
+        name = f"partnerLines·{pl.sex}"
+        errors.extend(_scene_text_errors(head, name, [("text", pl.text)]))
+        for bad in _AMJANG_BANNED:
+            if bad in pl.text:
+                errors.append(f"{head}: {name} 에 길흉·낙인 낱말 '{bad}'")
+        if not pl.text.rstrip().endswith("주의할 필요가 있다."):
+            errors.append(f"{head}: {name} 는 주의형('주의할 필요가 있다.')으로 맺는다")
+    for field, text in (("header", file.header), ("rule", file.rule),
+                        ("askedFrame", file.asked_frame), ("hourUnknown", file.hour_unknown),
+                        ("termMeaning", file.term_meaning)):
+        errors.extend(_scene_text_errors(head, field, [(field, text)]))
+    for slot in ("{name}", "{hanja}", "{group}", "{texts}"):
+        if slot not in file.term_meaning:
+            errors.append(f"{head}: termMeaning 에 자리표 {slot} 가 있어야 한다")
+    if "성립하지 않는다" not in file.term_meaning:
+        errors.append(f"{head}: termMeaning 은 이 명식에 '성립하지 않는다'는 표지를 가져야 한다")
+    return errors
+
+
+#: 결혼 결정 안정 창 문구에 쓰지 않는 낱말 — 결과 확정·금지·공포 어휘. 사용 규칙 칸(rule)은 이
+#: 낱말들을 '쓰지 말 것'으로 인용하므로 검사에서 뺀다.
+_MARRIAGE_DECISION_BANNED: tuple[str, ...] = (
+    "깨진다", "깨집니다", "오래 못 간", "하지 마라", "하지 마세요", "절대", "이혼하게", "파탄",
+    "팔자",
+)
+#: 문구가 가져야 하는 자리표(id → 자리표 목록).
+_MARRIAGE_DECISION_SLOTS: dict[str, tuple[str, ...]] = {
+    "header": ("{day}", "{clash}"), "struck": ("{luck_el}", "{day_el}"),
+    "grade_overlap": ("{years}",), "grade_sewoon": ("{years}",),
+    "grade_daewoon": ("{span}", "{clear}"), "grade_none": ("{next}",),
+    "cand_overlap": ("{years}",), "reason": ("{years}",),
+    "pair_one": ("{years}",), "pair_both": ("{years}",),
+}
+
+
+def _lint_marriage_decision_text(file: MarriageDecisionTextFile) -> list[str]:
+    """marriage_decision_text.json — id 21종을 한 번씩, 자리표 보유, 결과 확정·금지 어휘 금지
+    (사용 규칙 칸 제외), 단정 어휘 금지."""
+    head = "interpretations/marriage_decision_text.json"
+    errors: list[str] = []
+    ids = [it.id for it in file.items]
+    if sorted(ids) != sorted(MARRIAGE_DECISION_TEXT_IDS):
+        errors.append(f"{head}: id 는 {len(MARRIAGE_DECISION_TEXT_IDS)}종을 한 번씩 덮어야 한다")
+    for it in file.items:
+        for slot in _MARRIAGE_DECISION_SLOTS.get(it.id, ()):
+            if slot not in it.text:
+                errors.append(f"{head}: {it.id} 에 자리표 {slot} 가 있어야 한다")
+        errors.extend(_scene_text_errors(head, it.id, [("text", it.text)]))
+        if it.id in ("rule", "pair_rule"):
+            continue
+        for bad in _MARRIAGE_DECISION_BANNED:
+            if bad in it.text:
+                errors.append(f"{head}: {it.id} 에 결과 확정·금지 낱말 '{bad}'")
+    return errors
+
+
 #: 제방 글자 → 둑 구실 등급(2026-12-25 데굴님 제공 정리) — 戊·戌 은 둑, 未 는 약한 흙둑, 辰·丑 은
 #: 물을 품어 둑이 되기 어렵다. 己 는 정리에 없어 등급을 두지 않는다. 천간은 戊 하나, 나머지는 지지.
 _WATER_DIKE_GRADES: dict[str, tuple[str, str]] = {
@@ -7522,6 +7684,10 @@ def lint_dictionaries(directory: Path) -> list[str]:
             errors.extend(_lint_relation_ten_god_pairs(parsed))
         elif isinstance(parsed, TenGodPositionTextFile):
             errors.extend(_lint_ten_god_position_text(parsed))
+        elif isinstance(parsed, AmjangTenGodTextFile):
+            errors.extend(_lint_amjang_ten_god_text(parsed))
+        elif isinstance(parsed, MarriageDecisionTextFile):
+            errors.extend(_lint_marriage_decision_text(parsed))
         elif isinstance(parsed, WaterDikeTextFile):
             errors.extend(_lint_water_dike_text(parsed))
         elif isinstance(parsed, ExecutionFlowTextFile):

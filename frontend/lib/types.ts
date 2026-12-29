@@ -732,6 +732,22 @@ export interface ManseResult {
   } | null;
   // 원국 구조 배합(상관생재·재다신약·재극인 등) — 백엔드 선별본, 구버전 응답에는 없을 수 있어 optional.
   structure_patterns?: StructurePatternItem[] | null;
+  // 암장 십성(암재·암관·암인·암식·암비) — 십성군이 천간·지지 본기에 없고 지장간 중기·여기에만 숨은
+  // 경우. 시주 미상·해당 없음이면 빈 목록, 구버전 응답에는 없을 수 있어 optional.
+  amjang_ten_gods?: AmjangTenGodItem[] | null;
+}
+
+// 암장 십성 1건 — 숨은 글자 하나(백엔드 AmjangTenGod).
+export interface AmjangTenGodItem {
+  group: string; // 십성군(재성·관성·인성·식상·비겁)
+  name: string; // 암재·암관·암인·암식·암비
+  hanja: string;
+  stem: string;
+  ten_god: string;
+  hosts: Array<{ pillar: string; branch: string; stage: string }>;
+  text: string;
+  // 배우자성 군일 때만(남성 암재·여성 암관) — 같은 군의 첫 글자에 한 번.
+  partner_text?: string | null;
 }
 
 // 원국 구조 배합 1건 — 길흉 미확정 구조 라벨(DetectedPattern 의 화면 노출 부분집합).

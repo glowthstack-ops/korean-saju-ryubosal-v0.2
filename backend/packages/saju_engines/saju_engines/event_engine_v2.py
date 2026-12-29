@@ -2210,6 +2210,8 @@ def _apply_luck_structure_flags(
     - 구응 손상: 運破格 '경향'을 '파격'으로 격상 — GEOK_BREAK_PENALTY(경향 코드는 그대로 두고 손상
       코드를 추가 — 상위 설명의 중복 계산 방지를 위해 한 시점 1회).
     - 원국 구응 묶임: 감점 없이 근거 코드(`格_원국구응묶임_…`)만 — 서술 표지(2026-12-08).
+    - 월지 요충 발동·월지 자형 풀림: 감점 없이 근거 코드(`格_월지요충발동_…`·`格_월지자형풀림_…`)만
+      — 서술 표지(2026-12-29).
     - 특수격 역행: −GEOK_BREAK_PENALTY.
     """
     if result.pillars is None:
@@ -2257,6 +2259,11 @@ def _apply_luck_structure_flags(
     if fl.natal_rescue_bound:
         # 원국 구응 묶임(2026-12-08 데굴님 결정) — 서술 표지만 남기고 감점하지 않는다.
         reasons.append(f"格_원국구응묶임_{fl.natal_rescue_bound[0]}")
+    # 월지 요충 발동·월지 자형 풀림(2026-12-29 데굴님 결정) — 서술 표지만 남기고 가감하지 않는다.
+    if fl.month_remote_clash:
+        reasons.append(f"格_월지요충발동_{fl.month_remote_clash}")
+    if fl.month_self_punish_released:
+        reasons.append(f"格_월지자형풀림_{fl.month_self_punish_released}")
     # 종살 인성 운(2026-10-08 데굴님 결정): 역행이 성립한 인성 천간은 한신 기준값을 대체(replace)
     # 하고 공통 −GEOK_BREAK_PENALTY 는 얹지 않는다. 운 천간이 합거로 묶이면 둘 다 적용하지 않는다.
     # 그 외(다른 종격·전왕·비겁 천간 등)는 기존 공통 역행 감점 그대로.

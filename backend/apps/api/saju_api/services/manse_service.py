@@ -24,6 +24,7 @@ from saju_manse_calibration import generate_calibration, score_calibration
 
 import saju_manse_core.pillars.four_pillars as four_pillars
 import saju_manse_core.time_correction.true_solar_time as true_solar_time
+from saju_engines.amjang_ten_god import amjang_display
 from saju_engines.context_reducer import event_ko
 from saju_engines.event_engine_v2 import EventEngineV2
 from saju_engines.event_scoring import favorability_map_from_model
@@ -684,6 +685,9 @@ def _calculate(birth: BirthInput) -> ManseV2Result:
             detected += [d for d in detect_structure_patterns(first) if d.pattern_id in missing]
             detected.sort(key=lambda d: d.strength, reverse=True)
     result.structure_patterns = select_manse_display_patterns(detected)
+    # 암장 십성(2026-12-29) — 십성군이 천간·지지 본기에 없고 지장간 중기·여기에만 있는 경우의
+    # 이름·자리·뜻. 만세력 화면 노출용이며 점수·용신·이벤트에 관여하지 않는다(시주 미상 = 빈 목록).
+    result.amjang_ten_gods = amjang_display(result)
     # F8-P1 — 세운 카드 '구조 변화'(원국+대운+세운 스택). 시주 미상이면 빈 목록(정책).
     _enrich_year_pattern_changes(result, detected)
     if result.luck_cycles is not None and result.luck_cycles.monthly_luck:

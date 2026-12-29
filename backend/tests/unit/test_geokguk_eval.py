@@ -10,7 +10,7 @@ from saju_shared_types.birth_input import BirthInput
 _DAMAGE_TYPES = {
     "shangguan_attacks_officer", "mixed_officer_killing", "killing_overwhelms_weak",
     "wealth_overwhelms_weak", "pyeonin_dosik", "bigyeob_jaengjae",
-    "chung_month_branch", "void_month_branch",
+    "chung_month_branch", "punish_month_branch", "void_month_branch",
     "killing_uncontrolled", "resource_overload", "shanggwan_unguided",
     "officer_combined_away", "shiksin_attacks_officer",
 }
@@ -54,10 +54,15 @@ def test_active_failures_have_rescue_verdict(evaluation) -> None:
 
 def test_1980_snapshot(evaluation) -> None:
     # 정재격(월지 정기 壬). 격신 壬 자체는 투간 없음(여기 戊만 투간) → '격신 투간' 0점.
-    # 위계 정기30 + 통근15 + 상신15 + 청정5 = 65(B). 월지 자형은 파격(무파격 0)·성패 감점.
+    # 위계 정기30 + 통근15 + 상신15 + 청정5 = 65(B). 병은 세력 기준 재다신약 한 건(무파격 0).
+    # 2026-12-29: 월지 亥亥 자형은 병이 아니라 약한 요인(청탁), 申亥 해도 약한 요인이다.
     assert evaluation.confidence_score == 65
     assert evaluation.confidence_grade == "B"
-    assert "chung_month_branch" in evaluation.damage_types
+    assert evaluation.damage_types == ["wealth_overwhelms_weak"]
+    assert "chung_month_branch" not in evaluation.damage_types
+    minor = {f["type"] for f in evaluation.failures if f.get("tier") == "minor"}
+    assert minor == {"self_punish_month_branch", "harm_month_branch"}
+    assert evaluation.success_failure_label == "반성반패"
     assert evaluation.clarity_level == "clear_but_mixed"
     assert evaluation.final_weight == pytest.approx(0.30, abs=0.01)
     assert "성공" not in evaluation.social_expression  # '성공 크기' 단정 금지

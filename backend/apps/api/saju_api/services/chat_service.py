@@ -37,6 +37,7 @@ from saju_engines import (
 )
 from saju_engines.agent_relations import agent_relation_lines, detect_agent_question
 from saju_engines.ai_tell_audit import audit_ai_tells
+from saju_engines.amjang_ten_god import amjang_ask, amjang_block
 from saju_engines.answer_label_audit import (
     absence_declarations,
     audit_entry_candidate_coverage,
@@ -194,6 +195,14 @@ from saju_engines.marital_counsel import (
     own_turn_lines,
     pair_marital_lines,
     pair_stem_feed_lines,
+)
+from saju_engines.marriage_decision_window import (
+    asks_spouse_virtue,
+    clash_reason,
+    decision_window_block,
+    decision_years,
+    is_marriage_decision_question,
+    pair_decision_window_block,
 )
 from saju_engines.marriage_marker_shadow import detect_marriage_marker_shadow
 from saju_engines.mobility_agency import (
@@ -5172,7 +5181,11 @@ def _is_accident_risk_question(question: str) -> bool:
 # 큰 결정(결혼·이혼) 타이밍 — 운 저점이면 보류 권고(궁합 자료: 운이 안 좋을 땐 인생을 바꿀 결정을
 # 미루라, 조급함이 신호). 결정 어미가 동반된 결혼·이혼 질문에만 적용한다.
 _BIG_DECISION_KEYS = ("결혼", "이혼", "재혼", "파혼", "헤어")
-_DECISION_MARKERS = ("할까", "말까", "해도", "좋을까", "결정", "하는 게", "하는게", "해야")
+_DECISION_MARKERS = (
+    "할까", "말까", "해도", "좋을까", "결정", "하는 게", "하는게", "해야",
+    # 2026-12-29 — "결혼 날짜 잡아도 될까"·"식 올려도 될까"·"결혼 미룰까"가 안 잡히던 공백.
+    "잡아도", "올려도", "미룰", "미뤄", "서둘",
+)
 # P0-3 재설계(2026-08-21, 상담 결론 의미론): '저점인가' 판정을 LLM에 위임하던 술어를
 # 코드로 옮기되, 산출을 셋으로 분리한다 — ①사건 국소(event-local) 불리 근거가 있으면 보류
 # 권고 ②배경 저점만 있으면 배경 사실 언급으로 한정(저점 단독은 보류 근거 금지 — INV-B:
@@ -5196,15 +5209,20 @@ def _hedge_density(answer: str) -> tuple[int, int]:
 
 
 def _big_decision_directive(
-    cands: list[LlmEventCandidate], overview_rows: list[MonthOverviewRow]
+    cands: list[LlmEventCandidate], overview_rows: list[MonthOverviewRow],
+    extra_reasons: Sequence[str] = (),
 ) -> str:
     """큰 결정 보류/검토 디렉티브 — 엔진 판정 기반 3분기(코드가 판정, LLM은 표현만).
 
     event-local 불리 근거(결실 뉘앙스 unfavorable/검토월/결과 유불리 불리)가 있을 때만
     보류 권고를 지시한다. 배경 저점(기신운 등급)은 단독으로 보류 근거가 될 수 없고
     배경 사실로만 언급하게 한다(INV-B·INV-F — 역할 일괄 투영의 action 층 재생산 방지).
+
+    `extra_reasons` 는 후보 밖에서 엔진이 확인한 사건 국소 불리 근거다 — 결혼 결정 질문이 가리킨
+    해가 세운의 일지 충 해일 때의 근거(`marriage_decision_window.clash_reason`, 2026-12-29). 대운
+    충은 배경이라 여기에 오지 않는다.
     """
-    local_reasons: list[str] = []
+    local_reasons: list[str] = list(extra_reasons)
     if any(c.result_nuance == "unfavorable" for c in cands):
         local_reasons.append("결실·실속 불리(천간 흉신)")
     if any(c.review_month for c in cands):
@@ -5900,8 +5918,12 @@ def _compat_prompt_block(
     *,
     romantic: bool = True,
     question: str = "",
+    decision_window_years: Sequence[int] | None = None,
 ) -> str | None:
     """본인↔상대 궁합 신호 블록(채팅 pairwise). 엔진 계산값만 + LLM 서술 가드.
+
+    decision_window_years: 결혼 결정 질문일 때 볼 세운 연도 — 주면 두 사람의 결혼 결정 안정 창
+    (각자의 일지 충 해를 나란히)을 덧붙인다(2026-12-29, 로맨스 관계에만).
 
     romantic: 연인·배우자 등 로맨스가 포함된 관계일 때만 상대 결혼·인연 신호 창을 싣는다
     (부모·자녀·친구·직장 동반자에는 결혼 신호를 붙이지 않는다 — 2026-11-07 데굴님).
@@ -5953,6 +5975,14 @@ def _compat_prompt_block(
         )
         if _pair_luck:
             lines += ["", *_pair_luck]
+    # 두 사람의 결혼 결정 안정 창(2026-12-29 결혼운 강의 대조) — 한 사람만 충 해면 다른 사람의
+    # 안정이 받쳐 주고, 둘 다 충 해면 굳히는 결정을 넘겨 정하는 쪽. 서술 전용(궁합 신호 불변).
+    if romantic and decision_window_years:
+        _pair_window = pair_decision_window_block(
+            result, partner_result, decision_window_years, "본인", partner_label,
+        )
+        if _pair_window:
+            lines += ["", *_pair_window]
     # 상대 결혼·인연 신호 창(2026-11-07 데굴님 "동반자 궁합에 결혼 인연 신호") — 로맨스 관계에만,
     # 상대 세운만 점수화(연 단위, 개인화 없음). 실패해도 궁합 블록을 막지 않는다.
     if romantic:
@@ -7479,7 +7509,10 @@ def chat(
                 "dialogue_act": "undated_job_report",
             })
     # 규칙이 domain을 못 정한(general) 질문만 임베딩 분류기로 보강(rules-first 보조 — 절대원칙 1·9).
-    intent = _augment_domain_by_similarity(intent, question)
+    # 암장 십성을 물은 원국 질문(문자열 표지, 2026-12-29)은 보강하지 않는다 — '암인이 있어?'가 '암'
+    # 때문에 건강 분야로 옮겨져 건강 운세로 답해졌다(dry-run 실측).
+    if not (intent.query_type is QueryType.CHART_ANALYSIS and amjang_ask(question) is not None):
+        intent = _augment_domain_by_similarity(intent, question)
     # 규칙이 시점을 못 잡은 경우만 임베딩 시점 분류기로 보강(rules-first, 결정론 날짜 합성).
     intent = _augment_time_by_similarity(intent, question, today, luck_month)
     # '이달' 단일 창이 절기월 끝에 임박(잔여 ≤10일)하면 다음 절기월까지 창을 늘린다(결정론 후처리).
@@ -9524,6 +9557,38 @@ def chat(
     # 만난 해의 운(결혼운 모음집 3편) — 질문에 두 사람이 만난 해가 적혀 있을 때만(연인 포함).
     if _mc_scope and result is not None:
         trailing.extend(met_year_lines(result, question, today))
+    # 결혼 결정 안정 창(2026-12-29 결혼운 강의 대조) — 결혼을 할지·언제 할지 묻는 질문(문자열)엔
+    # 이 명식의 일지를 충하는 글자와 세운 충 해·충 대운을 엔진이 계산해 싣는다. 대운 충은 10년
+    # 배경으로만, '서두르지 말라'는 권고는 세운 충 해에만 붙는다(데굴님 결정). 기혼 프로필·이혼·
+    # 외도·폭력 질문·과거 회고·비연애 관계에는 싣지 않는다(부부 맥락은 위 부부 운 결이 맡는다).
+    # 서술 전용(사건 점수·선별 불변).
+    from saju_engines.ipchun_boundary import sewoon_year_of_day as _md_year_of
+
+    _md_now = _md_year_of(today)
+    _md_scope = (
+        period_v2_config.MARRIAGE_DECISION_WINDOW_ENABLED
+        and result is not None and not non_romantic_frame and not is_retro
+        and relationship_status != "married"
+        and is_marriage_decision_question(question)
+        and not is_marital_issue_question(question)
+        and not is_partner_violence(question)
+    )
+    if _md_scope and result is not None:
+        _md_cand_years = wealth_storage_years(
+            c.period for c in payload.event_candidates
+            if c.event_key in (EventKey.MARRIAGE_SIGNAL, EventKey.NEW_RELATIONSHIP)
+        )
+        _md_years = decision_years(
+            _md_now, _execution_years(intent.time_range), _md_cand_years,
+        )
+        _md_lines = decision_window_block(
+            result, _md_years, cand_years=_md_cand_years, virtue=asks_spouse_virtue(question),
+        )
+        trailing.extend(_md_lines)
+        _logger.info(
+            "marriage_decision_window years=%d-%d cand_years=%d lines=%d thread=%s",
+            _md_years[0], _md_years[-1], len(_md_cand_years), len(_md_lines), thread_id,
+        )
     # 운 역마(2026-10-29 역마살 강의 후속) — 이사·직업 질문의 후보 기간에 역마가 들어오면 글자별 결·
     # 조언과 함께 싣는다(사건 후보 경로에는 운 신살 줄이 없던 공백).
     if intent.domain in (Domain.RELOCATION, Domain.CAREER) and result is not None:
@@ -9610,6 +9675,33 @@ def chat(
         _logger.info(
             "ten_god_position domain=%s all=%s lines=%d thread=%s",
             intent.domain.value, _tp_all, len(_tp_lines), thread_id,
+        )
+    # 암장 십성 층(2026-12-29 암재·암관·암인·암식·암비 조사) — 십성군이 원국 천간·지지 본기에 없고
+    # 지장간 중기·여기에만 숨은 경우의 원국 풀이(데굴님 결정 "좁게"). 질문 주제의 십성군 줄만 싣고
+    # (십성 자리 층과 같은 주제 표, 관계 영역 = 성별의 배우자성 군), 성향 질문에는 다섯 군을 본다.
+    # 암장 십성을 물은 질문(이름·'숨은 재물/재능/귀인…' 문자열 표지)에는 물은 군의 [십성군 상태]
+    # 줄과 답의 틀을 함께 싣는다 — 해당 글자가 없어도 없다는 사실이 답이다. 병을 묻는 말('위암
+    # 인가요'·'암 재발')은 표지의 정규식이 걸러 낸다(영역 분류에 기대지 않는다). 배우자 줄(숨겨진
+    # 애인·비밀 연애 주의형)은 관계 영역·그것을 물은 질문에만 붙고 비연애 관계에는 붙이지 않는다.
+    # 서술 전용(점수·판정 불변).
+    if result is not None and period_v2_config.AMJANG_TEN_GOD_LAYER_ENABLED:
+        _aj_ask = amjang_ask(question)
+        _aj_all = intent.domain is Domain.GENERAL and (
+            is_self_portrait_question(question) or is_self_trait_question(question)
+        )
+        _aj_lines = (
+            []
+            if non_romantic_frame and _aj_ask is None
+            else amjang_block(
+                result, intent.domain.value,
+                event_key=intent.event_key.value if intent.event_key is not None else None,
+                all_groups=_aj_all, ask=_aj_ask,
+            )
+        )
+        trailing.extend(_aj_lines)
+        _logger.info(
+            "amjang_ten_god domain=%s asked=%s all=%s lines=%d thread=%s",
+            intent.domain.value, _aj_ask is not None, _aj_all, len(_aj_lines), thread_id,
         )
     # 실행 흐름 층(2026-12-26 새해 목표·게으름 강의 원고 대조) — 일을 시작하고 이어 가고 맺는 속도에
     # 닿는 원국 구조 두 칸(편인이 힘을 쥠 / 식신이 용·희신 천간을 묶음). 게으름·실행력을 직접 물은
@@ -10446,8 +10538,19 @@ def chat(
         trailing.append(PARTNER_SOURCE_DIRECTIVE)
     # 큰 결정(결혼·이혼) 타이밍 — P0-3: 보류/검토 분기를 엔진 판정(payload 근거)으로 결정.
     if _is_big_decision(intent, question):
+        # 결혼 결정 질문이 가리킨 해(시점이 없으면 올해와 내년)가 세운의 일지 충 해면 그것을 사건
+        # 국소 불리 근거로 더한다(2026-12-29 — 충 해에도 '미룰 근거 없음'으로 안내하던 공백).
+        _bd_extra: list[str] = []
+        if _md_scope and result is not None:
+            _bd_reason = clash_reason(
+                result, _execution_years(intent.time_range) or [_md_now, _md_now + 1],
+            )
+            if _bd_reason:
+                _bd_extra.append(_bd_reason)
         trailing.append(
-            _big_decision_directive(payload.event_candidates, payload.monthly_overview)
+            _big_decision_directive(
+                payload.event_candidates, payload.monthly_overview, _bd_extra,
+            )
         )
     if _is_divorce_question(question):
         trailing.append(_DIVORCE_SEVERITY_DIRECTIVE)
@@ -10462,6 +10565,10 @@ def chat(
             result, partner_birth, today, partner_label,
             romantic=not is_non_romantic_relation(_relation_frame),
             question=question,
+            decision_window_years=(
+                decision_years(_md_now, _execution_years(intent.time_range))
+                if _md_scope else None
+            ),
         )
         if compat:
             trailing.append(compat)

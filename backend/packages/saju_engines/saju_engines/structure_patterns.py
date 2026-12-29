@@ -525,6 +525,11 @@ def detect_structure_patterns(
             for f in geok.evaluation.failures:
                 if not f.get("active"):
                     continue
+                # 세력 기준만으로 잡힌 병(2026-12-29 재다신약)은 여기서 건너뛴다 — 이 어댑터가
+                # 2중 판정(H절)의 '개수 기준' 다리라, 실으면 '약한 성립(보정 세력만)' 구분이
+                # 사라진다.
+                if f.get("basis") == "force":
+                    continue
                 ftype = str(f.get("type", ""))
                 rescued = bool(f.get("rescued"))
                 pid = _FAILURE_TO_PID.get(ftype)

@@ -77,6 +77,7 @@ from saju_shared_types.palace_scope import (
 )
 from saju_shared_types.sinsal import LlmSinsalModifier
 from saju_shared_types.sinsal_direction import DirectionPurpose
+from saju_shared_types.structure import GeokgukResult
 from saju_shared_types.structure_patterns import DetectedPattern
 
 from . import marriage_timing_profile as _mtp
@@ -128,6 +129,7 @@ from .llm_guard import CALL_LIMITS, LLMCallGuard, TokenBudgetExceeded, estimate_
 from .love_period_notes import LOVE_NOTE_EVENT_KEYS, love_period_note_items, love_period_notes
 from .manifestation_branch import branch_summary
 from .marital_counsel import is_marital_issue_question
+from .marriage_decision_window import daewoon_clash_tag_for
 from .marriage_output_guard import (
     compute_marriage_output_guard,
     has_stability_risk,
@@ -1825,6 +1827,58 @@ def _selection_reason(year_label: str, selected: list[EventCandidate]) -> str:
     return f"{event_ko(top.event_key)} — {tone_for_score(top.score)}"
 
 
+#: 격국 병 줄의 서술 규칙(고정 문구) — 병 줄에 없는 충·형·해를 파격으로 지어내지 않게 한다.
+_GEOKGUK_FACTOR_RULE = (
+    "[격국 병 서술 규칙] 여기서 '병'은 격을 흔드는 요인이라는 명리 용어다(몸의 질병이 아니다). "
+    "격을 흔드는 요인은 위 줄에 실린 것만 쓴다 — 원국 관계 줄의 충·형·해가 병 줄에 없으면 "
+    "격을 깨는 요인(파격)으로 서술하지 않는다. '구제 있음'은 병을 덜어 주는 글자가 함께 있다는 "
+    "뜻이고, 약한 요인·참고 줄은 병으로 세지 않는다. "
+    "이 줄들은 격국·파격·성패를 풀이하는 자리에서만 쓴다."
+)
+
+
+def _geokguk_factor_lines(g: GeokgukResult) -> list[str]:
+    """격국 평가의 병·약한 요인·참고 항목을 프롬프트 줄로 옮긴다(엔진 판정 그대로).
+
+    만세력 화면(`Panels.tsx` 격국 카드)의 세 줄과 같은 분류다 — `active` 항목 = 병,
+    `tier == 'minor'` = 약한 요인, 그 밖의 비활성 항목 = 참고. 평가가 없으면 빈 목록.
+    특수격으로 치환된 명식은 밀려난 정격 후보를 잰 값이므로 '정격 ○○격 기준'을 밝힌다.
+    """
+    ev = g.evaluation
+    if ev is None:
+        return []
+    sp = g.special_pattern or {}
+    jeong = str(sp.get("jeonggyeok") or "")
+    basis = f"정격 {jeong} 기준 · " if sp.get("override") and jeong else ""
+
+    def detail(item: dict) -> str:
+        extra = str(item.get("rescue_evidence") or "")
+        return f"{item.get('evidence', '')}" + (f" — {extra}" if extra else "")
+
+    def disease(item: dict) -> str:
+        extra = str(item.get("rescue_evidence") or "")
+        if item.get("rescued"):
+            return f"{item.get('evidence', '')}(구제 있음" + (f": {extra})" if extra else ")")
+        return f"{item.get('evidence', '')}(구제 없음)"
+
+    failures = [f for f in ev.failures if f.get("evidence")]
+    active = [f for f in failures if f.get("active")]
+    minor = [f for f in failures if not f.get("active") and f.get("tier") == "minor"]
+    notes = [f for f in failures if not f.get("active") and f.get("tier") != "minor"]
+    lines = [
+        f"격국의 병({basis}격을 흔드는 요인 — 엔진 판정): "
+        + (" · ".join(disease(f) for f in active) if active else "병으로 센 항목 없음")
+    ]
+    if minor:
+        lines.append("격국의 약한 요인(병으로 세지 않음): " + " · ".join(detail(f) for f in minor))
+    if notes:
+        lines.append(
+            "격국 참고(병·파격으로 세지 않음): " + " · ".join(detail(f) for f in notes)
+        )
+    lines.append(_GEOKGUK_FACTOR_RULE)
+    return lines
+
+
 def build_birth_summary(result: ManseV2Result) -> BirthChartSummary:
     """원국 요약(확정값만 — LLM 재판정 금지). 대화·보고서 공용."""
     assert result.pillars is not None
@@ -1851,6 +1905,12 @@ def build_birth_summary(result: ManseV2Result) -> BirthChartSummary:
                 f"정격 {jeong} 기준: {label}" if sp.get("override") and jeong and label else label
             )
         geokguk = " · ".join(part for part in parts if part)
+    # 격국의 병·약한 요인·참고(2026-12-29) — 시주 미상이면 싣지 않는다
+    # (시지에 따라 요충·구제가 달라진다).
+    geokguk_factors = (
+        _geokguk_factor_lines(g)
+        if g is not None and g.main_structure and p.hour is not None else []
+    )
     # 출생시간 미상(2026-10-06): 12시진 후보가 갈리는 항목은 확정값이 아니다 — 강약·격국은
     # '미확정'으로 바꾸고 용희신은 비워 LLM 이 길흉·처방에 쓰지 못하게 한다(미상≠없음).
     hu = result.hour_unknown
@@ -1948,6 +2008,7 @@ def build_birth_summary(result: ManseV2Result) -> BirthChartSummary:
             hansin=roles("한신"),
         ),
         geokguk=geokguk,
+        geokguk_factors=geokguk_factors,
         hidden_latents=hidden_latents,
         flow_note=flow_note,
         hour_unknown=hour_unknown,
@@ -3291,6 +3352,8 @@ def serialize_chart_prefix(summary: BirthChartSummary, ci: ChartInterpretation |
     ]
     if summary.geokguk:
         lines.append(f"격국: {summary.geokguk}")  # 항목 9
+        # 병·약한 요인·참고 줄(2026-12-29) — 사용자별 상수라 prefix 캐시 조건을 깨지 않는다.
+        lines.extend(summary.geokguk_factors)
     # 공망 상태(2026-10-23 P1) — 원국 공망 자리의 글자·궁위·십성·강도(자왕). 서술 전용, 고정 prefix.
     lines.extend(natal_slot_lines(summary.pillars, summary.day_master, summary.void_branches))
     if summary.hour_unknown_note:
@@ -3606,6 +3669,14 @@ def serialize_llm_input(payload: LlmInput) -> str:
         ))
         # 배우자성 대운 통설 라벨(2026-11-07 결혼운 강의) — 남=재성·여=관성, 서술 전용.
         _ps_dw = partner_star_daewoon_tag(_bcs.day_master, d.ganji, _bcs.gender)
+        # 그 대운의 지지가 일지(배우자 자리)를 충하면 읽는 법을 덧붙인다(2026-12-29 결혼 결정 안정
+        # 창 — 통설 라벨만 실리던 공백). 기혼 프로필·일주 미확정 명식에는 붙이지 않는다.
+        if (
+            _ps_dw and period_v2_config.MARRIAGE_DECISION_WINDOW_ENABLED
+            and payload.relationship_status != "married"
+            and "day_master" not in _bcs.hour_unknown_items
+        ):
+            _ps_dw += daewoon_clash_tag_for((_bcs.pillars.get("day") or "")[1:2], d.ganji)
         lines.append(f"대운 {d.ganji} ({period}, {ages}{jiao}){_dtag}{_gm_dw}{_ps_dw}")
         # 대운 지지 공망 사실 줄은 **내지 않는다**(2026-10-25 데굴님 결정). 2026-10-19 에는 '현재
         # 대운

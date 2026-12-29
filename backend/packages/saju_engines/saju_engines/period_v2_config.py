@@ -214,6 +214,27 @@ TEN_GOD_POSITION_LAYER_ENABLED: bool = (
     os.environ.get("SAJU_TEN_GOD_POSITION_LAYER_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 암장 십성 층(2026-12-29 데굴님 결정 "좁게 잡아" · "숨겨진 애인, 비밀 연애라고 직접 서술" —
+# doc/v2_2/EXTERNAL_TEXT_GAP_AMJANG_TEN_GOD.md) — 십성군이 원국 천간(일간 제외)·지지 본기에 없고
+# 지장간 중기·여기에만 있을 때 암재·암관·암인·암식·암비로 부르고 원국에서의 뜻을 싣는다(판정은
+# 지장간 잠복 십성 발현 층과 같은 함수). 채팅은 질문 주제의 십성군 줄만(재물 = 재성, 직업 = 관성·
+# 식상, 학업 = 인성, 관계 = 성별의 배우자성), 성향 질문과 암장 십성을 물은 질문은 해당 줄 전부.
+# 리포트는 성향 섹션(W-02·J-02·C-02)·총운 F-06c·관계 성향 섹션(R-03·F-06b). 서술 전용(점수·판정
+# 불변), 기본 ON(문구·기능층은 노출해야 감수 가능). 'false'면 줄이 붙지 않아 종전 프롬프트와 같다.
+AMJANG_TEN_GOD_LAYER_ENABLED: bool = (
+    os.environ.get("SAJU_AMJANG_TEN_GOD_LAYER_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 결혼 결정 안정 창(2026-12-29 결혼운 강의 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_MARRIAGE_DECISION.md,
+# 데굴님 결정: 대운 충은 배경으로만·권고는 세운 충 해에만) — 운 지지가 일지(배우자 자리)를 충하는
+# 세운 해와 대운 기간을 엔진이 계산해 결혼 결정·결혼 시기 질문(미혼·연인 맥락)에 싣는다. 세운 충
+# 해가 질문 대상 기간에 들면 큰 결정 지시문의 불리 근거로 더한다. 연인·배우자 명식이 붙으면 두
+# 사람의 충 해를 나란히 싣는다. 리포트는 관계 기간 섹션(R-05·R-06·R-07·F-17·Y-08)과 궁합 기간
+# 섹션(RP-06·RP-07). 서술 전용(사건 점수·선별 불변), 기본 ON. 'false'면 줄이 붙지 않는다.
+MARRIAGE_DECISION_WINDOW_ENABLED: bool = (
+    os.environ.get("SAJU_MARRIAGE_DECISION_WINDOW_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 제방(制方) 층(2026-12-25 데굴님 제공 정리 — "그래 제안대로 진행할께") — 넘치는 물(水)을 막는 흙은
 # 글자마다 둑 구실이 다르다: 戊(천간)·戌 = 둑, 未 = 약한 흙둑, 辰·丑 = 물을 품어 제방이 어렵다(己 는
 # 정리에 없어 등급 없음). ①원국의 水 세력이 클 때(오행 과다 판정 또는 표면 세력 30% 이상) 원국 흙
@@ -596,6 +617,8 @@ def active_versions() -> dict[str, str | bool]:
         "axis_lens_block_enabled": AXIS_LENS_BLOCK_ENABLED,
         "ten_god_element_layer_enabled": TEN_GOD_ELEMENT_LAYER_ENABLED,
         "ten_god_position_layer_enabled": TEN_GOD_POSITION_LAYER_ENABLED,
+        "amjang_ten_god_layer_enabled": AMJANG_TEN_GOD_LAYER_ENABLED,
+        "marriage_decision_window_enabled": MARRIAGE_DECISION_WINDOW_ENABLED,
         "water_dike_layer_enabled": WATER_DIKE_LAYER_ENABLED,
         "execution_flow_layer_enabled": EXECUTION_FLOW_LAYER_ENABLED,
         "stem_phase_layer_enabled": STEM_PHASE_LAYER_ENABLED,

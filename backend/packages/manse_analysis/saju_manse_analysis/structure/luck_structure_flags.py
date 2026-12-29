@@ -24,6 +24,12 @@ luck_cycles 월 등급)가 적용한다. 점수·사건 종류·순위는 바꾸
 - 원국 구응 묶임(2026-12-08, 서술 표지): 원국 천간에 격의 병(파격 십성)과 약(구응 십성)이 이미
   함께 드러나 있을 때, 운 천간이 천간의 약을 전부 합으로 묶는 경우. 운이 병을 들고 오지 않아도
   원국의 병이 드러나기 쉬운 기간이다. 점수 규칙이 아니다 — 근거 코드와 문구만 남긴다.
+- 월지 요충 발동(2026-12-29, 서술 표지): 원국 월지가 떨어진 자리(시지)와만 충하면(요충) 평소에는
+  격을 깰 힘이 없다. 운 지지가 시지와 같은 글자로 들어와 월지를 직접 충하는 기간에 그 잠복한 충이
+  드러난다. 월지가 이미 붙은 자리(연지·일지)와 충하는 명식은 잠복이 아니라 해당하지 않는다.
+- 월지 자형 풀림(2026-12-29, 서술 표지): 원국 월지가 붙은 자리와 자형(辰辰·午午·酉酉·亥亥)이고
+  원국에 그 글자를 묶는 합이 없을 때, 운 지지가 그 글자와 육합·반합을 이루면 겹침이 풀리는 기간.
+  두 표지 모두 점수 규칙이 아니다 — 근거 코드와 문구만 남긴다.
 - 특수격 역행: 원국이 특수격(전왕/종격, override)일 때 그 흐름을 거스르는 오행이 운으로 들어오면
   '성립 조건 파괴 경향'. 전왕격은 전왕 오행을 극하는 운, 종격은 일간을 돕는 운(비겁·인성).
   화기격(化氣格)은 化神 정보가 별도 경로라 이번 범위에서 제외한다.
@@ -38,7 +44,10 @@ from saju_shared_types.constants import (
     BRANCH_ELEMENT,
     CONTROLS,
     GENERATES,
+    SELF_PUNISHMENT,
+    SIX_COMBINATIONS,
     STEM_ELEMENT,
+    THREE_HARMONY,
     main_hidden_stem,
     ten_god,
 )
@@ -71,6 +80,10 @@ class LuckStructureFlags:
     # **서술 표지 전용**(2026-12-08 데굴님 결정). 점수·감점·위험 증폭에 쓰는 rescue_damaged 와
     # 섞지 않는다(실사건 대조 표본이 대상 2명뿐이라 점수 규칙으로 올리지 않았다).
     natal_rescue_bound: tuple[str, ...] = ()
+    # 원국 월지의 요충(시지와의 떨어진 충)이 운에서 드러남 — '亥巳'(월지·운 지지). 서술 표지 전용.
+    month_remote_clash: str = ""
+    # 원국 월지의 붙은 자형이 운의 합으로 풀림 — '亥寅'(자형 글자·운 지지). 서술 표지 전용.
+    month_self_punish_released: str = ""
     special_breach: str = ""  # '종재격 역행(비겁 土 유입)'
     notes: tuple[str, ...] = ()
 
@@ -80,7 +93,8 @@ class LuckStructureFlags:
         return bool(
             self.luck_gaedu or self.luck_jeolgak or self.chunggeun or self.tonggwan_absent
             or self.rescue_damaged or self.special_breach or self.natal_gaedu_jeolgak
-            or self.natal_rescue_bound
+            or self.natal_rescue_bound or self.month_remote_clash
+            or self.month_self_punish_released
         )
 
 
@@ -107,6 +121,44 @@ def _mediator(x: Element, y: Element) -> Element | None:
         if GENERATES[x] == m and GENERATES[m] == y:
             return m
     return None
+
+
+def _binds(a: Branch, b: Branch) -> bool:
+    """두 지지가 육합 또는 반합(삼합의 왕지를 낀 두 글자)인가."""
+    pair = frozenset({a, b})
+    if pair in SIX_COMBINATIONS:
+        return True
+    return any(pair <= members and royal in pair for members, _el, royal in THREE_HARMONY)
+
+
+def _month_remote_clash(pillars: FourPillarsResult, lb: Branch) -> str:
+    """원국 월지의 요충(시지와만 충)이 운 지지로 드러나는가 — '월지·운 지지' 또는 빈 문자열."""
+    if pillars.hour is None:
+        return ""
+    mb, hb = Branch(pillars.month.branch), Branch(pillars.hour.branch)
+    if lb != hb or frozenset({mb, hb}) not in BRANCH_CLASHES:
+        return ""
+    adjacent = [Branch(p.branch) for p in (pillars.year, pillars.day) if p is not None]
+    if any(frozenset({mb, b}) in BRANCH_CLASHES for b in adjacent):
+        return ""  # 이미 붙은 자리와 충 — 잠복한 충이 아니다
+    return f"{mb.value}{lb.value}"
+
+
+def _month_self_punish_released(pillars: FourPillarsResult, lb: Branch) -> str:
+    """원국 월지의 붙은 자형이 운 지지의 합으로 풀리는가 — '자형 글자·운 지지' 또는 빈 문자열."""
+    mb = Branch(pillars.month.branch)
+    if mb not in SELF_PUNISHMENT:
+        return ""
+    adjacent = [Branch(p.branch) for p in (pillars.year, pillars.day) if p is not None]
+    if mb not in adjacent or not _binds(mb, lb):
+        return ""
+    natal = [
+        Branch(p.branch)
+        for p in (pillars.year, pillars.month, pillars.day, pillars.hour) if p is not None
+    ]
+    if any(b != mb and _binds(mb, b) for b in natal):
+        return ""  # 원국에서 이미 합으로 풀려 있다
+    return f"{mb.value}{lb.value}"
 
 
 def resolve_luck_structure_flags(
@@ -286,6 +338,21 @@ def resolve_luck_structure_flags(
                 + (f"(지지 본기 구응 {left} 남음)" if left else "(지지 본기 구응 없음)")
             )
 
+    # ── 월지 요충 발동 · 월지 자형 풀림(서술 표지, 2026-12-29) ─────────────
+    remote_clash = _month_remote_clash(pillars, lb)
+    if remote_clash:
+        notes.append(
+            f"월지 요충 발동 — 원국 월지 {pillars.month.branch}와 시지 "
+            f"{pillars.hour.branch if pillars.hour else ''}의 떨어진 충이 운 {luck_branch}로 "
+            "직접 부딪침(잠복해 있던 월지 충이 드러나는 기간)"
+        )
+    self_released = _month_self_punish_released(pillars, lb)
+    if self_released:
+        notes.append(
+            f"월지 자형 풀림 — 원국 {pillars.month.branch}{pillars.month.branch} 자형의 한 글자를 "
+            f"운 {luck_branch}가 합으로 묶음(겹친 기운이 풀리는 기간)"
+        )
+
     # ── 특수격 역행 ───────────────────────────────────────────────────────
     breach = ""
     if special_pattern and special_pattern.get("override"):
@@ -318,6 +385,8 @@ def resolve_luck_structure_flags(
         tonggwan_absent=tonggwan,
         rescue_damaged=tuple(dict.fromkeys(damaged)),
         natal_rescue_bound=tuple(rescue_bound),
+        month_remote_clash=remote_clash,
+        month_self_punish_released=self_released,
         special_breach=breach,
         notes=tuple(notes),
     )

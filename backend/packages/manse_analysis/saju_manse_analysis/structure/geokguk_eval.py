@@ -9,10 +9,20 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 
-from saju_shared_types.constants import STEM_ELEMENT, ten_god
+from saju_shared_types.constants import (
+    BRANCH_ELEMENT,
+    GENERATES,
+    STEM_ELEMENT,
+    season_state,
+    ten_god,
+)
 from saju_shared_types.enums import Branch, Element, Stem, TenGod
 from saju_shared_types.pillars import FourPillarsResult
-from saju_shared_types.structure import GeokgukEvaluation, StructureAnalysis
+from saju_shared_types.structure import (
+    GeokgukEvaluation,
+    StructuralInteraction,
+    StructureAnalysis,
+)
 
 # 종격 전제 점수 임계는 strength_score 가 SSOT(C1-c C안 2026-10-08: 사본 상수 제거, 판정 임계
 # 자체는 불변).
@@ -37,10 +47,13 @@ _GEOK_GROUP: dict[str, str] = {
     "건록격": "peer", "양인격": "peer", "월겁격": "peer",
 }
 # 격국명 → 상신 그룹(들). (v1 §6 success_condition)
+# 정재격(2026-12-29 데굴님 승인): 식상(생재)·관성(재를 지킴). 비겁은 재를 빼앗는 쪽이라 상신에서
+# 뺐다 — 운 쪽 표(luck_geok_break: 정재격의 파격 십성 = 비견·겁재, 구응 = 관성·식상)와 같은 기준.
+# 용신 후보 쪽 사본(yongsin.candidates._GEOK_SANGSIN_GROUPS)은 용신 산정 표라 그대로 둔다.
 _GEOK_SANGSIN: dict[str, list[str]] = {
     "정관격": ["wealth", "resource"],
     "편관격": ["output", "resource"],
-    "정재격": ["output", "peer"],
+    "정재격": ["output", "officer"],
     "편재격": ["output", "peer", "officer"],
     "식신격": ["wealth"],
     "상관격": ["resource", "wealth"],
@@ -96,7 +109,12 @@ class GeokCandidate:
 
 
 def build_candidates(pillars: FourPillarsResult, day_master: Stem) -> list[GeokCandidate]:
-    """월지 지장간 전체(정기/중기/여기)를 격 후보로 산출. 투간 위치 포함."""
+    """월지 지장간(정기/중기/여기)을 격 후보로 산출. 투간 위치 포함.
+
+    비견·겁재는 월지 정기일 때만 후보다(2026-12-29 데굴님 결정) — 건록격·양인격·월겁격은 월지
+    정기가 일간과 같은 오행일 때만 성립하므로, 중기·여기의 비겁은 후보에서 뺀다. 그래서 戊 일간
+    巳·午월, 己 일간 午월(정기가 火)은 건록·양인격이 아니라 정기 火의 격으로 잡힌다.
+    """
     month_branch = Branch(pillars.month.branch)
     chart_stems = {
         pos: Stem(getattr(pillars, pos).stem)
@@ -107,6 +125,8 @@ def build_candidates(pillars: FourPillarsResult, day_master: Stem) -> list[GeokC
     for h in pillars.month.hidden_stems:
         stem = Stem(h.stem)
         tg = ten_god(day_master, stem)
+        if h.type != "main" and tg in (TenGod.BIGYEON, TenGod.GEOMJAE):
+            continue
         name = pattern_name(tg, day_master, month_branch)
         rev_pos = None
         for pos in ("month", "year", "hour"):  # 월간 투간 우선
@@ -157,20 +177,250 @@ def _geoksin_rooted(pillars: FourPillarsResult, geoksin: Stem) -> bool:
     return cnt >= 2
 
 
+# ── 월지 접촉(충·형·자형·해) — 자리와 구제를 가려 읽는다(2026-12-29 데굴님 결정) ──────────
+# 종전에는 월지가 낀 충·형·자형이 하나라도 있으면 자리를 가리지 않고 병으로 세고 구제는 항상
+# '없음'이었다(무작위 1,500명식의 38.2%). 아래처럼 나눈다.
+#   - 붙은 자리(연지·일지) 충: 병. 충을 푸는 합이 있거나 격신이 투간하고 충 밖에 뿌리가 있으면 구제.
+#   - 붙은 자리 형: 병(충보다 약한 감점). 구제 기준은 충과 같다.
+#   - 떨어진 자리(시지) 충 = 요충(遙沖): 병으로 세지 않는다. 운에서 시지와 같은 글자가 올 때
+#     드러난다(luck_structure_flags.month_remote_clash).
+#   - 붙은 자리 자형: 격의 기틀은 그대로이나 같은 글자가 겹쳐 탁해진다 — 병이 아니라 청탁 요소.
+#     자형 글자가 합으로 묶이거나 그 오행이 천간으로 나와 다음 오행으로 흘러가면 풀린 것으로 본다.
+#   - 붙은 자리 해: 격을 무너뜨리지는 않고 힘이 새는 약한 요인(격신 점수 소폭 감점). 중기·여기로
+#     잡은 격이면 청탁도 탁으로 본다. 충을 푸는 합에 제3의 글자가 해를 걸면 그 합은 구제가 아니다.
+#   - 떨어진 자리의 형·자형: 참고 표지. 떨어진 자리의 해와 파는 싣지 않는다.
+# 감점 크기(충 50·형 30·해 10, 구제 시 절반)는 문헌에 수치가 없어 '충 > 형 > 파·해' 순서만
+# 지킨 설계값이다.
+_ADJACENT_TO_MONTH = frozenset({"year", "day"})
+_BRANCH_POS_KO = {"year": "연지", "day": "일지", "hour": "시지"}
+_MONTH_CONTACT_TYPES = ("clash", "punishment", "self_punishment", "harm")
+#: 충·형을 푸는 합(완성된 삼합·방합과 육합). 반합은 충을 푸는 합으로 세지 않는다.
+_DISSOLVING_COMBINATIONS = ("six_combination", "three_harmony", "directional")
+#: 자형의 겹침을 푸는 합 — 반합 포함(午午 자형에 寅·未).
+_SELF_PUNISH_RELEASING = ("six_combination", "half_harmony", "three_harmony", "directional")
+_F1_CLASH = 50.0
+_F1_PUNISH = 30.0
+_F1_HARM = 10.0
+
+
+@dataclass(frozen=True)
+class MonthDamage:
+    """월지 접촉 판정 — 병 1건(붙은 충 또는 형) + 약한 요인 + 참고 표지."""
+
+    kind: str | None = None  # 'clash' | 'punishment' | None(붙은 자리의 병 없음)
+    evidence: str = ""
+    rescued: bool = False
+    rescue_evidence: str = ""
+    harm_adjacent: bool = False  # 붙은 자리 해
+    self_punish_unresolved: bool = False  # 붙은 자리 자형이 풀리지 않음
+    minor: tuple[dict, ...] = ()  # 약한 요인(병 개수에 넣지 않음)
+    notes: tuple[dict, ...] = ()  # 참고 표지(점수 무관)
+
+
+def _branch_at(pillars: FourPillarsResult, pos: str) -> str:
+    p = getattr(pillars, pos, None)
+    return str(p.branch) if p is not None else ""
+
+
+def _spots(pillars: FourPillarsResult, positions: list[str]) -> str:
+    """월지 쪽을 뺀 상대 자리 표기 — '일지 巳'."""
+    return "·".join(
+        f"{_BRANCH_POS_KO.get(pos, pos)} {_branch_at(pillars, pos)}"
+        for pos in positions if pos != "month"
+    )
+
+
+def _is_adjacent(positions: list[str]) -> bool:
+    return bool(_ADJACENT_TO_MONTH & set(positions))
+
+
 def _month_clashed(structure: StructureAnalysis) -> bool:
+    """월지가 붙은 자리(연지·일지)와 충하는가. 떨어진 자리(시지)의 요충은 세지 않는다."""
     return any(
-        "month" in i.positions and i.relation_type in ("clash", "punishment", "self_punishment")
+        "month" in i.positions and i.relation_type == "clash" and _is_adjacent(i.positions)
         for i in structure.interactions
     )
 
 
+def _dissolving_combination(
+    pillars: FourPillarsResult, structure: StructureAnalysis, damaged: set[str],
+) -> tuple[str, str]:
+    """충·형 자리(damaged)를 묶는 합 — (합 표기, 방해 표기). 둘 다 없으면 빈 문자열.
+
+    합은 충·형 당사자 밖의 자리를 하나 이상 포함해야 한다(巳申처럼 형이면서 합인 같은 쌍은
+    제외). 육합은 化神이 월령에서 囚·死면 충을 붙잡을 힘이 없다고 본다(운 쪽 탐합망충과 같은
+    기준, HAP_INTERACTION_SPEC D-1). 합의 구성 자리에 당사자 밖 글자가 해를 걸면 그 합은
+    구제로 세지 않는다 — 충 당사자가 거는 해는 같은 충을 달리 본 것이라 세지 않는다.
+    """
+    month_branch = Branch(pillars.month.branch)
+    blocked = ""
+    for i in structure.interactions:
+        if i.relation_type not in _DISSOLVING_COMBINATIONS:
+            continue
+        hap_pos = set(i.positions)
+        if not (hap_pos & damaged) or hap_pos <= damaged:
+            continue
+        label = "".join(_branch_at(pillars, pos) for pos in i.positions) + "合"
+        if i.relation_type == "six_combination" and i.transform_element:
+            if season_state(Element(i.transform_element), month_branch) in ("qiu", "si"):
+                continue
+        harm = next(
+            (
+                h for h in structure.interactions
+                if h.relation_type == "harm" and set(h.positions) & hap_pos
+                and not (set(h.positions) - hap_pos) <= damaged
+                and (set(h.positions) - hap_pos)
+            ),
+            None,
+        )
+        if harm is not None:
+            harm_txt = "".join(_branch_at(pillars, pos) for pos in harm.positions)
+            blocked = blocked or f"{label}이 해({harm_txt})로 방해받음"
+            continue
+        return label, ""
+    return "", blocked
+
+
+def _month_damage_rescue(
+    pillars: FourPillarsResult, structure: StructureAnalysis,
+    cand: GeokCandidate | None, relations: list[StructuralInteraction],
+) -> tuple[bool, str]:
+    """붙은 충·형의 구제 — ①당사자를 묶는 합(모든 충·형이 풀려야 함) ②격신 투간 + 충 밖 통근."""
+    haps: list[str] = []
+    blocked_txt = ""
+    for rel in relations:
+        label, blocked = _dissolving_combination(pillars, structure, set(rel.positions))
+        if not label:
+            haps = []
+            blocked_txt = blocked_txt or blocked
+            break
+        haps.append(label)
+    if haps:
+        return True, f"합으로 풀림({'·'.join(dict.fromkeys(haps))})"
+    if cand is not None and cand.revealed:
+        damaged = set().union(*(set(rel.positions) for rel in relations))
+        el = STEM_ELEMENT[cand.stem]
+        for pos in ("year", "day", "hour"):
+            p = getattr(pillars, pos, None)
+            if p is None or pos in damaged:
+                continue
+            if any(STEM_ELEMENT[Stem(h.stem)] == el for h in p.hidden_stems):
+                return True, f"격신 {cand.stem} 투간·통근({p.branch})"
+    return False, blocked_txt or "충을 푸는 합·격신 투간 없음"
+
+
+def _self_punish_released(
+    pillars: FourPillarsResult, structure: StructureAnalysis, positions: list[str],
+) -> str:
+    """붙은 자형이 풀리는 근거 — 합(자형 밖 자리 포함) 또는 천간 설기. 없으면 빈 문자열."""
+    pair = set(positions)
+    for i in structure.interactions:
+        if i.relation_type in _SELF_PUNISH_RELEASING and set(i.positions) & pair \
+                and not set(i.positions) <= pair:
+            return "".join(_branch_at(pillars, pos) for pos in i.positions) + "合으로 풀림"
+    el = BRANCH_ELEMENT[Branch(pillars.month.branch)]
+    stems = {
+        STEM_ELEMENT[Stem(getattr(pillars, pos).stem)]
+        for pos in ("year", "month", "day", "hour") if getattr(pillars, pos, None) is not None
+    }
+    if el in stems and GENERATES[el] in stems:
+        return f"천간 {el.value}→{GENERATES[el].value} 흐름으로 풀림"
+    return ""
+
+
+def month_damage(
+    pillars: FourPillarsResult, structure: StructureAnalysis, cand: GeokCandidate | None = None,
+) -> MonthDamage:
+    """월지가 낀 충·형·자형·해를 자리별로 나눠 병·약한 요인·참고 표지로 읽는다.
+
+    Args:
+        pillars: 원국.
+        structure: 원국 관계 분석(충·형·해·합의 성립은 여기 값이 기준).
+        cand: 평가 대상 격 후보. None 이면 투간·통근 구제와 중기·여기 격 판정을 하지 않는다.
+    """
+    contacts = [
+        i for i in structure.interactions
+        if "month" in i.positions and i.relation_type in _MONTH_CONTACT_TYPES
+    ]
+    adj_clash = [i for i in contacts if i.relation_type == "clash" and _is_adjacent(i.positions)]
+    adj_punish = [
+        i for i in contacts if i.relation_type == "punishment" and _is_adjacent(i.positions)
+    ]
+    minor: list[dict] = []
+    notes: list[dict] = []
+
+    def entry(dtype: str, tier: str, evidence: str, detail: str) -> dict:
+        return {"type": dtype, "active": False, "evidence": evidence, "rescued": False,
+                "rescue_evidence": detail, "tier": tier}
+
+    kind: str | None = None
+    evidence = ""
+    rescued, rescue_ev = False, ""
+    if adj_clash or adj_punish:
+        kind = "clash" if adj_clash else "punishment"
+        parts = [f"충({_spots(pillars, i.positions)})" for i in adj_clash]
+        parts += [f"형({_spots(pillars, i.positions)})" for i in adj_punish]
+        evidence = "월지 " + "·".join(dict.fromkeys(parts))
+        rescued, rescue_ev = _month_damage_rescue(
+            pillars, structure, cand, [*adj_clash, *adj_punish],
+        )
+
+    for i in contacts:
+        adjacent = _is_adjacent(i.positions)
+        spot = _spots(pillars, i.positions)
+        if i.relation_type == "clash" and not adjacent:
+            hit = "·".join(_branch_at(pillars, pos) for pos in i.positions if pos != "month")
+            notes.append(entry(
+                "remote_chung_month_branch", "note", f"월지 요충({spot} — 떨어진 자리)",
+                f"운에 {hit} 글자가 올 때 드러날 수 있음",
+            ))
+        elif i.relation_type == "punishment" and not adjacent:
+            notes.append(entry("remote_punish_month_branch", "note",
+                               f"월지 형({spot} — 떨어진 자리)", ""))
+    harm_adjacent = False
+    for i in contacts:
+        if i.relation_type == "harm" and _is_adjacent(i.positions):
+            harm_adjacent = True
+            minor.append(entry(
+                "harm_month_branch", "minor", f"월지 해({_spots(pillars, i.positions)})",
+                "격의 힘이 새는 약한 요인",
+            ))
+    self_unresolved = False
+    for i in contacts:
+        if i.relation_type != "self_punishment":
+            continue
+        spot = _spots(pillars, i.positions)
+        if not _is_adjacent(i.positions):
+            notes.append(entry("remote_self_punish_month_branch", "note",
+                               f"월지 자형({spot} — 떨어진 자리)", ""))
+            continue
+        released = _self_punish_released(pillars, structure, list(i.positions))
+        if released:
+            notes.append(entry("self_punish_month_branch", "note", f"월지 자형({spot})", released))
+        else:
+            self_unresolved = True
+            minor.append(entry(
+                "self_punish_month_branch", "minor", f"월지 자형({spot})",
+                "격의 기틀은 그대로이나 같은 글자가 겹쳐 탁해짐",
+            ))
+    return MonthDamage(
+        kind=kind, evidence=evidence, rescued=rescued, rescue_evidence=rescue_ev,
+        harm_adjacent=harm_adjacent, self_punish_unresolved=self_unresolved,
+        minor=tuple(minor), notes=tuple(notes),
+    )
+
+
 def _geoksin_combined_away(structure: StructureAnalysis) -> bool:
-    """월지가 합으로 변질(합거 근사) — 월지 멤버가 confirmed 변환에 포함."""
+    """월지가 합으로 변질(합거 근사) — 월지 멤버가 confirmed 변환에 포함되거나 육합·삼합에 묶임.
+
+    2026-12-29: 종전 문자열 '삼합'·'combine' 은 실제 관계 이름에 없어 육합만 잡혔다 — 완성된
+    삼합(three_harmony)으로 바로잡았다. 반합·방합은 종전에도 세지 않았으므로 넣지 않는다.
+    """
     for t in structure.transformed_candidates:
         if t.confirmed and any("month" in str(m) for m in t.members):
             return True
     return any(
-        "month" in i.positions and i.relation_type in ("six_combination", "삼합", "combine")
+        "month" in i.positions and i.relation_type in ("six_combination", "three_harmony")
         for i in structure.interactions
     )
 
@@ -213,14 +463,34 @@ def _detect_failures(
     counts: Counter[str], groups: dict[str, int], band: str,
     month_clashed: bool, month_void: bool, pattern_name: str | None = None,
     structure: StructureAnalysis | None = None, day_master: Stem | None = None,
+    *, month: MonthDamage | None = None, wealth_effective: float | None = None,
 ) -> list[dict]:
+    """원국의 병(격을 흔드는 요인)과 구제 여부 목록.
+
+    Args:
+        month: 월지 접촉 판정(`month_damage`). 주어지면 `month_clashed` 대신 이 값으로 월지의 병·
+            약한 요인·참고 표지를 싣는다. None 이면 `month_clashed`(붙은 충 여부)만 본다.
+        wealth_effective: 재성의 보정 세력(%). 개수 기준 재다신약이 아니어도 이 값이 30 이상이고
+            신약 계열이면 재다신약을 병으로 싣는다(`basis='force'`). 구조 패턴 층의 개수·세력
+            2중 판정(2026-10-17)은 그대로다 — 그쪽 어댑터는 basis='force' 항목을 건너뛴다.
+
+    Returns:
+        항목 dict 목록. `active=True` 가 병, `active=False` 는 병으로 세지 않는 항목이다
+        (`tier`: 'minor' 약한 요인 / 'note' 참고 표지).
+    """
     total = sum(groups.values()) or 1
     weak = band in _WEAK
     out: list[dict] = []
 
-    def add(dtype: str, active: bool, evidence: str, rescued: bool, rescue_ev: str) -> None:
-        out.append({"type": dtype, "active": active, "evidence": evidence,
-                    "rescued": rescued, "rescue_evidence": rescue_ev})
+    def add(
+        dtype: str, active: bool, evidence: str, rescued: bool, rescue_ev: str,
+        basis: str | None = None,
+    ) -> None:
+        item = {"type": dtype, "active": active, "evidence": evidence,
+                "rescued": rescued, "rescue_evidence": rescue_ev, "tier": "disease"}
+        if basis is not None:
+            item["basis"] = basis
+        out.append(item)
 
     g = groups
     sg = counts  # 개별
@@ -245,6 +515,12 @@ def _detect_failures(
         resc = g["peer"] >= 2 or g["resource"] >= 1
         add("wealth_overwhelms_weak", True, f"재성{int(g['wealth'] / total * 100)}%+{band}",
             resc, "비겁/인성 보강" if resc else "부조 없음")
+    elif wealth_effective is not None and wealth_effective >= 30.0 and weak:
+        # 글자 개수로는 30%에 못 미쳐도 지장간·자리·월령을 반영한 세력이 30% 이상인 경우
+        # (2026-12-29 데굴님 승인). 구제 기준은 개수 기준과 같다.
+        resc = g["peer"] >= 2 or g["resource"] >= 1
+        add("wealth_overwhelms_weak", True, f"재성 세력 {int(wealth_effective)}%+{band}",
+            resc, "비겁/인성 보강" if resc else "부조 없음", basis="force")
     # 편인도식
     # 정관격에서는 세지 않는다(2026-12-08 데굴님 결정) — 정관격의 식신은 격신 정관을 치는 글자라,
     # 편인이 식신을 누르는 것은 병이 아니라 정관을 지키는 구응이다. 같은 글자 배치를 격에 따라
@@ -260,9 +536,15 @@ def _detect_failures(
         add("bigyeob_jaengjae", True,
             f"비겁{int(g['peer'] / total * 100)}%+재성{int(g['wealth'] / total * 100)}%",
             resc, "관성 제겁/식상 화겁" if resc else "관·식 없음")
-    # 월지 충
-    if month_clashed:
-        add("chung_month_branch", True, "월지 충/형", False, "운 충·합 자극 시 가변")
+    # 월지 충·형 — 붙은 자리만 병으로 세고 구제를 따진다(month_damage).
+    if month is not None:
+        if month.kind is not None:
+            add(
+                "chung_month_branch" if month.kind == "clash" else "punish_month_branch",
+                True, month.evidence, month.rescued, month.rescue_evidence,
+            )
+    elif month_clashed:
+        add("chung_month_branch", True, "월지 충", False, "충을 푸는 합·격신 투간 없음")
     # 월지 공망
     if month_void:
         add("void_month_branch", True, "월지 공망", False, "운 충·합 자극 시 활성")
@@ -309,18 +591,23 @@ def _detect_failures(
         add("shiksin_attacks_officer", True, "식신+정관",
             resc, "인성/재성 통관" if resc else "통관 없음")
 
+    # 병으로 세지 않는 월지 항목(약한 요인·참고 표지) — 목록 끝에 싣는다.
+    if month is not None:
+        out.extend(dict(item) for item in (*month.minor, *month.notes))
     return out
 
 
 # ── 성패 score (-100~100) — geokguk_master_v2 success_failure_factors 6요소 ──
 
 # 성패 등급 경계(분위수 기반, 2026-10-07): 완전 성격 ≥p92, 성격 ≥p75, 패격 ≤p15, 심한 혼탁 ≤p3.
-# 패격 경계는 p20(−3)이 아니라 p15(−5.5) — 상담 감수 기준 사주 1980-11-22(−5.0, 반성반패 확정
-# 픽스처)를 보존한다. 그리드 분포: 성 27% · 중성 56% · 패 15%.
+# 2026-12-29 재설정(데굴님 승인): 월지 충·형을 자리로 나누고(붙은 자리만 병) 세력 기준 재다신약·
+# 해·자형을 넣으면서 점수 분포가 올라가, 같은 분위수로 경계를 다시 잡았다 — 무작위 2,000명식
+# p3/p15/p75/p92 = −10.5/−0.5/24.5/36.5(종전 그리드 −15/−5.5/22.5/36.5). 기준 사주 1980-11-22 는
+# 8.5(반성반패)로, 종전처럼 경계에 걸리지 않는다.
 _SF_COMPLETE = 37.0
-_SF_PARTIAL = 22.0
-_SF_FAILURE = -5.5
-_SF_SEVERE = -15.0
+_SF_PARTIAL = 24.0
+_SF_FAILURE = -0.5
+_SF_SEVERE = -10.5
 
 # 일간 감당력(factor 2) band별 raw.
 _DM_CAPABILITY = {
@@ -333,15 +620,21 @@ def _success_failure(
     pillars: FourPillarsResult, cand: GeokCandidate, band: str,
     sangsin_groups: list[str], groups: dict[str, int],
     failures: list[dict], structure: StructureAnalysis, clean: bool,
+    month: MonthDamage | None = None,
 ) -> tuple[float, str, str]:
+    md = month if month is not None else month_damage(pillars, structure, cand)
     # 1) 격신 성형 (0.20)
     f1 = 20.0  # 월령(격이 월지 기반)
     if _geoksin_rooted(pillars, cand.stem):
         f1 += 40
     if cand.revealed:  # 선택 격신의 투간
         f1 += 30
-    if _month_clashed(structure):
-        f1 -= 50
+    # 월지 손상: 붙은 충 > 붙은 형 > 붙은 해. 구제되면 절반만 깎는다(요충·자형은 깎지 않는다).
+    if md.kind is not None:
+        full = _F1_CLASH if md.kind == "clash" else _F1_PUNISH
+        f1 -= full / 2 if md.rescued else full
+    if md.harm_adjacent:
+        f1 -= _F1_HARM
     if _geoksin_combined_away(structure):
         f1 -= 30
     # 격별 가중: 식신격 도식(편인이 격신 식신을 직접 극)은 격을 직접 깬다 → 추가 감점.
@@ -362,8 +655,9 @@ def _success_failure(
     if active:
         rescued = sum(1 for f in active if f["rescued"])
         f5 = rescued / len(active) * 60 - 30
-    # 6) 청탁 (0.05)
-    f6 = 50 if clean else -20
+    # 6) 청탁 (0.05) — 붙은 자형이 풀리지 않았거나, 중기·여기로 잡은 격에 붙은 해가 있으면 탁.
+    muddied = md.self_punish_unresolved or (md.harm_adjacent and cand.hidden_type != "main")
+    f6 = 50 if clean and not muddied else -20
 
     score = _clamp(
         f1 * 0.20 + f2 * 0.20 + f3 * 0.20 + f4 * 0.20 + f5 * 0.15 + f6 * 0.05, -100, 100
@@ -459,13 +753,22 @@ def score_all_candidates(
     pillars: FourPillarsResult, cands: list[GeokCandidate],
     force, structure: StructureAnalysis, gongmang_branches: list[str],
 ) -> list[tuple[GeokCandidate, int, list[dict]]]:
-    """후보별 confidence 산출 후 (confidence desc, 위계 desc)로 정렬. force=None이면 위계/투간만."""
+    """후보별 confidence 산출 후 주격 순으로 정렬. force=None이면 위계/투간만.
+
+    순서(2026-12-29 데굴님 결정): ①월지 정기가 투간했으면 정기가 주격 ②그 밖에는 confidence 가
+    높은 쪽, 동점이면 투간한 쪽, 그다음 위계(정기 > 중기 > 여기). 정기가 투간하지 않고 중기·여기만
+    투간한 명식에서 투간한 글자로 격을 잡는 통설을 따른 것이다.
+    """
     if force is not None:
         counts = _tg_counts(pillars)
         groups = _group_counts(counts)
         band = force.strength.band
         month_void = pillars.month.branch in set(gongmang_branches)
-        failures = _detect_failures(counts, groups, band, _month_clashed(structure), month_void)
+        failures = _detect_failures(
+            counts, groups, band, _month_clashed(structure), month_void,
+            month=month_damage(pillars, structure),
+            wealth_effective=_wealth_effective(force, pillars),
+        )
         has_failures = any(f["active"] for f in failures)
         total = sum(groups.values()) or 1
         clean = all(v / total < 0.50 for v in groups.values())
@@ -473,8 +776,27 @@ def score_all_candidates(
         groups = {k: 0 for k in ("peer", "resource", "output", "wealth", "officer")}
         has_failures, clean = False, True
     scored = [(c, *score_candidate(pillars, c, groups, has_failures, clean)) for c in cands]
-    scored.sort(key=lambda t: (t[1], _STAGE_RANK.get(t[0].hidden_type, 0)), reverse=True)
+    scored.sort(
+        key=lambda t: (t[1], int(t[0].revealed), _STAGE_RANK.get(t[0].hidden_type, 0)),
+        reverse=True,
+    )
+    main_revealed = next(
+        (t for t in scored if t[0].hidden_type == "main" and t[0].revealed), None,
+    )
+    if main_revealed is not None and scored[0] is not main_revealed:
+        scored.remove(main_revealed)
+        scored.insert(0, main_revealed)
     return scored
+
+
+def _wealth_effective(force, pillars: FourPillarsResult) -> float | None:
+    """재성의 보정 세력(%) — 시주 미상이면 None(구조 패턴 층의 2중 판정과 같은 기준)."""
+    if pillars.hour is None:
+        return None
+    eff = getattr(force.ten_gods, "effective_percent", None) or {}
+    return float(
+        eff.get(TenGod.JEONGJAE.value, 0.0) + eff.get(TenGod.PYEONJAE.value, 0.0)
+    )
 
 
 def candidate_dict(cand: GeokCandidate, confidence: int, status: str) -> dict:
@@ -580,9 +902,11 @@ def evaluate_geokguk(
     month_void = pillars.month.branch in set(gongmang_branches)
     band = force.strength.band
 
+    md = month_damage(pillars, structure, cand)
     failures = _detect_failures(
         counts, groups, band, _month_clashed(structure), month_void,
         cand.name, structure, Stem(pillars.day.stem),
+        month=md, wealth_effective=_wealth_effective(force, pillars),
     )
     damage_types = [f["type"] for f in failures if f["active"]]
     total_active = len(damage_types)
@@ -597,7 +921,7 @@ def evaluate_geokguk(
 
     sangsin_groups = _GEOK_SANGSIN.get(name, [])
     sf_score, sf_grade, sf_label = _success_failure(
-        pillars, cand, band, sangsin_groups, groups, failures, structure, clean
+        pillars, cand, band, sangsin_groups, groups, failures, structure, clean, md
     )
 
     _fc = detect_follow(force)

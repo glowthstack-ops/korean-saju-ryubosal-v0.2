@@ -39,6 +39,7 @@ from saju_shared_types.intent import (
     TimeScope,
 )
 
+from .amjang_ten_god import is_amjang_question
 from .challenge_detect import is_challenge
 from .counsel_frame import has_field_cue, is_capability_question, is_choice_question
 from .health_element_signs import health_symptom_position
@@ -1654,6 +1655,9 @@ def _detect_query_type(text: str, subjects_mode: SubjectMode) -> QueryType:
         is_term
         and re.search(r"무슨\s*뜻|뜻이|뭐야|장점과\s*단점", text)
         and not re.search(r"내\s*(용신|격국|일간|사주)", text)
+        # 암장 십성 질문('지장간에 숨은 재능이 뭐야?', 2026-12-29)은 본인 명식의 숨은 글자를 묻는
+        # 말이다 — 용어 고정 답으로 보내지 않고 아래에서 원국 풀이(Q8)로 본다.
+        and not is_amjang_question(text)
     ):
         return QueryType.TERMINOLOGY_EDUCATION
     # Q13 — 감정 토로 (B13).
@@ -2454,9 +2458,11 @@ def parse_message(
                 _last.domain = Domain.RELATIONSHIP
             elif (
                 is_self_trait_question(piece) or _last.samjae_question
-                or is_execution_question(piece)
+                or is_execution_question(piece) or is_amjang_question(piece)
             ):
                 # 실행·게으름 자기 질문(2026-12-26)도 시점·분야·사건이 없으면 원국 풀이로 본다.
+                # 암장 십성 질문(2026-12-29 — '암관이 있다는데 무슨 뜻이야?'·'암재가 뭐야?')도 같다:
+                # 원국의 숨은 글자를 묻는 말이라 기간 운세가 아니라 원국 풀이로 답한다.
                 _last.query_type = QueryType.CHART_ANALYSIS
         # '뭘 해야 하는데 몸이 안 움직여요'(2026-12-26) — '몸' 때문에 건강 분야로 갔다. 아픔·병원
         # 같은 건강 문맥 낱말이 없고 시점·사건이 없는 실행 질문이면 원국 풀이로 본다.
