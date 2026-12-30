@@ -767,6 +767,7 @@ WEALTH_LECTURE_TEXT_IDS: tuple[str, ...] = (
     "daewoon_wealth_no_spoon",
     "natal_wealth_only",
     "natal_output_only",
+    "natal_wealth_unseen",
     "bond_support",
     "output_blocked",
     "perspective",
@@ -784,11 +785,11 @@ class WealthLectureTextItem(_AliasModel):
 
 
 class WealthLectureTextFile(_AliasModel):
-    """재물 강의 문구 사전 — 22항목 정확 커버리지(그릇·부재·보완·만족도·경계·대운·원국·관점)."""
+    """재물 강의 문구 사전 — 23항목 정확 커버리지(그릇·부재·보완·만족도·경계·대운·원국·관점)."""
 
     version: str
     note: str | None = None
-    items: list[WealthLectureTextItem] = Field(min_length=22, max_length=22)
+    items: list[WealthLectureTextItem] = Field(min_length=23, max_length=23)
 
 
 class WealthGrowthGodItem(_AliasModel):
@@ -5104,12 +5105,12 @@ def _lint_clash_relief_text(file: ClashReliefTextFile) -> list[str]:
 
 
 def _lint_wealth_lecture_text(file: WealthLectureTextFile) -> list[str]:
-    """wealth_lecture_text.json — 22 id 정확 커버리지·수익/당첨 확정 어휘 금지."""
+    """wealth_lecture_text.json — 23 id 정확 커버리지·수익/당첨 확정 어휘 금지."""
     head = "interpretations/wealth_lecture_text.json"
     errors: list[str] = []
     ids = [it.id for it in file.items]
     if sorted(ids) != sorted(WEALTH_LECTURE_TEXT_IDS):
-        errors.append(f"{head}: id 집합이 22종과 다름 — {ids}")
+        errors.append(f"{head}: id 집합이 23종과 다름 — {ids}")
     for it in file.items:
         for bad in ("반드시", "확실히", "틀림없이", "무조건", "당첨된다", "부자가 된다"):
             if bad in it.text:

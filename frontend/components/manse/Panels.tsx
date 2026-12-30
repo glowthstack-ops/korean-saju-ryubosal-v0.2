@@ -1485,6 +1485,7 @@ const FLAG_KO: Record<string, string> = {
   via_transform: "합화(合化)로 바뀐 세력이 포함됨",
   weak_dm: "일간이 약해 감당이 부족(비겁·인성 운에서 쓸 힘이 생김)",
   supported: "비겁·인성이 일간을 받쳐 감당할 힘이 생김",
+  strong_dm_seal: "일간과 인성이 이미 강해, 살의 힘이 인성을 거쳐 일간을 더 키우는 쪽으로 쏠릴 수 있음",
 };
 
 function SelectedYearNote({ pillar, bare = false }: { pillar: LuckPillar; bare?: boolean }) {

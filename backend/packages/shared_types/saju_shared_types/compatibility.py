@@ -40,6 +40,9 @@ class CompatSignalKind(StrEnum):
     ELEMENT_AFFINITY_GOOD = "element_affinity_good"    # 함께하면 좋은 사람(보완)
     ELEMENT_AFFINITY_DRAIN = "element_affinity_drain"  # 함께할 때 운이 깎일 수 있는 사람(마찰)
     PEER_EXCESS = "peer_excess"                # 한쪽 비겁 과다 — 자기 우선 가능성(보조·중립)
+    # 남성 명식에 군겁쟁재(구조 패턴 엔진 판정)가 성립 — 재성(남성에게 배우자·돈)을 비겁이 다투는
+    # 구조라는 주의 표지(2026-12-30, 데굴님 "궁합은 표지로만"). 보조·중립 — 카운트·톤·끌림 미반영.
+    CONTESTED_WEALTH_MALE = "contested_wealth_male"
     SINSAL_CHARM = "sinsal_charm"              # 홍염 교차 끌림(보조 — 가볍게)
     # 개인 도화(진도화 성립) — 그 사람이 매력적으로 비치기 쉬운 결(보조). 두 사람의 상호 끌림
     # 판정이 아니므로 끌림 점수에 넣지 않는다(2026-10-13 도화 정비).

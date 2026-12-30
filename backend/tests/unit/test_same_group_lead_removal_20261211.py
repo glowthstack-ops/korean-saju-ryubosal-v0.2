@@ -74,7 +74,7 @@ def _walk(value: object, path: str = "") -> Iterator[tuple[str, str]]:
 
 
 def test_version_boundary_starts_on_dec_12_board() -> None:
-    assert DICT_VERSION == "dict.v1.28"
+    assert DICT_VERSION == "dict.v1.29"
     assert DICT_VERSION_BEFORE_SAME_GROUP_LEAD_REMOVAL == "dict.v1.27"
     assert _FROM == dt.date(2026, 12, 12)
     assert active_dict_version(_FROM) == "dict.v1.28"
@@ -157,7 +157,9 @@ def _same_group_day() -> dt.date:
 def test_board_advice_on_a_same_group_day_has_no_lead() -> None:
     day = _same_group_day()
     ctx = M.build_day_context(day)
-    board = compute_board_v2(ctx, M.load_daily_dicts_for(day))
+    # 이 파일은 v1.28 계약(12/12~12/30)을 지킨다 — 그 날이 12/31 뒤여도 사전은 경계일의 것을 쓴다
+    # (v1.29 가 인성 강조 문장을 바꿨다, docs/17 §54).
+    board = compute_board_v2(ctx, M.load_daily_dicts_for(_FROM))
     cards = [f for f in board.fortunes if f.ilju.startswith("己")]
     assert len(cards) == 6
     for card in cards:

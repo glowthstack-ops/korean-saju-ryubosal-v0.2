@@ -331,6 +331,8 @@ compiled/
 
 ### interpretations/wealth_lecture_text.json + 횡재 발동 '식상생재(원국 보완)' — 외부 강의 재물 3편 번역층 (2026-10-29 데굴님 결정)
 
+> **1.1.0(2026-12-30):** 23항목. `natal_wealth_unseen`(재성이 겉에 없는 원국 — 조용히 모아 두는 쪽으로 나타나기도 한다, '돈이 없는 사주'로 말하지 말 것) 추가. 대조 문서 `EXTERNAL_TEXT_GAP_SIMPLE_RESOURCE_RELATION_20261230.md` §3. 같은 날 `daily_fortune/daily_phrase_templates.json` dict.v1.29(인성운의 사람 쪽 체감·겹치는 달·부담 쪽 조건 줄 — docs/17 §54), `interpretations/flow_brief_text.json` 1.0.3(편인·사람 칩, 정인 칩의 영역 일·사람·몸).
+
 - 대조 문서 `doc/v2_2/EXTERNAL_TEXT_GAP_WEALTH_VESSEL.md`. 결정: 재성 튼튼 = 재성 세력 강(비중 22%+ 또는 3자리+, 결혼 자원 블록 기준) 그리고 식상 10%+, 신강약 = `wealth_capacity._is_strong`. 시기 재물 유입 = 그 기간 재물 변화·횡재 후보 최고점 ≥70 많음 / <55 적음. 노출 = 채팅 재물 질문 + 리포트 재물 섹션.
 - 서술층(항상 노출) `saju_engines.wealth_lecture`: `wealth_vessel_lines`(재물 그릇 4분류 — 원국 분류 해설·판정 아님, 식상·재성 모두 10% 미만이면 인성·관성 경로, 관점 1줄 — 채팅 재물 구조 블록·리포트 `wealth_capacity_block`), `wealth_period_block`(채팅 재물 질문 말미, 간지당 1회 — 식상·재성 보완 2종·그릇×유입 4칸·재성×겁재 경계 3변형 중 하나). 문구 16항목 `WealthLectureTextFile`(id 정확 커버리지·확정 어휘 lint).
 - 점수층(실험 OFF): `detect_wealth_activations(natal_complement=True)` → '식상생재(원국 보완)'(원국 식상/재성 10%+ 한쪽 + 운 천간 다른 한쪽, 가중 0.10·기존 식상생재 중복 감쇠 공유). 엔진 `enable_wealth_natal_complement`, 플래그 `SAJU_WEALTH_NATAL_COMPLEMENT_ENABLED`, `casebook_replay --wealth-natal-complement`, `scripts/measure_wealth_complement.py`.

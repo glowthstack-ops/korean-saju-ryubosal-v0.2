@@ -166,6 +166,36 @@ def test_block_states_established_and_unestablished_periods() -> None:
     assert "성립 =" in legend and "약함(참고) =" in legend
 
 
+def test_block_never_hides_established_period_over_twenty_years() -> None:
+    """20년 치 후보 기간을 한 번에 넣어도 걸린 해는 모두 근거와 함께 줄에 남는다.
+
+    글자당 기간 상한(종전 6건)을 없앤 계약 — 상한이 있던 때에는 뒤쪽 해가 잘려 '미성립'으로
+    읽혔다(2026-12-30).
+    """
+    r = calculate(_CASE_LATENT)
+    stems, branches = "甲乙丙丁戊己庚辛壬癸", "子丑寅卯辰巳午未申酉戌亥"
+    periods = [(str(y), stems[(y - 4) % 10] + branches[(y - 4) % 12]) for y in range(2027, 2047)]
+    block = hidden_latent_block(r, periods, "wealth")
+    line = next(ln for ln in block if ln.startswith("- 재성"))
+    established = [
+        u.label for u in luck_units(r, periods)
+        if (h := judge(_XIN, u)) is not None and h.grade in ("clear", "emerge")
+    ]
+    assert len(established) >= 2  # 辛 천간 해가 두 번(2031·2041) 든다
+    assert all(label in line for label in established)
+    # 걸린 기간 전부(약함 포함)가 판정 근거(→ 등급)와 함께 실린다 — 종전 상한 6건보다 많다.
+    hits = [h for u in luck_units(r, periods) if (h := judge(_XIN, u)) is not None]
+    assert len(hits) > 6
+    assert line.count(" → ") == len(hits)
+    assert all(f"{h.unit.label} " in line for h in hits)
+    assert "근거 생략" not in line
+    # 반례: 걸리지 않은 해는 줄에 이름이 없고 꼬리 한 구절로만 묶인다.
+    # (앞에 빈칸을 붙여 견준다 — 대운 라벨 '2030~2040' 안의 '2040'과 세운 '2040'을 가른다.)
+    missed = [u.label for u in luck_units(r, periods) if judge(_XIN, u) is None]
+    assert missed and all(f" {label} " not in line for label in missed)
+    assert line.count("그 밖의 후보 기간 = 미성립") == 1
+
+
 def test_block_omitted_when_nothing_matches_and_lists_unmatched_glyph_otherwise() -> None:
     r = calculate(_CASE_LATENT)
     dw = [u.ganji for u in luck_units(r, [("2028", "戊申")]) if u.layer == "daewoon"]

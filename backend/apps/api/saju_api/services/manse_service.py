@@ -32,6 +32,7 @@ from saju_engines.folk_direction import enrich_folk_taboos
 from saju_engines.pattern_transit import (
     LuckGlyph,
     build_pattern_timeline,
+    contested_wealth_summary_note,
     daewoon_ganji_by_year,
     evaluate_pattern_states,
     pattern_change_lines,
@@ -936,6 +937,23 @@ def calibrate_feedback(birth: BirthInput, answers: list[FeedbackAnswer]) -> Cali
     )
 
 
+def _with_contested_note(summary: str, states: list, luck_label_code: str) -> str:
+    """운 요약 끝에 군겁쟁재 꼬리를 붙인다(해당할 때만·한 번만) — 점수·라벨 불변.
+
+    Args:
+        summary: 운 기둥의 요약 문구.
+        states: 그 층의 구조 상태(`evaluate_pattern_states`).
+        luck_label_code: 그 운 기둥의 세분 라벨 코드.
+
+    Returns:
+        꼬리를 붙인 요약. 해당 없거나 이미 붙어 있으면 그대로.
+    """
+    note = contested_wealth_summary_note(states, luck_label_code)
+    if not note or note in summary:
+        return summary
+    return f"{summary} · {note}" if summary else note
+
+
 def _enrich_year_pattern_changes(result: ManseV2Result, natal_patterns: list) -> None:
     """대운표·세운 LuckPillar(yearly_luck + 대운표 sewoon)에 '구조 변화' 줄을 채운다.
 
@@ -952,6 +970,7 @@ def _enrich_year_pattern_changes(result: ManseV2Result, natal_patterns: list) ->
                 result, natal_patterns, [LuckGlyph("daewoon", d.stem, d.branch)],
             )
             d.pattern_changes = pattern_change_lines(dw_states, "daewoon")
+            d.luck_summary = _with_contested_note(d.luck_summary, dw_states, d.luck_label_code)
     pillars: list[LuckPillar] = list(lc.yearly_luck)
     for d in lc.daewoon_table:
         pillars.extend(getattr(d, "sewoon", []) or [])
@@ -963,6 +982,7 @@ def _enrich_year_pattern_changes(result: ManseV2Result, natal_patterns: list) ->
         stack.append(LuckGlyph("year", p.stem, p.branch))
         states = evaluate_pattern_states(result, natal_patterns, stack)
         p.pattern_changes = pattern_change_lines(states, "year")
+        p.luck_summary = _with_contested_note(p.luck_summary, states, p.luck_label_code)
 
 
 def _year_ganji_for(result: ManseV2Result, year: int) -> str | None:
@@ -996,6 +1016,7 @@ def _enrich_month_pattern_changes(
         stack = [*base, LuckGlyph("month", p.stem, p.branch)]
         states = evaluate_pattern_states(result, natal_patterns, stack)
         p.pattern_changes = pattern_change_lines(states, "month")
+        p.luck_summary = _with_contested_note(p.luck_summary, states, p.luck_label_code)
 
 
 def luck_months(birth: BirthInput, year: int) -> list[LuckPillar]:

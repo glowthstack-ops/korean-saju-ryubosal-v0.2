@@ -110,7 +110,16 @@ ENGINE_VERSION = "engine.v1"
 #   `{year,month,day}_same_group` 에서 "천간과 지지가 같은 성격의 글자라"를 빼고, 강도 낱말이 없던
 #   일 문장 5개에는 '유독'을 넣었다. 판정·사건·점수 불변(문체 전용), LLM 교정 대상 아님.
 #   경계 SAME_GROUP_LEAD_REMOVAL_EFFECTIVE_FROM(12/12 — 12/11 보드는 v1.27 유지).
-DICT_VERSION = "dict.v1.28"
+# v1.29(2026-12-30): 인성운의 사람 쪽 체감(docs/17 §54, 데굴님 "오늘의 운세까지 활용할 수 있는 단식
+#   풀이야. 이 내용을 활용해서 단식풀이관련 로직을 업그레이드 해보자"). ① 편인·정인의 사람·연애
+#   장면, 인성 같은 군 강조(해·달·날)·`strong_month`·`year_tone` 인성+인성, 인성 날 장면 한 문장을
+#   서운함·말없이 멀어짐·굳이 만나야 하나 쪽으로 보강. 정인의 세 영역은 일·사람·몸(종전 일·몸·돈).
+#   ② 겹치는 달 — 세운 천간 십성군이 월운 천간·지지 본기나 계절에서 다시 드는 달과 쏠림 달의
+#   합집합(`simple_layer.year_overlap_span`·`month_layer.year_overlap_group`, 지금은 인성만).
+#   ③ 조건 줄에 부담 쪽 인성 해(`year_cond.drain` — 채팅·테마 전용, 엔진이 기신·구신으로 확인한
+#   명식만). 판정·사건·점수 불변(문체 전용), LLM 교정 대상 아님.
+#   경계 RESOURCE_RELATION_EFFECTIVE_FROM(12/31 — 12/30 보드는 v1.28 유지).
+DICT_VERSION = "dict.v1.29"
 PROMPT_VERSION = "polish.v1"
 #: 서사 family 회전 계약(OA-8b). 값이 바뀌면 새 epoch 이 시작되며 **캐시만** 무효화된다
 #: — 선택 seed 에는 들어가지 않으므로 사건 배정은 흔들리지 않는다(OA-6d1).
@@ -202,6 +211,11 @@ DICT_VERSION_BEFORE_SOURCE_RECHECK = "dict.v1.26"
 #: 사전으로 덮어쓰므로(§40) 경계와 무관하게 바로 바뀐다 — 경계가 가르는 것은 카드 조언 줄이다.
 SAME_GROUP_LEAD_REMOVAL_EFFECTIVE_FROM = date(2026, 12, 12)
 DICT_VERSION_BEFORE_SAME_GROUP_LEAD_REMOVAL = "dict.v1.27"
+#: 인성운의 사람 쪽 체감·겹치는 달(v1.29, docs/17 §54) 적용 시작일. 12/30 보드는 이미 생성·교정돼
+#: v1.28 을 유지하고, 12/31 보드(12/30 20시 선생성)부터 쓴다. 올해·이번 달 패널은 응답 직전에 현재
+#: 사전으로 덮어쓰므로(§40) 경계와 무관하게 바로 바뀐다 — 경계가 가르는 것은 카드 조언 줄이다.
+RESOURCE_RELATION_EFFECTIVE_FROM = date(2026, 12, 31)
+DICT_VERSION_BEFORE_RESOURCE_RELATION = "dict.v1.28"
 
 
 #: 상해 채널의 백호를 일주 기준으로 좁히는 기준일(model.v2.4, docs/17 §32) — 11/13 보드는 11/12
@@ -293,7 +307,7 @@ def active_dict_version(target_date: date) -> str:
         v1.14 → 11/3 이전 v1.16 → 11/5 이전 v1.17 → 11/8 이전 v1.18 → 11/12 이전 v1.20
         (v1.19 는 11/8 경계에서 당일 대체) → 11/19 이전 v1.21 → 11/20 이전 v1.22 → 11/23 이전
         v1.23 → 11/29 이전 v1.24 → 12/9 이전 v1.25 → 12/10 이전 v1.26 → 12/12 이전 v1.27 →
-        이후 현재 `DICT_VERSION`(v1.28).
+        12/31 이전 v1.28 → 이후 현재 `DICT_VERSION`(v1.29).
     """
     if target_date < SMALL_FIND_HEADLINE_REVERT_EFFECTIVE_FROM:
         return PREVIOUS_DICT_VERSION
@@ -327,6 +341,8 @@ def active_dict_version(target_date: date) -> str:
         return DICT_VERSION_BEFORE_SOURCE_RECHECK
     if target_date < SAME_GROUP_LEAD_REMOVAL_EFFECTIVE_FROM:
         return DICT_VERSION_BEFORE_SAME_GROUP_LEAD_REMOVAL
+    if target_date < RESOURCE_RELATION_EFFECTIVE_FROM:
+        return DICT_VERSION_BEFORE_RESOURCE_RELATION
     return DICT_VERSION
 
 

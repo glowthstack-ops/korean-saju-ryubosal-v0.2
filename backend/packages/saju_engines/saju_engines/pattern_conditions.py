@@ -36,6 +36,16 @@ doc/v2_2/PATTERN_TRANSIT_STATES.md §6):
   성립은 두되 표지 `weak_dm` 을 항상 단다
   ("食神生財之局，因身輕身重而不同…身輕則喜幫身", "煞重身輕，用食則身不能當").
   운에서의 신규 성립 금지·일간 쪽 글자 손실 불인정·幫身 운 표지는 운 판정 모듈이 맡는다.
+
+2026-12-30 데굴님 승인(고전 대조 — doc/v2_2/YONGSIN_OFFICER_LITERATURE_20261230.md):
+- **살인상생은 일간이 약할 때의 통관이다.** 원국이 신강·태신강(`STRONG_BANDS`)이고 인성이 20% 이상
+  (`MIN_CONTROLLED`)이면 살의 힘이 인성을 거쳐 이미 강한 일간을 더 키우는 쪽으로 쏠린다 —
+  성립은 두되 표지 `strong_dm_seal` 을 단다(`STRONG_DM_SEAL_IDS`). 인성 세력은 밴드처럼 원국 값으로
+  본다(운 글자가 섞이면 비율이 희석돼 같은 명식의 판정이 해마다 달라진다) — 표지는 원국 감지
+  (`DetectedPattern.basis_note`)와 운 판정 모듈(`evaluate_pattern_states`)이 단다.
+  ("印用七煞，本爲貴格，而身强印旺，透煞孤貧。蓋身旺不勞印生，印旺何勞煞助" — 《子平眞詮》
+  論用神格局高低 / "身强印重而透煞，印格敗也" — 論用神成敗救應.)
+  관인상생은 대상이 아니다("有印而透官者…身旺印强，不愁太過" — 論印綬).
 """
 
 from __future__ import annotations
@@ -92,6 +102,20 @@ def dm_cannot_carry(pid: str, band: str) -> bool:
     return pid in DM_SPENDING_IDS and band in FRAIL_BANDS
 
 
+def dm_overfed_by_seal(pid: str, band: str, resource: float) -> bool:
+    """살인상생이 신강·인성 강 원국에 선 경우인가(살이 인성을 거쳐 일간을 더 키움).
+
+    Args:
+        pid: 패턴 id.
+        band: 원국 신강약 밴드.
+        resource: 원국 인성 그룹 세력(%).
+
+    Returns:
+        `STRONG_DM_SEAL_IDS` 의 패턴이고 신강·태신강이며 인성이 `MIN_CONTROLLED` 이상이면 True.
+    """
+    return pid in STRONG_DM_SEAL_IDS and band in STRONG_BANDS and resource >= MIN_CONTROLLED
+
+
 #: 수화기제·미제(원국 감지와 운 판정 공용 — 원국 감지기의 기존 값). 결핍 임계는 오행 분포의
 #: `deficient_elements`(9% 미만)와 같다.
 SUHWA_MIN = 15.0
@@ -100,6 +124,12 @@ SUHWA_GAP_BROKEN = 30.0
 SUHWA_DEFICIENT = 9.0
 WEAK_BANDS = frozenset({"태신약", "신약", "중화신약"})
 STRONG_BANDS = frozenset({"신강", "태신강"})
+#: 일간이 약할 때 쓰는 통관 구조 — 신강·인성 강 원국에서는 살이 인성을 거쳐 일간을 더 키운다.
+STRONG_DM_SEAL_IDS: frozenset[str] = frozenset({"SAL_IN_SANGSAENG"})
+#: 원국 감지 줄 끝에 붙는 근거 문구(화면·LLM 공용, `DetectedPattern.basis_note`).
+STRONG_DM_SEAL_BASIS_NOTE = (
+    "신강·인성 강 — 살의 힘이 인성을 거쳐 이미 강한 일간을 더 키우는 쪽으로 쏠릴 수 있음"
+)
 
 GROUP_OF: dict[str, str] = {tg: g for g, members in _TG_GROUPS.items() for tg in members}
 CONTROLLER_OF: dict[str, str] = {

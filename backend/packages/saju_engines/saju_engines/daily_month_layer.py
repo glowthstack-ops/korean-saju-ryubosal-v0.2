@@ -142,8 +142,11 @@ def _stem_common_line(
         ):
             # v1.26(§45-2): 쏠림 달 — 세운·월운 네 글자가 모두 인성·비겁. 겹침·연결 문장 대신 쓴다.
             parts.append(layer["year_surge"][year_group])
-        elif year_group in (stem_group, branch_group):
-            parts.append(layer["year_overlap"])
+        elif overlap := _simple.month_overlap_sentence(
+            day_master, Stem(ctx.year_stem), month_stem, month_branch, layer,
+        ):
+            # v1.29(§54-2): 세운 군의 겹침 문장이 사전에 있으면(인성) 그 문장, 없으면 공통 문장.
+            parts.append(overlap)
         elif layer.get("year_link"):
             # v1.22(§34): 올해 흐름(세운 천간 군) 위에서 이번 달(월운 천간 군)이 하는 일 — 한 문장.
             parts.append(layer["year_link"][f"{year_group}>{stem_group}"])
@@ -382,6 +385,15 @@ def year_flow(
         )
         if surge:
             phase = [*phase, surge]
+        # v1.29(§54-2): 겹치는 달 한 줄 — 사전에 그 십성군 문장이 있는 해에만. 모두 지났으면 과거형.
+        overlap = _simple.year_overlap_line(
+            stem, year_stem, year_branch, simple,
+            passed=_simple.surge_passed(
+                Branch(ctx.month_branch), _simple.overlap_months(stem, year_stem, year_branch),
+            ),
+        )
+        if overlap:
+            phase = [*phase, overlap]
         notes = [
             DailyMonthIljuFlow(
                 ilju=f"{ilju_stem.value}{ilju_branch.value}",
