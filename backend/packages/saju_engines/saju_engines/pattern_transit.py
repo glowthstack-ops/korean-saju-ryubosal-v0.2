@@ -98,6 +98,7 @@ from .pattern_conditions import (
     ConditionInput,
     ContributionSpec,
     contribution_spec,
+    dm_overfed_by_seal,
     evaluate_condition,
     evaluate_suhwa,
     full_group_of,
@@ -1440,6 +1441,10 @@ def evaluate_pattern_states(
             flags.append("via_transform")
         if pid in supported and now_on:
             flags.append("supported")
+        # 살인상생이 신강·인성 강 원국에서 작동하면 표지 — 살이 인성을 거쳐 이미 강한 일간을 더
+        # 키운다(子平眞詮 "身强印旺，透煞孤貧", 2026-12-30). 인성 세력은 원국 값(밴드와 같은 기준).
+        if now_on and dm_overfed_by_seal(pid, band, float(s_natal.groups.get("resource", 0.0))):
+            flags.append("strong_dm_seal")
         # 성립 고정(③) 패턴의 `operating` 은 운 모델의 실제 조건 충족 여부를 그대로 둔다.
         operating = (now_on and ev.operating) if pid in fixed else now_on
         ev = _Eval(operating, now_metric, ev.evidence, flags)
@@ -1609,6 +1614,38 @@ def pattern_change_lines(
         if len(out) >= max_count:
             break
     return out
+
+
+#: '강한 용신운' 요약과 군겁쟁재의 발동·강화가 한 기간에 함께 설 때 요약 끝에 붙이는 꼬리.
+#: 요약은 "기회와 실제 기반이 함께 좋아지는 운"이라 하고 구조 줄은 재물 다툼이 강해진다고 해
+#: 두 줄이 맞서던 것을 한 줄에서 함께 읽게 한다(2026-12-30, 점수·라벨 불변).
+CONTESTED_WEALTH_SUMMARY_NOTE = (
+    "군겁쟁재가 강해지는 때라 들어오는 재물을 두고 나눔·다툼이 함께 올 수 있음"
+)
+_CONTESTED_WEALTH_PATTERN_ID = "GUNGEOP_JAENGJAE"
+_STRONG_YONGSIN_CODE = "pure_yongsin_luck"
+
+
+def contested_wealth_summary_note(states: Sequence[PatternState], luck_label_code: str) -> str:
+    """강한 용신운 요약에 덧붙일 군겁쟁재 꼬리 — 해당 없으면 빈 문자열.
+
+    Args:
+        states: 그 기간의 `evaluate_pattern_states` 결과.
+        luck_label_code: 그 운 기둥의 세분 라벨 코드.
+
+    Returns:
+        라벨이 '강한 용신운'(`pure_yongsin_luck`)이고 군겁쟁재가 그 층에서 발동·강화돼 작동 중이면
+        `CONTESTED_WEALTH_SUMMARY_NOTE`, 아니면 "". 다른 라벨의 요약은 이미 부담을 함께 적고 있어
+        붙이지 않는다.
+    """
+    if luck_label_code != _STRONG_YONGSIN_CODE:
+        return ""
+    hit = any(
+        st.pattern_id == _CONTESTED_WEALTH_PATTERN_ID and st.operating
+        and st.status_vs_parent in ("new", "strengthened")
+        for st in states
+    )
+    return CONTESTED_WEALTH_SUMMARY_NOTE if hit else ""
 
 
 def daewoon_ganji_by_year(result: ManseV2Result) -> dict[int, str]:

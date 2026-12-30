@@ -386,6 +386,46 @@ def _ten_god_complement_signals(
     return out
 
 
+#: 군겁쟁재 구조 패턴 id(`structure_patterns.json`) — 성립 판정은 구조 패턴 엔진 그대로 읽는다.
+_CONTESTED_WEALTH_PATTERN_ID = "GUNGEOP_JAENGJAE"
+_MALE_GENDERS = ("m", "male")
+
+
+def _contested_wealth_signals(
+    self_result: ManseV2Result, partner_result: ManseV2Result,
+    *, self_label: str, partner_label: str,
+) -> list[CompatSignal]:
+    """남성 명식에 군겁쟁재가 성립하면 주의 표지 1줄(보조·중립 — 카운트·톤·끌림 미반영).
+
+    2026-12-30 외부 단식 풀이 대조: 원문은 "남자 사주가 군겁쟁재면 궁합보다 그것이 먼저"라고
+    말한다. 남성 명식에서 재성은 배우자와 돈이라, 재성을 비겁이 다투는 구조가 관계의 부담으로
+    이어질 수 있다는 점만 옮긴다 — 관계를 끊으라는 권유는 옮기지 않는다(무작위 1,000명식에서 남성의
+    12.4%에 성립한다). 여성 명식은 배우자성이 관성이라 이 표지를 달지 않는다(재물 쪽 주의는 구조
+    패턴 줄이 맡는다). 성립 판정은 `ManseV2Result.structure_patterns`(구조 패턴 엔진) 그대로이며
+    여기서 다시 판정하지 않는다. 성별을 모르거나 구조 패턴이 없으면 빈 목록.
+    """
+    out: list[CompatSignal] = []
+    for res, label in ((self_result, self_label), (partner_result, partner_label)):
+        gender = str((res.input_summary or {}).get("gender", "")).lower()
+        if gender not in _MALE_GENDERS:
+            continue
+        if not any(
+            p.pattern_id == _CONTESTED_WEALTH_PATTERN_ID for p in (res.structure_patterns or [])
+        ):
+            continue
+        out.append(CompatSignal(
+            kind=CompatSignalKind.CONTESTED_WEALTH_MALE, label="군겁쟁재(남성 명식·주의)",
+            detail=(
+                f"{label} 명식에 군겁쟁재 성립 — 남성 명식에서 재성은 배우자와 돈인데, 이를 비겁이 "
+                "다투는 구조다. 보증·동업·지인 금전 문제와 배우자 몫이 뒤로 밀리는 일이 관계의 "
+                "부담이 될 수 있으니 다른 궁합 신호와 따로 먼저 짚을 것(주의형으로 말하고, "
+                "헤어지라는 권유·이혼·불화 단정 금지)"
+            ),
+            direction=CompatDirection.NEUTRAL, auxiliary=True,
+        ))
+    return out
+
+
 _PEER_EXCESS_PCT = 35.0
 _PEER_EXCESS_VISIBLE = 3
 
@@ -633,6 +673,10 @@ def analyze_compatibility(
     signals += _peer_excess_signals(
         self_result, partner_result, self_label=self_label, partner_label=partner_label,
     )
+    # 4d) 남성 명식의 군겁쟁재(2026-12-30 — 보조·중립 표지): 재성을 비겁이 다투는 구조 주의.
+    signals += _contested_wealth_signals(
+        self_result, partner_result, self_label=self_label, partner_label=partner_label,
+    )
 
     # 5) 관계 신살 교차(보조 — 카운트·톤 미반영, 가볍게만).
     signals += _sinsal_cross_signals(
@@ -705,13 +749,26 @@ def _element_affinity_signals(
     return out
 
 
+#: 궁합 블록에서 보완·마찰 신호보다 먼저 제 블록으로 싣는 주의 표지.
+_CAUTION_FIRST_KINDS: frozenset[CompatSignalKind] = frozenset(
+    {CompatSignalKind.CONTESTED_WEALTH_MALE}
+)
+CAUTION_FIRST_HEADER = (
+    "[따로 먼저 짚을 구조 — 엔진 판정(보완·마찰 수와 끌림에 넣지 않은 주의 표지, "
+    "주의형으로만 말할 것)]"
+)
+
+
 def compatibility_lines(report: CompatibilityReport) -> list[str]:
     """궁합 리포트를 LLM 입력 블록으로 직렬화(방향 태그 포함, 사실만).
 
     본 신호와 보조 신호(신살 교차)를 구분해 출력 — 보조는 가볍게만 언급하도록 안내한다.
     """
+    # 따로 먼저 짚을 구조(2026-12-30) — 보완·마찰 수와 끌림에 들지 않는 주의 표지. '가볍게만
+    # 언급'하는 보조 신살 블록에 섞이면 뜻이 반대가 되므로 머리 줄 바로 아래 제 블록으로 싣는다.
+    caution = [s for s in report.signals if s.kind in _CAUTION_FIRST_KINDS]
     main = [s for s in report.signals if not s.auxiliary]
-    aux = [s for s in report.signals if s.auxiliary]
+    aux = [s for s in report.signals if s.auxiliary and s.kind not in _CAUTION_FIRST_KINDS]
     out = [
         f"[궁합 신호 — 엔진 계산값, {report.self_label} {report.self_day} ↔ "
         f"{report.partner_label} {report.partner_day}]",
@@ -719,6 +776,9 @@ def compatibility_lines(report: CompatibilityReport) -> list[str]:
         f"끌림(자극) {report.attraction_band} · "
         f"{_attraction_line(report.attraction_band, report.harmony_count, report.friction_count)}",
     ]
+    if caution:
+        out.append(CAUTION_FIRST_HEADER)
+        out += [f"  - {s.label}: {s.detail}" for s in caution]
     for s in main:
         note = _relation_note(s.kind)
         tail = f" — {note}" if note else ""

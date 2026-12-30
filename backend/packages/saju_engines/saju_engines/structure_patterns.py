@@ -50,10 +50,12 @@ from .health_vulnerability import analyze_health_vulnerability
 from .pattern_conditions import (
     CONDITION_IDS,
     NATAL_CONDITION_IDS,
+    STRONG_DM_SEAL_BASIS_NOTE,
     WEAK_DM_BASIS_NOTE,
     YIELDS_TO,
     contribution_spec,
     dm_cannot_carry,
+    dm_overfed_by_seal,
     evaluate_condition,
     evaluate_suhwa,
     full_group_of,
@@ -489,9 +491,14 @@ def detect_structure_patterns(
                 # 일간이 힘을 쓰는 구조가 신약·태신약 원국에 서면 근거 줄에 신약형을 밝힌다
                 # (2026-11-13 — 성립은 두되 감당 부족을 항상 표기). 시주 미상은 신강약이 미확정이라
                 # 붙이지 않는다(HOUR_UNKNOWN_POLICY — 세력 판정 미계산).
+                # 살인상생이 신강·인성 강 원국에 서면 그 사실을 밝힌다(2026-12-30 — 子平眞詮
+                # "身强印旺，透煞孤貧"). 두 근거는 밴드가 달라 함께 붙지 않는다.
                 basis_note=(
                     WEAK_DM_BASIS_NOTE
                     if cond_in is not None and hour_known and dm_cannot_carry(pid, cond_in.band)
+                    else STRONG_DM_SEAL_BASIS_NOTE
+                    if cond_in is not None and hour_known
+                    and dm_overfed_by_seal(pid, cond_in.band, cond_in.g("resource"))
                     else ""
                 ),
                 # 구조를 이루는 두 십성 글자의 자리(2026-12-29) — 성립은 위에서 이미 정해졌고

@@ -350,6 +350,144 @@ def surge_passed_on(
     )
 
 
+def _in_peak_season(year_stem: Stem, month_branch: Branch) -> bool:
+    """월운 지지가 세운 천간 오행과 같은 계절(가장 강한 석 달)에 드는가 — 土 세운은 False."""
+    idx = _peak_season_index(year_stem)
+    return idx is not None and month_branch in _SEASONS[idx][1]
+
+
+def is_overlap_month(
+    day_master: Stem, year_stem: Stem, month_stem: Stem, month_branch: Branch,
+) -> bool:
+    """겹치는 달인가 — 세운 천간 십성군이 그 달에 **다시 드는** 달(docs/17 §54-2).
+
+    ① 월운 천간 또는 월운 지지 본기의 십성군이 세운 천간 십성군과 같거나 ② 월운 지지가 세운 천간
+    오행의 계절(`year_phase` 의 가장 강한 석 달)에 든다. 쏠림 달(`is_surge_month`)은 여기서 보지
+    않는다 — 그 해의 겹치는 달 목록(`overlap_months`)이 따로 합친다.
+    """
+    year_group = _GROUP_OF[ten_god_name(day_master, year_stem)]
+    if year_group in (
+        _GROUP_OF[ten_god_name(day_master, month_stem)],
+        _GROUP_OF[branch_god_name(day_master, month_branch)],
+    ):
+        return True
+    return _in_peak_season(year_stem, month_branch)
+
+
+def overlap_months(
+    day_master: Stem, year_stem: Stem, year_branch: Branch,
+) -> list[tuple[int, Branch]]:
+    """그 해의 겹치는 달 — (양력 월 번호, 월운 지지), 절기 연도 순(寅월 → 丑월).
+
+    겹치는 달(`is_overlap_month`)과 쏠림 달(`is_surge_month`)의 합집합이다. 2026-12-30 외부 단식
+    풀이 대조: 원문이 戊·己 일간의 丙午년에서 "특히 5월에서 10월"을 꼽았는데, 그 해 열두 달을 글자로
+    풀면 5·6월(월운 지지 인성)·7월(火 계절)·8·9월(월운 천간 인성)·10월(쏠림 달)이 이 합집합이다.
+    세운 천간이 인성인 120조합(60갑자 × 해당 일간 2) 전수에서 한 해 3~7달(5달이 최다).
+    """
+    return [
+        (month_no, m_branch)
+        for m_stem, m_branch, month_no in month_ganji_of_year(year_stem)
+        if is_overlap_month(day_master, year_stem, m_stem, m_branch)
+        or is_surge_month(day_master, year_stem, year_branch, m_stem, m_branch)
+    ]
+
+
+def month_runs_label(months: list[int]) -> str:
+    """이어진 달을 묶은 표기 — '5~10월' / '2~4월, 10·11월' / '2·3월, 11월~다음 해 1월'.
+
+    세운의 열두 달은 寅월(양력 2월)에서 丑월(다음 해 1월)까지라, 월 번호 1 은 '다음 해 1월'로 적는다
+    (`months_label` 과 같은 규칙). 석 달 이상 이어지면 '~', 두 달은 '·', 떨어진 묶음은 ', '.
+    """
+    order = sorted({(m - 2) % 12 for m in months})
+    runs: list[list[int]] = []
+    for idx in order:
+        if runs and idx == runs[-1][-1] + 1:
+            runs[-1].append(idx)
+        else:
+            runs.append([idx])
+
+    def name(idx: int) -> str:
+        month = (idx + 2 - 1) % 12 + 1
+        return "다음 해 1월" if month == 1 else f"{month}월"
+
+    parts: list[str] = []
+    for run in runs:
+        first, last = name(run[0]), name(run[-1])
+        if len(run) == 1:
+            parts.append(first)
+        elif len(run) == 2:
+            parts.append(f"{first}·{last}" if run[-1] == 11 else f"{first[:-1]}·{last}")
+        else:
+            parts.append(f"{first}~{last}" if run[-1] == 11 else f"{first[:-1]}~{last}")
+    return ", ".join(parts)
+
+
+def overlap_passed_on(
+    today: date, year: int, day_master: Stem, year_stem: Stem, year_branch: Branch,
+) -> bool:
+    """오늘이 그 세운 안에 있고 겹치는 달이 모두 지났는가(`surge_passed_on` 과 같은 규칙)."""
+    from saju_engines.daily_ilju_fortune import build_day_context  # 지연 import — 순환 회피
+
+    ctx = build_day_context(today)
+    if (ctx.year_stem, ctx.year_branch) != (year_stem.value, year_branch.value):
+        return False
+    if abs(today.year - year) > 1:  # 60년 뒤 같은 간지
+        return False
+    return surge_passed(
+        Branch(ctx.month_branch), overlap_months(day_master, year_stem, year_branch),
+    )
+
+
+def year_overlap_line(
+    day_master: Stem,
+    year_stem: Stem,
+    year_branch: Branch,
+    simple: dict[str, Any],
+    *,
+    scope: str = "올해",
+    passed: bool = False,
+) -> str | None:
+    """그 해의 겹치는 달 문장(§54-2, dict.v1.29) — 사전에 그 십성군 문장이 있는 해에만 한 줄.
+
+    문장은 세운 천간 십성군별 사전 원문(`year_overlap_span`)이다 — 지금은 인성만 있다(외부 단식
+    풀이가 인성운의 사람 쪽 체감만 말한다). 겹치는 달이 없거나 과거 계약(키 없음)이면 None.
+    `passed` 면 과거형으로 바꾼다(권유 문장은 빠진다 — `speech_style.to_past`).
+    """
+    pool = simple.get("year_overlap_span")
+    group = _GROUP_OF[ten_god_name(day_master, year_stem)]
+    if not pool or group not in pool:
+        return None
+    months = overlap_months(day_master, year_stem, year_branch)
+    if not months:
+        return None
+    line = str(pool[group]).format(
+        this=scope, months=month_runs_label([m for m, _b in months]),
+    )
+    return _past(line) if passed else line
+
+
+def month_overlap_sentence(
+    day_master: Stem, year_stem: Stem, month_stem: Stem, month_branch: Branch,
+    month_layer: dict[str, Any],
+) -> str | None:
+    """그 달이 겹치는 달이면 세운×월운 겹침 문장, 아니면 None(§34-2·§54-2).
+
+    세운 천간 십성군의 문장이 사전(`year_overlap_group`, dict.v1.29 — 지금은 인성)에 있으면 그
+    문장을 쓰고 겹치는 달의 범위도 계절 석 달까지 넓힌다(`is_overlap_month`). 문장이 없는 군은
+    종전 그대로 — 월운 천간·지지 본기 군이 세운 천간 군과 같을 때만 공통 문장(`year_overlap`).
+    """
+    year_group = _GROUP_OF[ten_god_name(day_master, year_stem)]
+    by_group = (month_layer.get("year_overlap_group") or {}).get(year_group)
+    if by_group and is_overlap_month(day_master, year_stem, month_stem, month_branch):
+        return str(by_group)
+    if year_group in (
+        _GROUP_OF[ten_god_name(day_master, month_stem)],
+        _GROUP_OF[branch_god_name(day_master, month_branch)],
+    ):
+        return str(month_layer["year_overlap"])
+    return None
+
+
 def year_surge_line(
     day_master: Stem,
     year_stem: Stem,
@@ -992,6 +1130,13 @@ def year_condition_hits(
         day_master, year_stem, year_branch, cond,
         scope=scope, present=tuple(excessive_elements), male=male,
     )
+    # 부담 쪽으로 풀릴 때(§54-3, dict.v1.29) — 세운 천간 오행이 이 명식의 기신·구신이고 사전에 그
+    # 십성군 문장이 있을 때만(지금은 인성). 판정 없는 패널에는 싣지 않는다.
+    drain = (cond.get("drain") or {}).get(_GROUP_OF[ten_god_name(day_master, year_stem)])
+    if drain and (roles or {}).get(STEM_ELEMENT[year_stem].value, "") in _ADVERSE_ROLES:
+        out.append(
+            str(drain).format(this=scope, elements=_elements_label([STEM_ELEMENT[year_stem]]))
+        )
     return out
 
 
@@ -1132,6 +1277,16 @@ def simple_reference_line(
         )
         if surge:
             parts.append(surge)
+        # 겹치는 달(§54-2, dict.v1.29) — 사전에 그 십성군 문장이 있는 해에만 한 줄.
+        overlap = year_overlap_line(
+            dm, stem, branch, simple, scope=CHAT_YEAR_SCOPE,
+            passed=(
+                not past and today is not None and year is not None
+                and overlap_passed_on(today, year, dm, stem, branch)
+            ),
+        )
+        if overlap:
+            parts.append(overlap)
         if year is not None and span:
             parts.append(
                 year_span_line(dm, year, simple, scope=CHAT_YEAR_SCOPE, year_branch=branch)
@@ -1268,14 +1423,14 @@ def year_month_link(
         return None
     year_group = _GROUP_OF[ten_god_name(day_master, year_stem)]
     stem_group = _GROUP_OF[ten_god_name(day_master, month_stem)]
-    branch_group = _GROUP_OF[branch_god_name(day_master, month_branch)]
     surge = month_layer.get("year_surge")
     if surge and year_branch is not None and is_surge_month(
         day_master, year_stem, year_branch, month_stem, month_branch,
     ):
         return link_scoped(str(surge[year_group]))
-    if year_group in (stem_group, branch_group):
-        return link_scoped(str(month_layer["year_overlap"]))
+    overlap = month_overlap_sentence(day_master, year_stem, month_stem, month_branch, month_layer)
+    if overlap:
+        return link_scoped(overlap)
     return link_scoped(str(links[f"{year_group}>{stem_group}"]))
 
 

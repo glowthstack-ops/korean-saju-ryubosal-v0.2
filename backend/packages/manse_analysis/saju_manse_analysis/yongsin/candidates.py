@@ -203,6 +203,31 @@ def _bigyeob_overload(groups: dict[str, float]) -> bool:
     return peer / total >= 0.35 and peer > groups.get("wealth", 0.0) * 1.5
 
 
+def _officer_exposed(pillars: FourPillarsResult, g: dict[str, Element]) -> bool:
+    """관성이 원국 천간(일간 제외)이나 지지 본기에 드러나 있는가.
+
+    근거(2026-12-30 고전 대조 — doc/v2_2/YONGSIN_OFFICER_LITERATURE_20261230.md):
+    《子平眞詮》 論建祿月劫 "皆以透干會支，別取財官煞食爲用" · "祿刼用官，干頭透出爲奇" —
+    월겁·건록에서 관성을 용신으로 세우려면 천간에 드러나거나 지지에서 세력을 이뤄야 한다.
+    지장간 중기·여기에만 있는 관성은 여기에 들지 않는다. 지지가 모여 局을 이루는 경우(會支)는
+    본기가 있을 때로 한정해 본다 — 본기 없는 반합·방합의 局 판정은 이 모듈이 계산하지 않는다.
+
+    Args:
+        pillars: 원국 네 기둥(시주 미상이면 세 기둥).
+        g: 일간 기준 십성군 → 오행.
+
+    Returns:
+        관성 오행이 연·월·시 천간 또는 어느 지지의 본기에 있으면 True.
+    """
+    officer = _e(g["officer"])
+    for p in _pillar_list(pillars):
+        if p is not pillars.day and p.stem_element == officer:
+            return True
+        if p.branch_element == officer:
+            return True
+    return False
+
+
 def _officer_heavy(groups: dict[str, float]) -> bool:
     """관살과다(살중) — 관성이 비겁을 압도하는 신약. 비겁은 관극비로 깨져 인성(살인상생)이 정석."""
     total = sum(groups.values()) or 1.0
@@ -2115,6 +2140,9 @@ def build_yongsin(
     warnings: list[str] = []
     is_pseudo_follow = False
     pseudo_model: YongsinCandidateModel | None = None
+    # 관성 미투출 경쟁 후보(2026-12-30 데굴님 승인) — 비겁 과다 분기에서 관성이 드러나 있지 않을 때
+    # 식상 설기 모델을 집계 밖에 함께 올린다(final 불변, 용신 검증이 두 모델을 가른다).
+    hidden_officer_model: YongsinCandidateModel | None = None
     # 화기격(化氣格, 2026-10-08 데굴님 결정) — 진화(眞化)면 化神 기준 용신이 special 축 단독.
     # 역할 배정(용신=化神·희신=化神을 생하는 오행·기신=化神을 극하는 오행)은 codex_spec 10.6 을
     # 단순화한 **엔진 채택 규칙**이며 고전 확정 규칙이 아니다(滴天髓 "既化矣 又論化神"은 化神의
@@ -2281,6 +2309,17 @@ def build_yongsin(
                         )
         elif _bigyeob_overload(groups):
             models.append(_bigyeob_rob_model(g, strength))  # 비겁과다 → 군겁쟁재(관성 제겁)
+            if not _officer_exposed(pillars, g):
+                # 관성이 지장간에만 있거나 없으면 고전 기준으로는 用官이 서지 않는다(子平眞詮
+                # "祿刼用官，干頭透出爲奇" · "祿刼用財，須帶傷食").
+                # 판정은 그대로 두고 경쟁 후보만 둔다.
+                hidden_officer_model = _eokbu_strong_model(g, strength).model_copy(update={
+                    "label": "억부형(설기·재관) — 관성 미투출 경쟁",
+                    "reasons": [
+                        "비겁 태왕인데 관성이 천간·지지 본기에 없음 — 관성 제겁이 서기 어려움",
+                        "식상으로 설기해 재성으로 잇는 길과 경쟁 — 사용자 검증 필요",
+                    ],
+                })
         else:
             models.append(_eokbu_strong_model(g, strength))
     else:  # 중화권 — 경쟁 모델 강제 + 검증
@@ -2778,6 +2817,15 @@ def build_yongsin(
     if transform_model is not None and not is_real_transform:
         models.append(transform_model)  # 가화 보조 모델(비집계·병기)
         warnings.append("화기격 가화(假化) 후보 — 억부와 경쟁, 사용자 검증 필요")
+    # 관성 미투출 경쟁 후보(비집계·병기) — 같은 유형의 모델이 이미 집계에 있으면 겹쳐 올리지 않는다.
+    if hidden_officer_model is not None and all(
+        m.model_type != hidden_officer_model.model_type for m in models
+    ):
+        models.append(hidden_officer_model)
+        warnings.append(
+            "군겁쟁재형인데 관성이 천간·지지 본기에 없음 — "
+            "식상 설기(억부) 모델과 경쟁, 사용자 검증 필요"
+        )
 
     # 유통(流通) 흐름 점수 — 정보성. 신약이라도 상생 순환이 원활하면 완화 해석 메모.
     flow = _circulation(force)

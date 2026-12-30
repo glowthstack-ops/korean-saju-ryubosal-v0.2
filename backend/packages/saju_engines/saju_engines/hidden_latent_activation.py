@@ -63,9 +63,10 @@ _POS_KO: dict[str, str] = {"year": "연지", "month": "월지", "day": "일지",
 _STAGE_KO: dict[str, str] = {"middle": "중기", "residual": "여기"}
 _LAYER_KO: dict[str, str] = {"daewoon": "대운", "sewoon": "세운", "wolwoon": "월운"}
 _GRADE_KO: dict[str, str] = {"clear": "뚜렷", "emerge": "성립", "stir": "약함(참고)"}
-#: 한 블록에 싣는 잠복 글자 상한·글자당 성립 기간 상한(토큰 보호).
+#: 한 블록에 싣는 잠복 글자 상한(토큰 보호). 글자당 성립 기간에는 상한이 없다 — 종전 6건
+#: 상한은 뒤쪽의 '성립'을 잘라 '미성립'으로 읽히게 했다. 엔진이 성립으로 본 기간은 근거와
+#: 함께 모두 싣는다(2026-12-30 데굴님 결정. 무작위 400명식·30년 창에서 최대 1,122자 증가).
 MAX_LATENTS = 4
-MAX_HITS_PER_LATENT = 6
 
 BLOCK_HEADER = (
     "[지장간 잠복 십성 발현 — 엔진 판정(서술 전용, 점수·길흉 판정 아님)] 원국 천간·지지 본기에는 "
@@ -296,7 +297,9 @@ def hidden_latent_block(
 
     Returns:
         머리말 + 잠복 글자별 한 줄(성립 기간 전부 + '그 밖의 후보 기간 = 미성립') + 읽는 법 +
-        사용 규칙. 한 글자라도 걸리면 걸리지 않은 글자도 '후보 기간 전부 미성립'으로 함께 적는다.
+        사용 규칙. 성립 기간은 개수와 무관하게 시간순으로 근거까지 모두 적는다 — 성립한
+        기간이 '미성립'으로 읽히지 않게 한다. 한 글자라도 걸리면 걸리지 않은 글자도
+        '후보 기간 전부 미성립'으로 함께 적는다.
         잠복 글자가 없거나, 도메인에 해당하는 군이 없거나, 후보 기간이 없거나, **어느 글자도
         걸리지 않으면** 빈 목록.
     """
@@ -318,7 +321,7 @@ def hidden_latent_block(
     for lt in latents[:MAX_LATENTS]:
         hits = [h for h in (judge(lt, u) for u in units) if h is not None]
         grades |= {h.grade for h in hits}
-        shown = [_hit_text(h) for h in hits[:MAX_HITS_PER_LATENT]]
+        shown = [_hit_text(h) for h in hits]
         verdict = (
             " / ".join([*shown, "그 밖의 후보 기간 = 미성립"]) if shown
             else "후보 기간 전부 미성립"

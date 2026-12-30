@@ -94,6 +94,17 @@ def _texts(dictionaries_dir: Path = _DICTS_DEFAULT) -> dict[str, str]:
     return {it["id"]: it["text"] for it in data["items"]}
 
 
+def wealth_unseen(result: ManseV2Result) -> bool:
+    """재성이 겉(천간·지지 본기)에 하나도 없는 원국인가 — 시주를 모르는 명식은 False.
+
+    판정은 `marriage_resource.wealth_absent`(네 기둥의 천간 십성·지지 본기 십성에 정재·편재 없음)
+    그대로다. 무작위 1,000명식(시드 20261230)에서 22.3%.
+    """
+    if result.pillars is None or result.pillars.hour is None:
+        return False
+    return bool(analyze_marriage_resource(result).wealth_absent)
+
+
 _QUADRANT_ID = {
     "신왕재왕": "vessel_strong_firm", "신왕재약": "vessel_strong_weak",
     "신약재왕": "vessel_weak_firm", "신약재약": "vessel_weak_weak",
@@ -125,6 +136,10 @@ def wealth_vessel_lines(result: ManseV2Result) -> list[str]:
         lines.append("식상만 있는 원국: " + t["natal_output_only"])
     if not output_on:
         lines.append(t["bond_support"])
+    # 재성이 겉에 없는 원국(2026-12-30 외부 단식 풀이 대조) — 천간(일간 제외)·지지 본기에 재성이
+    # 하나도 없을 때 한 줄. 시주를 모르면 '없음'을 확정할 수 없어 싣지 않는다.
+    if wealth_unseen(result):
+        lines.append("재성이 겉에 없는 원국: " + t["natal_wealth_unseen"])
     lines += output_blocked_lines(result)
     # 재물 창고 갖춤(2026-12-10) — 천간 재성·창고 글자·재성의 뿌리를 얼마나 갖췄는가(0~1줄).
     from .wealth_storage import wealth_storage_natal_lines
