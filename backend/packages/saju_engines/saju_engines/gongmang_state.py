@@ -179,10 +179,24 @@ def transit_state(
     )
 
 
+#: 역할 표기가 실렸을 때 [공망 상태] 머리 줄에 덧붙는 읽는 법(2026-12-31).
+VOID_ROLE_RULE = (
+    " 자리 줄의 역할 표기: 용신·희신 글자의 공망은 형·충·합으로 풀릴 때 비어 있던 그 십성이 "
+    "살아나는 계기가 되고, 기신·구신 글자의 공망은 비어 있는 편이 덜 부담이다."
+)
+
+
 def natal_slot_lines(
     pillars: dict[str, str], day_master: str, void_branches: list[str],
+    roles: dict[str, str] | None = None,
 ) -> list[str]:
-    """고정 prefix 용 — 원국 공망 자리의 글자·궁위·십성·강도(자왕) 한 줄씩(운 자극 전 기본 상태)."""
+    """고정 prefix 용 — 원국 공망 자리의 글자·궁위·십성·강도(자왕) 한 줄씩(운 자극 전 기본 상태).
+
+    Args:
+        roles: 오행(한자) → 역할(용신/희신/기신/구신/한신). 주면 자리 줄에 '· 희신 火' 꼴로 역할을
+            붙이고 머리 줄에 읽는 법을 덧붙인다(2026-12-31). 비었거나 None 이면 종전 줄 그대로다
+            (시주 미상으로 용희신이 미확정인 명식 포함).
+    """
     if not void_branches or "month" not in pillars:
         return []
     slots = natal_void_slots(pillars, day_master, void_branches)
@@ -190,15 +204,18 @@ def natal_slot_lines(
         return []
     dm = Stem(day_master)
     month_b = Branch(pillars["month"][1])
+    slot_roles = {b: (roles or {}).get(BRANCH_ELEMENT[b].value, "") for _, b in slots}
     lines = [
         "[공망 상태(사실·점수 아님)] 기본 완전공망·잠복. 운 자극(전실·충·형·합) 시 간지달력 행에 "
         "'공망 자극' 표기. 상태≠길흉 — 살아난 글자의 십성·용희기구한으로 판정. "
-        "강도=세력 통설(단정 금지)."
+        "강도=세력 통설(단정 금지)." + (VOID_ROLE_RULE if any(slot_roles.values()) else "")
     ]
     for pos, b in slots:
         grade, basis = intensity_of(dm, b, month_b)
+        role = slot_roles[b]
+        role_part = f" · {role} {BRANCH_ELEMENT[b].value}" if role else ""
         lines.append(
-            f"공망 자리 {b}({_POS_KO[pos]} · {ten_god(dm, main_hidden_stem(b))}) — "
+            f"공망 자리 {b}({_POS_KO[pos]} · {ten_god(dm, main_hidden_stem(b))}{role_part}) — "
             f"강도 {grade}({basis})"
         )
     return lines
@@ -229,11 +246,19 @@ def same_xun_line(
     if a is None or b is None:
         return None
     verdict = "동순(同旬) — 공망 글자가 같음" if a == b else "동순 아님"
+    # 두 순 사이의 끌림(2026-12-31 공망 게시물 대조) — 사전에 그 짝이 있을 때만 보조 한 줄.
+    from .void_reading import xun_pair_note  # 지역 import — 사전 로드는 서술층 모듈에 둔다
+
+    pair = xun_pair_note(a, b)
     return (
         f"[동순 사실] {self_label} 일주 {a} · {partner_label} 일주 {b} → {verdict}. "
         "통설 인연법은 동순이면 뜻이 잘 맞는다고 보나 사실 한 줄로만 언급하고, 결혼 지속·동업 "
         "성공의 "
         "근거로 단정하지 말 것."
+        + (
+            f" [순 사이 끌림(보조·게시물 주장)] {pair} 한 줄로만 곁들이고 단정하지 말 것."
+            if pair else ""
+        )
     )
 
 

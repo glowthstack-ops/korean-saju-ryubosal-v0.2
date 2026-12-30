@@ -777,3 +777,24 @@ npm run test:regression   # cases.jsonl 재실행 — 기존에 맞춘 사례가
 ```
 
 가장 먼저 만들 것은 **"십성·관계·용기신이 어떤 이벤트로 이어지는가" 매핑 테이블**. 이것이 Event Graph RAG의 뼈대다.
+
+### interpretations/void_ten_god_text.json 1.3.0 — 공망 글자의 역할별 풀이 · 순별 성향 (2026-12-31 데굴님 결정)
+
+대조 문서 `EXTERNAL_TEXT_GAP_GONGMANG_POST_20261231.md`, 규격 `GONGMANG_HAP_SEMANTICS.md` §8. 서술 전용.
+
+- `items[].bySex` — 성별에 따라 가리키는 사람이 갈리는 구절. 정재 `male`·편관 `female`(배우자).
+  본문(`text`)에서 그 구절을 떼어 냈다. 성별 미상이면 내지 않는다.
+- `groups`(5) — 십성군 칸. `group`·`emerges`(그 군이 극하는 군 — lint 가 정답표와 대조)·`favorable`
+  (공망 글자가 용·희신일 때의 발현·성향·태도)·`conditions[{when, text}]`·`release`(선택)·
+  `evidence_status`. `when` 문법: `emerges:many|few` · `role:용신|희신` · `god:<십성>`(그 군의 십성만) ·
+  `side:weak|strong` · `sex:male|female`.
+- `unfavorable.text` — 공망 글자가 기·구신일 때 십성별 문장 대신 내는 공통 한 줄.
+- `general.letGo` — 내려놓기 조언. 용·희신 공망 자리의 첫 발췌에 한 번.
+- `xun`(6) — 순별 성향. `xun`(甲子旬 …)·`void`(lint 가 계산값과 대조)·`name`(술해공망 …)·
+  `lines[{text, skipFor?, skipWhenMany?, onlyWhenMany?}]`. `skipFor` 는 그 순의 일주여야 하고 한 줄에
+  다섯을 넘기지 못한다.
+- `xunPairs` — 두 순 사이의 끌림 한 줄(궁합 블록의 동순 사실 줄 뒤 보조).
+- `evidence_status` 값에 "게시물 주장" 추가. 식신·편관·정관·비견·겁재 칸을 "비교 가설" → "게시물 주장".
+- lint(`_lint_void_ten_god_text`): 다섯 군·여섯 순 정확 커버리지, 발현 방향, 조건 문법, 공망 글자 정합,
+  단정 어휘·진단명, 공망 전용 금지 낱말(`_VOID_BANNED_WORDS` — 단념·포기·어차피·낙인 낱말 등).
+- `terminology.json` — 공망 정의에 "천중살이라고도 불러요"를 넣었다(항목 수 불변).

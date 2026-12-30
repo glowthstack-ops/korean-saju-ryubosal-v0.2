@@ -31,7 +31,8 @@ SCENE_KIND = "scene"
 #: 프롬프트에 싣는 장면 발췌 상한(전체) — 질문과 무관한 성향 재료가 근거 블록을 밀어내지 않게.
 #: 2026-11-30: 11 → 14. 일주·오행·바라는 상대 줄(최대 4)이 앞에 들어오면서 상한 11 에서는 무작위
 #: 명식 300개 가운데 214개에서 뒤쪽 신살·공망·충 장면이 잘렸다(신살 393줄) — 새 줄 수만큼 올렸다.
-MAX_SCENE_EXCERPTS = 14
+MAX_SCENE_EXCERPTS = 15
+#: 2026-12-31: 14 → 15. 순별 성향 줄 1건이 공망 장면 앞에 들어와 그만큼 올렸다.
 #: 십성군 '많음'·'표면에 없음' 장면 각각의 상한.
 MAX_GROUP_EXCESS = 2
 MAX_GROUP_ABSENT = 2
@@ -393,6 +394,14 @@ def _void_excerpts(result: ManseV2Result) -> list[InterpretationExcerpt]:
     return out
 
 
+def _xun_excerpt(result: ManseV2Result) -> InterpretationExcerpt | None:
+    """일주가 속한 순(旬)의 성향 줄(2026-12-31) — 일주 성향의 보조 재료."""
+    from .void_reading import xun_trait_reading  # 지역 import — 순환 의존 회피
+
+    reading = xun_trait_reading(result)
+    return _excerpt(*reading) if reading is not None else None
+
+
 def _clash_excerpts(result: ManseV2Result) -> list[InterpretationExcerpt]:
     """원국에 성립한 충 쌍의 장면 — 두 기질이 번갈아 나오는 모습."""
     sa = result.structure_analysis
@@ -480,7 +489,7 @@ def _element_excerpts(result: ManseV2Result) -> list[InterpretationExcerpt]:
 
 def scene_excerpts(result: ManseV2Result) -> list[InterpretationExcerpt]:
     """이 명식에 맞는 생활 장면 발췌 — 일간 → 일주 → 강약 → 십성군 → 오행 → 바라는 상대 → 개별 십성
-    → 나란히 보기 → 신살 → 공망 → 충.
+    → 나란히 보기 → 신살 → 순별 성향 → 공망 → 충.
 
     Args:
         result: 만세력 계산 결과(원국·강약·신살·구조 분석 포함).
@@ -507,6 +516,9 @@ def scene_excerpts(result: ManseV2Result) -> list[InterpretationExcerpt]:
     if contrast is not None:
         out.append(contrast)
     out += _sinsal_excerpts(result)
+    xun = _xun_excerpt(result)
+    if xun is not None:
+        out.append(xun)
     out += _void_excerpts(result)
     out += _clash_excerpts(result)
     return out[:MAX_SCENE_EXCERPTS]

@@ -56,6 +56,7 @@ from . import period_v2_config
 from .clash_relief import natal_clash_relief_by_name
 from .dohwa import analyze_luck_dohwa
 from .ten_god_element import PAIR_PHRASE_RELATIONS, relation_pair_phrase
+from .void_reading import void_slot_readings
 
 _DICT_DIR = Path(__file__).resolve().parents[3] / "dictionaries"
 _PALACE_KO = {"year": "연주", "month": "월주", "day": "일주", "hour": "시주"}
@@ -871,7 +872,7 @@ def build_chart_interpretation(result: ManseV2Result) -> ChartInterpretation | N
     natal_relations, relation_ids = _natal_relations(result)
     excerpts = _build_excerpts(
         pillars.day, ten_god_names, relation_ids, pillars=pillars,
-        palace_pairs=_relation_palace_pairs(result),
+        palace_pairs=_relation_palace_pairs(result), void_readings=void_slot_readings(result),
     )
     # 충 완화 글자(2026-11-07) — 원국 충 발췌 끝에 '완화 글자: …' 병기(용·희신 글자만, 서술 전용).
     relief = natal_clash_relief_by_name(result)
@@ -1196,8 +1197,12 @@ def _relation_palace_pairs(result: ManseV2Result) -> list[tuple[str, str, str]]:
 def _build_excerpts(
     day_pillar, ten_god_names: list[str], relation_ids: list[str], *, pillars=None,
     palace_pairs: list[tuple[str, str, str]] | None = None,
+    void_readings: list[tuple[str, str]] | None = None,
 ) -> list[InterpretationExcerpt]:
     """원국 활성 십성·일지 운성·궁위별 운성·원국 관계의 해석 발췌(전체 사전 투입 금지).
+
+    `void_readings`(2026-12-31): 공망 자리별 (key, 본문) — 공망 글자의 역할(용·희·기·구·한)에 따라
+    `void_reading.void_slot_readings` 가 고른 문장이다. None 이면 종전처럼 십성별 문장만 싣는다.
 
     궁위별 운성(2026-10-15): 연·월·일·시 각 기둥의 12운성을 `natal_by_palace`(연주=조상·초년,
     월주=부모·형제·청년기, 일주=나·배우자·중년, 시주=자녀·말년)로 한 줄씩 싣는다 — 문체·서사 전용,
@@ -1237,8 +1242,12 @@ def _build_excerpts(
                     text=text,
                 ))
         # 공망 글자의 본기 십성별 서사(2026-10-15) — 공망 활성(충발·전실·합) 의미론은 별도.
-        void_texts = _void_ten_god_text()
-        for palace in ("year", "month", "hour"):
+        # 2026-12-31: 호출부가 역할별로 고른 문장을 넘기면 그것을 쓴다(용·희신=십성군 칸,
+        # 기·구신=공통 한 줄, 한신·미확정=종전 문장).
+        void_texts = _void_ten_god_text() if void_readings is None else {}
+        for key, text in void_readings or []:
+            excerpts.append(InterpretationExcerpt(kind="void_ten_god", key=key, text=text))
+        for palace in ("year", "month", "hour") if void_readings is None else ():
             pillar = getattr(pillars, palace, None)
             if pillar is None or not getattr(pillar, "gongmang_hit", False):
                 continue
