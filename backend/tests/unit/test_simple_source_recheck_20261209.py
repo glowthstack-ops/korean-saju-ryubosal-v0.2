@@ -188,12 +188,13 @@ def test_earth_year_panel_no_longer_says_cutoff() -> None:
     ctx = M.build_day_context(_FROM)
     brief = F.year_brief(Stem("己"), ctx, simple, layer, F.load_flow_brief())
     assert brief.headline == "의욕이 꺼져 쉬기만 하다 시간을 흘려보내기 쉬운 해예요."
-    # 요약 칩 사전은 날짜로 갈리지 않는다. 1.0.3(docs/17 §54)의 편인·사람 칩 "말없이 끊어
-    # 사람이 줄어요"는 내가 연락을 끊는 쪽(관계)이라, 이 절이 막는 '하던 일의 정지'가 아니다.
+    # 요약 칩 사전은 날짜로 갈리지 않는다. 편인·사람 칩은 1.0.4(docs/17 §54-1)에서 "말없이
+    # 멀어져 사람이 줄어요"로 정했다 — 칩에는 정지·단절 낱말을 두지 않는다.
     for chip in brief.chips:
-        watch = chip.watch.replace("말없이 끊어", "") if chip.axis == "사람" else chip.watch
-        assert not _STOP.search(chip.good) and not _STOP.search(watch), chip
-    assert any(c.axis == "사람" and "말없이 끊어" in c.watch for c in brief.chips)
+        assert not _STOP.search(chip.good) and not _STOP.search(chip.watch), chip
+    assert any(
+        c.axis == "사람" and c.watch == "말없이 멀어져 사람이 줄어요" for c in brief.chips
+    )
 
 
 def test_month_link_for_earth_stem_says_slack_not_cutoff() -> None:
