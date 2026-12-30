@@ -2443,8 +2443,10 @@ class PairBankFile(_AliasModel):
 class FlowBriefChip(_AliasModel):
     """요약 칸 한 축의 짧은 구 — 잘 풀리는 쪽(good)·조심할 쪽(watch)."""
 
-    good: str = Field(min_length=3, max_length=14)
-    watch: str = Field(min_length=3, max_length=14)
+    # 15자 상한 — 2026-12-30 편인·사람 칩 "말없이 멀어져 사람이 줄어요"(15자, 데굴님 지정
+    # 문구)에 맞춰 14 → 15. 칩은 줄바꿈되는 칸이라 화면은 그대로다(docs/17 §54-1).
+    good: str = Field(min_length=3, max_length=15)
+    watch: str = Field(min_length=3, max_length=15)
 
 
 class FlowBriefQuips(_AliasModel):

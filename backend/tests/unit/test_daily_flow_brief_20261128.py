@@ -181,7 +181,9 @@ def test_headlines_stay_short(templates) -> None:
 
 def test_brief_is_much_shorter_than_full_panel(panels) -> None:
     """요약은 종전 패널 분량의 절반에 못 미친다(10일간 전부) — 한눈에 들어오는 분량."""
-    for key, cap in (("year_flow", 260), ("month_flow", 230)):
+    # 올해 상한 260 → 265(2026-12-30): §54 의 인성 문장 보강 뒤 戊 탭이 260자에 닿아 있었고, 편인·
+    # 사람 칩을 데굴님 지정 문구(15자)로 바꾸며 261자가 됐다. 절반 미만 조건은 그대로 지킨다.
+    for key, cap in (("year_flow", 265), ("month_flow", 230)):
         for row in panels[key]:
             b = row.brief
             # 화면에 보이는 분량 — 일주 줄은 내 일주 한 줄만 나오므로 가장 긴 한 줄로 센다.
