@@ -2336,6 +2336,11 @@ class VoidTenGodItem(_AliasModel):
     indirect: str | None = None
     utilization: str | None = None
     evidence_status: str | None = None
+    # 성별에 따라 가리키는 사람이 갈리는 구절(2026-12-31) — 정재=남성의 배우자·편관=여성의 배우자.
+    # 명식 성별이 키와 같을 때만 본문 뒤에 붙인다(성별 미상이면 내지 않는다).
+    by_sex: dict[Literal["male", "female"], Annotated[str, Field(min_length=10)]] | None = Field(
+        default=None, alias="bySex",
+    )
 
 
 class StrengthTraitItem(_SceneVocabMixin):
@@ -2481,12 +2486,78 @@ class VoidGeneralText(_AliasModel):
     scenes: list[Annotated[str, Field(min_length=15)]] = Field(min_length=1, max_length=3)
     advice: str = Field(min_length=10)
     reviewed: bool
+    # 내려놓기 조언(2026-12-31) — 공망 글자가 용·희신인 자리의 첫 발췌에 한 번 붙는다.
+    let_go: str | None = Field(default=None, alias="letGo", min_length=15)
 
 
 class VoidPalaceItem(_SceneVocabMixin):
     """공망 궁위별 성향 서술 1건(year/month/hour) — 일주는 공망 기준이라 항목이 없다."""
 
     palace: Literal["year", "month", "hour"]
+    reviewed: bool
+
+
+class VoidGroupCondition(_AliasModel):
+    """십성군 칸의 조건부 한 줄 — `when` 문법은 `VOID_CONDITION_RE`(emerges·role·god·side·sex)."""
+
+    when: str
+    text: str = Field(min_length=10)
+
+
+class VoidGroupItem(_AliasModel):
+    """공망 십성군 한 칸(2026-12-31 공망 게시물 대조) — 공망 글자가 **용·희신**일 때만 쓴다.
+
+    emerges=공망 십성군이 누르던(극하던) 군, favorable=발현 방향·성향·태도, conditions=명식 조건에
+    따라 덧붙는 줄, release=형·충으로 공망이 풀릴 때의 계기(원문에 있는 칸만). 서술 전용.
+    """
+
+    group: Literal["비겁", "식상", "재성", "관성", "인성"]
+    emerges: Literal["비겁", "식상", "재성", "관성", "인성"]
+    favorable: str = Field(min_length=30)
+    conditions: list[VoidGroupCondition] = Field(default_factory=list)
+    release: str | None = Field(default=None, min_length=15)
+    evidence_status: str | None = None
+    reviewed: bool
+
+
+class VoidUnfavorableText(_AliasModel):
+    """공망 글자가 기·구신일 때 십성별 손실 문장 대신 내는 공통 한 줄(2026-12-31)."""
+
+    text: str = Field(min_length=30)
+    reviewed: bool
+
+
+class VoidXunLine(_AliasModel):
+    """순별 성향 한 줄 — skipFor=일주 사전과 맞서 그 줄을 내지 않는 일주.
+
+    skipWhenMany / onlyWhenMany=그 십성군의 가시 글자가 많을 때(십성다자 기준) 빼거나 그때만 낸다.
+    """
+
+    text: str = Field(min_length=6)
+    skip_for: list[str] = Field(default_factory=list, alias="skipFor")
+    skip_when_many: Literal["비겁", "식상", "재성", "관성", "인성"] | None = Field(
+        default=None, alias="skipWhenMany",
+    )
+    only_when_many: Literal["비겁", "식상", "재성", "관성", "인성"] | None = Field(
+        default=None, alias="onlyWhenMany",
+    )
+
+
+class VoidXunItem(_AliasModel):
+    """일주가 속한 순(旬) 한 칸의 성향 줄(2026-12-31) — 일주 성향의 보조 재료."""
+
+    xun: str = Field(pattern=r"^甲[子戌申午辰寅]旬$")
+    void: str = Field(min_length=2, max_length=2)
+    name: str = Field(min_length=4)
+    lines: list[VoidXunLine] = Field(min_length=3, max_length=8)
+    reviewed: bool
+
+
+class VoidXunPair(_AliasModel):
+    """두 순 사이의 끌림 한 줄 — 궁합 블록의 동순 사실 줄 뒤에 보조로 붙는다."""
+
+    pair: list[str] = Field(min_length=2, max_length=2)
+    text: str = Field(min_length=15)
     reviewed: bool
 
 
@@ -2497,6 +2568,10 @@ class VoidTenGodTextFile(_AliasModel):
     items: list[VoidTenGodItem] = Field(min_length=10, max_length=10)
     general: VoidGeneralText | None = None
     palaces: list[VoidPalaceItem] | None = None
+    groups: list[VoidGroupItem] | None = None
+    unfavorable: VoidUnfavorableText | None = None
+    xun: list[VoidXunItem] | None = None
+    xun_pairs: list[VoidXunPair] | None = Field(default=None, alias="xunPairs")
 
 
 class RelationsTextFile(_AliasModel):
@@ -6162,11 +6237,15 @@ def _lint_void_ten_god_text(file: VoidTenGodTextFile) -> list[str]:
                 val = getattr(it, fld) or ""
                 if bad in val:
                     errors.append(f"{head}: {it.ten_god}.{fld} 단정 어휘 '{bad}'")
-        if it.evidence_status not in (None, "강의 주장", "비교 가설", "사례 검증"):
+        if it.evidence_status not in (None, *_VOID_EVIDENCE):
             errors.append(f"{head}: {it.ten_god} evidence_status 값 오류 '{it.evidence_status}'")
+        errors.extend(_scene_text_errors(
+            head, it.ten_god, [(f"bySex.{k}", v) for k, v in (it.by_sex or {}).items()],
+        ))
     if file.general is not None:
         errors.extend(_scene_text_errors(head, "general", [
             ("text", file.general.text), ("advice", file.general.advice),
+            ("letGo", file.general.let_go),
             *(("scenes", sc) for sc in file.general.scenes),
         ]))
     if file.palaces is not None:
@@ -6174,6 +6253,122 @@ def _lint_void_ten_god_text(file: VoidTenGodTextFile) -> list[str]:
             errors.append(f"{head}: palaces 는 year·month·hour 각 1건이어야 한다(일주는 공망 기준)")
         for pl in file.palaces:
             errors.extend(_scene_text_errors(head, f"palace:{pl.palace}", _scene_mixin_fields(pl)))
+    if file.unfavorable is not None:
+        errors.extend(_void_wording_errors(head, "unfavorable", [("text", file.unfavorable.text)]))
+    if file.groups is not None:
+        errors.extend(_lint_void_groups(head, file.groups))
+    if file.xun is not None:
+        errors.extend(_lint_void_xun(head, file.xun, file.xun_pairs or []))
+    elif file.xun_pairs:
+        errors.append(f"{head}: xunPairs 는 xun 이 있을 때만 쓴다")
+    return errors
+
+
+#: 공망 사전의 근거 등급 — '게시물 주장'은 2026-12-31 공망 게시물 대조에서 추가.
+_VOID_EVIDENCE: tuple[str, ...] = ("강의 주장", "비교 가설", "사례 검증", "게시물 주장")
+#: 십성군 칸 조건 문법 — 발현 군 글자 수·공망 글자 역할·공망 글자 십성·강약 쪽·성별.
+VOID_CONDITION_RE = re.compile(
+    r"^(?:emerges:(?:many|few)|role:(?:용신|희신)|god:(?:비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인)"
+    r"|side:(?:weak|strong)|sex:(?:male|female))$"
+)
+#: 십성군 → 그 군이 누르는(극하는) 군 — 공망 발현 방향의 정답표.
+_VOID_GROUP_CONTROLS: dict[str, str] = {
+    "인성": "식상", "식상": "관성", "관성": "비겁", "비겁": "재성", "재성": "인성",
+}
+_VOID_GROUP_GODS: dict[str, tuple[str, str]] = {
+    "비겁": ("비견", "겁재"), "식상": ("식신", "상관"), "재성": ("편재", "정재"),
+    "관성": ("편관", "정관"), "인성": ("편인", "정인"),
+}
+#: 공망 서술에 쓰지 않는 낱말 — 결과 확정·부재 선언·낙인(원문의 '단념·포기·어차피 얻을 수 없다'·
+#: '찐따·바람둥이' 등을 그대로 옮기지 않는다).
+_VOID_BANNED_WORDS: tuple[str, ...] = (
+    "단념", "포기", "어차피", "얻을 수 없", "인연이 없", "절대", "찐따", "지랄", "바람둥이", "나르",
+    "못생", "넙대대", "팜므파탈", "옴므파탈",
+)
+
+
+def _void_wording_errors(head: str, name: str, fields: list[tuple[str, str | None]]) -> list[str]:
+    """공망 서술 공용 검사 — 장면 칸 검사(단정 어휘·진단명) + 공망 전용 금지 낱말."""
+    errors = _scene_text_errors(head, name, fields)
+    for field, text in fields:
+        for bad in _VOID_BANNED_WORDS:
+            if text and bad in text:
+                errors.append(f"{head}: {name} {field} 에 쓰지 않는 낱말 '{bad}'")
+    return errors
+
+
+def _lint_void_groups(head: str, groups: list[VoidGroupItem]) -> list[str]:
+    """groups — 다섯 군 정확 커버리지·발현 방향(극 관계)·조건 문법·문구 검사."""
+    errors: list[str] = []
+    if sorted(g.group for g in groups) != sorted(_VOID_GROUP_CONTROLS):
+        errors.append(f"{head}: groups 는 십성군 다섯 칸이 한 번씩 있어야 한다")
+    for g in groups:
+        name = f"group:{g.group}"
+        if _VOID_GROUP_CONTROLS.get(g.group) != g.emerges:
+            errors.append(
+                f"{head}: {name} emerges 는 그 군이 극하는 군이어야 한다 — "
+                f"{_VOID_GROUP_CONTROLS.get(g.group)}"
+            )
+        if g.evidence_status not in (None, *_VOID_EVIDENCE):
+            errors.append(f"{head}: {name} evidence_status 값 오류 '{g.evidence_status}'")
+        errors.extend(_void_wording_errors(head, name, [
+            ("favorable", g.favorable), ("release", g.release),
+            *((f"conditions[{c.when}]", c.text) for c in g.conditions),
+        ]))
+        whens = [c.when for c in g.conditions]
+        if len(set(whens)) != len(whens):
+            errors.append(f"{head}: {name} conditions 에 같은 when 이 중복")
+        for c in g.conditions:
+            if not VOID_CONDITION_RE.match(c.when):
+                errors.append(f"{head}: {name} when 문법 오류 — {c.when}")
+            elif c.when.startswith("god:") and c.when[4:] not in _VOID_GROUP_GODS[g.group]:
+                errors.append(f"{head}: {name} when 의 십성 '{c.when[4:]}' 은 이 군이 아니다")
+    return errors
+
+
+def _lint_void_xun(head: str, xun: list[VoidXunItem], pairs: list[VoidXunPair]) -> list[str]:
+    """xun — 여섯 순 정확 커버리지·공망 글자 정합·skipFor 가 그 순의 일주인지·문구 검사."""
+    stems, branches = "甲乙丙丁戊己庚辛壬癸", "子丑寅卯辰巳午未申酉戌亥"
+    members: dict[str, set[str]] = {}
+    voids: dict[str, str] = {}
+    for i in range(60):
+        head_branch = branches[(i // 10 * 10) % 12]
+        key = f"甲{head_branch}旬"
+        members.setdefault(key, set()).add(stems[i % 10] + branches[i % 12])
+        start = (i // 10 * 10) % 12
+        voids[key] = branches[(start + 10) % 12] + branches[(start + 11) % 12]
+    errors: list[str] = []
+    if sorted(x.xun for x in xun) != sorted(members):
+        errors.append(f"{head}: xun 은 여섯 순이 한 번씩 있어야 한다")
+    for x in xun:
+        name = f"xun:{x.xun}"
+        if voids.get(x.xun) != x.void:
+            errors.append(f"{head}: {name} void 는 {voids.get(x.xun)} 이어야 한다")
+        texts = [ln.text for ln in x.lines]
+        if len(set(texts)) != len(texts):
+            errors.append(f"{head}: {name} lines 에 같은 문장이 중복")
+        errors.extend(_void_wording_errors(head, name, [("lines", t) for t in texts]))
+        for ln in x.lines:
+            for ganji in ln.skip_for:
+                if ganji not in members.get(x.xun, set()):
+                    errors.append(f"{head}: {name} skipFor 의 '{ganji}' 는 이 순의 일주가 아니다")
+            if len(set(ln.skip_for)) != len(ln.skip_for):
+                errors.append(f"{head}: {name} skipFor 중복 — {ln.text}")
+            if len(ln.skip_for) > 5:
+                errors.append(
+                    f"{head}: {name} 줄 '{ln.text}' 은 열 일주 가운데 절반 넘게 빠진다 — "
+                    "싣지 않는다"
+                )
+            if ln.skip_when_many and ln.only_when_many:
+                errors.append(
+                    f"{head}: {name} skipWhenMany 와 onlyWhenMany 를 한 줄에 같이 쓰지 않는다"
+                )
+    for p in pairs:
+        if any(h not in members for h in p.pair) or p.pair[0] == p.pair[1]:
+            errors.append(f"{head}: xunPairs 의 순 표기 오류 — {p.pair}")
+        errors.extend(
+            _void_wording_errors(head, f"xunPairs:{'·'.join(p.pair)}", [("text", p.text)])
+        )
     return errors
 
 

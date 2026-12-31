@@ -264,7 +264,8 @@ def test_new_scene_excerpts_follow_engine_judgments() -> None:
     spouse = scenes["바라는 상대(일지 상관) 장면"]
     assert "일지 식상 — 반응과 표현이 많은 상대" in spouse
     assert "일지 정관" not in spouse  # 반례: 다른 십성의 줄은 싣지 않는다
-    assert len(keys) <= MAX_SCENE_EXCERPTS == 14
+    # 2026-12-31: 순별 성향 줄 1건이 들어와 상한 14 → 15.
+    assert len(keys) <= MAX_SCENE_EXCERPTS == 15
     for mark in ("⑨일주·월지 줄", "⑩'바라는 상대' 줄", "⑪'권하는 행동'"):
         assert mark in SCENE_VOCAB_USE_RULE
 

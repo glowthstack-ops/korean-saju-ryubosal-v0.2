@@ -3360,7 +3360,18 @@ def serialize_chart_prefix(summary: BirthChartSummary, ci: ChartInterpretation |
         # 병·약한 요인·참고 줄(2026-12-29) — 사용자별 상수라 prefix 캐시 조건을 깨지 않는다.
         lines.extend(summary.geokguk_factors)
     # 공망 상태(2026-10-23 P1) — 원국 공망 자리의 글자·궁위·십성·강도(자왕). 서술 전용, 고정 prefix.
-    lines.extend(natal_slot_lines(summary.pillars, summary.day_master, summary.void_branches))
+    # 2026-12-31: 자리 줄에 공망 글자의 역할을 함께 싣는다(용희신 미확정이면 역할 없이 종전 줄).
+    _void_roles = {} if ug_unconfirmed else {
+        el: role
+        for role, els in (
+            ("용신", ug.yongsin), ("희신", ug.heesin), ("기신", ug.gisin), ("구신", ug.gusin),
+            ("한신", ug.hansin),
+        )
+        for el in els
+    }
+    lines.extend(natal_slot_lines(
+        summary.pillars, summary.day_master, summary.void_branches, _void_roles,
+    ))
     if summary.hour_unknown_note:
         lines.append("[시주 미상 — 확정 제외·해석 제한] " + summary.hour_unknown_note)
     # 표면 부족 오행의 지장간 잠복 — '존재'와 '작동'을 구분해 잠재·조건부로만 서술
