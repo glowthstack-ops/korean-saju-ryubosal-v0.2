@@ -152,9 +152,14 @@ def test_marker_flip_line_in_movement_block_without_yeokma() -> None:
     lines = yeokma_natal_lines(r)
     assert lines == mobility_marker_flip_lines(r) and len(lines) == 1
     assert lines[0].startswith("[이동지 양면") and _FLIP in lines[0]
-    # 사실 병기(2026-11-03 데굴님 "예외 사례라면 거기까지") — 값 그대로.
-    held = "보유: 연주 亥(겁재·제왕)·월주 亥(겁재·제왕)·일주 亥(겁재·제왕)·시주 亥(겁재·제왕)"
+    # 사실 병기(2026-11-03 데굴님 "예외 사례라면 거기까지") — 값 그대로. 글자의 역할도 함께
+    # 적는다(2026-12-31 이직과 보수 층). 이 명식의 亥(水)는 기신이라 용·희신 문장은 붙지 않는다.
+    held = (
+        "보유: 연주 亥(겁재·제왕·기신)·월주 亥(겁재·제왕·기신)·일주 亥(겁재·제왕·기신)"
+        "·시주 亥(겁재·제왕·기신)"
+    )
     assert held in lines[0]
+    assert "용·희신인 이동지" not in lines[0]
     assert "같은 글자 반복: 亥×4(자형 1그룹)" in lines[0]
     assert "역마 성립: 없음(연지 亥·일지 亥 기준 亥=지살)" in lines[0]
     assert "이동지 충·형: 없음" in lines[0] and "방합: 미완성(亥: 子丑 부재)" in lines[0]

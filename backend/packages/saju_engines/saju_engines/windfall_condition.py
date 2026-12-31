@@ -11,6 +11,11 @@
   쪽) ③ 편인(천간·지지 본기·지장간 어디든 있으면 갖춤).
 - **감당 대운(신약 쪽만)**: 대운 천간·지지 본기의 십성이 인성·비겁이면 받침이 드는 대운이다.
   질문이 다루는 해의 대운에 받침이 없으면 받침이 드는 다음 대운을 한 줄로 알린다.
+- **받침 세운(신약 쪽만, 2026-12-31 보수)**: 세운 천간·지지 본기의 십성이 **모두** 인성·비겁인
+  해에는 세운 줄에 '받침' 조각을 붙인다. 받침 표기는 대운 줄과 달별 줄에는 있었고 세운 줄에만
+  없어, 신약 명식에 일간을 받치는 해가 블록에 보이지 않았다. 유입 표지(편재·식신)와는 따로 적고,
+  하나만 받치는 해는 싣지 않는다(무작위 2,000 명식에서 신약 쪽 명식의 해 가운데 54.6% — 둘 다
+  받치는 해는 23.9%). 그 해에 재성의 충·형(주의)이 걸리면 받침을 싣지 않는다 — 주의가 앞선다.
 - **유입(대운·세운)**: 편재 = 횡재 유입 표지. 식신 = 원국 편재로 이어지는 징검다리(원국에 편재가
   있을 때만 적는다).
 - **계기**: 재성국 삼합이 운의 참여로 완성(`wealth_capacity.detect_wealth_activations` 의 '재성국
@@ -516,7 +521,11 @@ def _period_lines(
     daewoon_by_year: Mapping[int, str],
     max_years: int = MAX_YEARS,
 ) -> list[str]:
-    """대운 줄(받침·유입·계기·주의)과 해마다의 줄(유입·계기·주의) — 앞에서부터 `max_years` 해."""
+    """대운 줄(받침·유입·계기·주의)과 해마다의 줄(받침·유입·계기·주의) — 앞에서부터 `max_years` 해.
+
+    세운의 받침은 신약 쪽 명식에서 천간·지지 본기가 모두 인성·비겁이고 재성의 충·형이 걸리지
+    않은 해에만 적는다.
+    """
     text = load_windfall_condition_text()
     dm = str(pillars.day.stem)
     natal_glyphs = _natal_glyphs(pillars)
@@ -551,7 +560,19 @@ def _period_lines(
         st, br = _year_ganji(year)
         ganji = f"{st.value}{br.value}"
         yr_glyphs = _luck_glyphs(dm, "세운", ganji)
-        parts = _inflow(natal, yr_glyphs)
+        cautions = _caution(
+            [*_conflicts(natal_glyphs, yr_glyphs), *_conflicts(dw_glyphs, yr_glyphs)]
+        )
+        parts = []
+        # 받침 세운 — 재성의 충·형이 걸린 해에는 싣지 않는다('쥐기 쉬운 때'와 '재성이 흔들리는
+        # 때'가 한 줄에서 맞선다. 일간을 받치는 글자가 재성 글자를 치는 해가 여기에 든다).
+        if (
+            weak
+            and not cautions
+            and _support_key(yr_glyphs[0].god, yr_glyphs[1].god) == "dw_support_both"
+        ):
+            parts.append(f"받침: {text['yr_support_both']}")
+        parts += _inflow(natal, yr_glyphs)
         triggers: list[str] = []
         with_daewoon = natal_branches | ({dw[1]} if dw_glyphs else set())
         if trine and br.value in trine and trine <= with_daewoon | {br.value} and not (
@@ -564,9 +585,7 @@ def _period_lines(
             triggers.append(text["trigger_resource_hap"])
         if triggers:
             parts.append("계기: " + " · ".join(triggers))
-        parts += _caution(
-            [*_conflicts(natal_glyphs, yr_glyphs), *_conflicts(dw_glyphs, yr_glyphs)]
-        )
+        parts += cautions
         if parts:
             out.append(
                 f"세운 {ganji} {year}년(천간 {yr_glyphs[0].god} · 지지 {yr_glyphs[1].god}): "

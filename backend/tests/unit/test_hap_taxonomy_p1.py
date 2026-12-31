@@ -149,6 +149,7 @@ def test_experiment_flags_default_off_and_effects(_experiments_off) -> None:
         "luck_transform_requires_tier": False, "luck_transform_exclude_weak": False,
         "gonghap_effective_scoring": False, "gonghap_xiu_conditional": True,
         "natal_gap_tier": True,  # 2026-12-30 원국 지지합 등급의 자리 조건(만세력·사례집 재생 불변)
+        "natal_gap_directional": True,  # 2026-12-31 떨어진 두 글자 방합(만세력 결과 불변)
     }
     # trine_third_clash: 寅午 반합(午 왕지) + 원국 申(寅申충) → ON 이면 等級 하락.
     p = _pillars("庚申", "丙寅", "壬午", "丙子", dm="壬")

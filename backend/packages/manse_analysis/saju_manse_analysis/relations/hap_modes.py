@@ -45,6 +45,7 @@ from saju_shared_types.pillars import FourPillarsResult
 # 자리 때문에 등급을 내린 원국 지지합의 메모(합 작용 줄이 이 문구로 표기를 붙인다).
 SIX_GAP_NOTE = "떨어진 육합 — 化 확정으로 올리지 않음(자리 격위)"
 WEAK_HALF_NOTE = "떨어져 있고 천간에 그 오행이 없음 — 힘 약한 반합"
+WEAK_DIRECTIONAL_NOTE = "떨어져 있고 천간에 그 오행이 없음 — 힘 약한 부분 방합"
 # 원국 자리 순서(인접 판정용). 운(運) 천간은 위치 무관이라 별도.
 _ORDER = ("year", "month", "day", "hour")
 # 묶임이 길(boon)/흉(harm)으로 작용하는 용기신 역할.
@@ -80,6 +81,9 @@ _BOON_WHEN_BOUND = {"기신", "구신"}
 #     반합과 같은 기준이라, 끄면 '원국 관계' 줄과 '합 작용' 줄이 서로 어긋난다. 운이 낀 합에는
 #     적용하지 않는다. 측정: 무작위 1,000명식 만세력 결과(운 점수 포함) 차이 0·사례집 180명식
 #     사건 재생 행 차이 0(줄 표기가 바뀌는 명식은 육합 89·반합 35) → **기본 ON**.
+#   natal_gap_directional(2026-12-31, natal_gap_tier 의 같은 계열 누락분): 원국의 두 글자 방합이
+#     떨어져 있고 그 오행이 천간에도 없으면 등급을 none 으로 내리고 '강화'로 적지 않는다. 반합에
+#     쓰는 것과 같은 기준이다. 세 글자가 다 있는 방합과 운이 낀 방합에는 적용하지 않는다.
 HAP_EXPERIMENTS: dict[str, bool] = {
     "trine_third_clash": True,
     "tougan_composite": True,
@@ -88,6 +92,7 @@ HAP_EXPERIMENTS: dict[str, bool] = {
     "gonghap_effective_scoring": False,
     "gonghap_xiu_conditional": True,
     "natal_gap_tier": True,
+    "natal_gap_directional": True,
 }
 
 
@@ -843,18 +848,30 @@ def resolve_branch_hap(
             continue
         full = len(kinds) == 3
         co = _co_relations([b for _, b in present])
+        dir_tougan = classify_tougan(element, (), stem_pool, present)
+        dir_tier, dir_strength = ("confirmed", 1.0) if full else ("conditional", 0.6)
+        dir_notes = ["방합 — 기존 오행 강화(변화 아님)"]
+        if (
+            HAP_EXPERIMENTS["natal_gap_directional"] and not full
+            and all(pos != "luck" for pos, _ in present)
+            and not dir_tougan.present and _half_all_apart(present)
+        ):
+            # 떨어져 있고 그 오행이 천간에도 없는 원국의 두 글자 방합 — 힘 약한 반합과 같은
+            # 기준으로 내린다. '강화'라는 메모를 싣지 않는다(줄 표기도 '힘 약함').
+            dir_tier, dir_strength = "none", 0.4
+            dir_notes = [WEAK_DIRECTIONAL_NOTE]
         out.append(BranchHapResolution(
             kind="directional",
             members=tuple(dict.fromkeys(b.value for _, b in present)),
             positions=tuple(pos for pos, _ in present),
             transform_element=element.value, role=_role(element.value),
-            transform_tier="confirmed" if full else "conditional",
+            transform_tier=dir_tier,
             hap_mode="strengthen" if full else "partial",
             luck_origin=any(pos == "luck" for pos, _ in present),
             co_relations=co,
-            strength=round(1.0 if full else 0.6, 4),
-            notes=["방합 — 기존 오행 강화(변화 아님)"],
-            tougan=classify_tougan(element, (), stem_pool, present),
+            strength=round(dir_strength, 4),
+            notes=dir_notes,
+            tougan=dir_tougan,
         ))
     return out
 

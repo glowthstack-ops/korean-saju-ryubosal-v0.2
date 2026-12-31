@@ -248,7 +248,7 @@ def _mutate(doc: dict, item_id: str, new_text: str) -> dict:
 
 def test_dictionary_passes_lint_with_the_sinsal_items() -> None:
     doc = _doc()
-    assert doc["version"] == "1.2.0"
+    assert doc["version"] == "1.3.0"
     assert _lint_windfall_condition_text(WindfallConditionTextFile.model_validate(doc)) == []
 
 

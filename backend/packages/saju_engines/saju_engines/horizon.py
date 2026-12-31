@@ -24,6 +24,7 @@ from dataclasses import dataclass, replace
 from saju_shared_types.events import EventKey
 from saju_shared_types.intent import IntentJson, QueryType, TimeScope
 
+from .job_move_gain import JOB_MOVE_RE
 from .job_separation import is_bare_job_separation, is_job_separation
 from .rewriter import DEFAULT_PERIOD_MONTHS
 from .time_parser import YEAR_WHEN_RE
@@ -43,6 +44,17 @@ _LONG_TERM_RE = re.compile(r"대운|인생\s*전체|인생\s*흐름|평생|장�
 _OPEN_WHEN_RE = re.compile(r"언제|어느\s*(해|때|시기)|때를|시기를|타이밍")
 _STRUCTURAL_RE = re.compile(r"사업|창업|폐업|퇴사|그만두|그만둘|이혼|전업|이민|귀농|독립")
 _IMMEDIATE_RE = re.compile(r"지금|당장|급하|급전|급히|빨리|이번\s*(달|주)")
+# 일터를 옮기는 일이 타고난 구조에 맞는지 묻는 질문(2026-12-31) — "이직할수록 연봉이 오르는
+# 사주야?" · "이직을 자주 하는 게 나한테 맞아?" · "한 회사에 오래 다니는 게 좋을까 옮기는 게
+# 좋을까?". 시점을 묻지 않고 구조를 묻는데도 분야 기본 12개월 지평을 타 달 이야기로 답했다.
+# 질문 분류 결과에 기대지 않고 문자열 표지로만 본다(옮기는 일을 가리키는 말 + 구조·비교 표지).
+_JOB_MOVE_TRAIT_RE = re.compile(
+    r"사주(야|니|냐|인가|일까|예요|에요|인지|입니까|인가요|일까요|인\s*건가)|팔자|체질"
+    r"|(나|저|내|제)\s*(한테|에게|게)\s*맞|할수록"
+    r"|(자주|여러\s*번)\s*(하|옮|바꾸|다니)"
+    r"|(오래\s*다니|한\s*(회사|직장|곳)).{0,24}(옮기|옮길|옮겨|이직)"
+    r"|(옮기|옮길|옮겨|이직).{0,24}오래\s*다니"
+)
 _VENTURE_RE = re.compile(
     r"해\s*볼까|해도\s*될까|시작해\s*볼|성공할|잘\s*될까|될까요|될\s*수\s*있을까|어떨까|도전"
 )
@@ -56,7 +68,8 @@ class HorizonPolicy:
     0=연 digest 없음). natal_fit: 원국 적합성 중심 구성(구조 결정형).
     """
 
-    kind: str  # immediate | venture | structural | domain_default | transactional_when
+    # immediate | venture | structural | natal_trait | domain_default | transactional_when
+    kind: str
     months_detail: int
     years_span: int
     natal_fit: bool
@@ -104,7 +117,8 @@ def resolve_horizon(question: str, intent: IntentJson) -> HorizonPolicy | None:
     policy = _resolve_horizon_kind(question, intent)
     if (
         policy is not None
-        and policy.kind not in ("structural", "date_window", "year_when")  # 연 단위엔 달 두 칸 없음
+        # 연 단위·구조 질문엔 달 두 칸 없음
+        and policy.kind not in ("structural", "natal_trait", "date_window", "year_when")
         and intent.event_key in _ENTRY_EVENT_KEYS
     ):
         return replace(policy, entry_window=True)
@@ -159,6 +173,14 @@ def _resolve_horizon_kind(question: str, intent: IntentJson) -> HorizonPolicy | 
                 label="앞 12개월 월 단위 + 이후 2년 연 단위(총 3년)",
             )
         return None
+    if is_job_move_trait_question(question):
+        return HorizonPolicy(
+            kind="natal_trait",
+            months_detail=3,
+            years_span=5,
+            natal_fit=True,
+            label="원국 구조 + 현재 대운 + 향후 5년(연 단위)",
+        )
     # 직장 이탈 계열(해고·퇴사 통보·권고사직 — 한 계열, 2026-10-13)도 퇴사와 같은 구조 결정형이다.
     # 단 이미 겪은 보고일 때만 — "해고 당할까?"(미발생 걱정)는 전망형 경로로 둔다(2026-10-14 검수).
     # 일터 낱말 없는 '잘렸어'(2026-12-11)는 대화 계층이 직업 맥락으로 확인해 직업 변화 사건으로
@@ -198,6 +220,16 @@ def _resolve_horizon_kind(question: str, intent: IntentJson) -> HorizonPolicy | 
     )
 
 
+def is_job_move_trait_question(question: str) -> bool:
+    """일터를 옮기는 일이 타고난 구조에 맞는지 묻는 질문인가(문자열 표지만 본다).
+
+    옮기는 일을 가리키는 말(이직·옮기다·오래 다니다)과 구조·비교 표지(~하는 사주야·나한테 맞아·
+    할수록·자주·오래 다닐까 옮길까)가 함께 있을 때만 참이다. "이직하면 연봉이 오를까?"처럼 지금의
+    전망을 묻는 질문은 여기에 들지 않는다(분야 기본 지평 그대로).
+    """
+    return bool(JOB_MOVE_RE.search(question) and _JOB_MOVE_TRAIT_RE.search(question))
+
+
 def month_add(label: str, months: int) -> str:
     """'YYYY-MM' 라벨에 개월 수를 더한 라벨(창의 끝 계산용)."""
     year, month = int(label[:4]), int(label[5:7])
@@ -225,7 +257,13 @@ def horizon_directive(policy: HorizonPolicy, *, timeline: bool = True) -> str:
         f"[답변 지평] 이 질문의 답변 지평은 '{policy.label}'이다. "
         "제공된 자료에 더 먼 연·월이 있어도 이 지평 밖 기간은 본문에서 서술하지 말 것."
     ]
-    if policy.natal_fit:
+    if policy.kind == "natal_trait":
+        parts.append(
+            "이 질문은 타고난 구조가 그러한지를 묻는다 — ① 원국 기준으로 그런 구조인지 먼저 "
+            "답하고 ② 현재 대운이 그 구조를 돕는지 ③ 향후 5년 연 단위로 그 구조가 드러나기 "
+            "쉬운 시기 순으로 구성하라. 달별 흐름은 풀지 말 것."
+        )
+    elif policy.natal_fit:
         parts.append(
             "이 질문은 인생 구조를 바꾸는 결정이다 — ① 원국 기준 적합성(격국·용신·성향)을 "
             "먼저 판단하고 ② 현재 대운 배경 ③ 향후 5년 연 단위 흐름 ④ 당장 3개월의 "
