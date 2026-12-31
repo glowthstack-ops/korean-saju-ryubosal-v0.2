@@ -3417,6 +3417,9 @@ def serialize_chart_prefix(summary: BirthChartSummary, ci: ChartInterpretation |
             if _keys:
                 lines.append(f"궁위별 삶의 자리(보조): {palace_life_legend(_keys)}")
                 lines.append(PALACE_LIFE_RULE)
+        # 천간의 뿌리(2026-12-31) — 연간·월간·시간이 지지에 뿌리를 두는지(엔진 판정 + 읽는 법).
+        if period_v2_config.STEM_ROOT_NOTE_ENABLED and ci.stem_root_lines:
+            lines += ci.stem_root_lines
         if ci.natal_relations:
             lines.append("원국 관계: " + " / ".join(ci.natal_relations))
             # 떨어진 관계 표기가 실렸을 때만 읽는 법을 붙인다(표기 없으면 기존 바이트 불변).

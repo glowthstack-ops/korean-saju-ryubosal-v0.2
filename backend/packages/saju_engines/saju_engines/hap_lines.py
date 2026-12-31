@@ -174,11 +174,13 @@ def cheonhap_jihap_lines(
 
     2026-10-25 데굴님 승인(합 체계 대조 P1-2). 원국 기둥쌍(luck_ganji=None) 또는 운 기둥(간지 2자)
     대 원국 기둥. 성립 사실만 적고 길흉·점수는 없다 — 결속이 강한 쌍이라는 표지. 합화·묶임 판정은
-    기존 천간합·지지합 줄이 담당한다.
+    기존 천간합·지지합 줄이 담당한다. 원국의 두 기둥이 붙어 있지 않으면(한 칸 건넘·멀리) 거리를
+    표기하고 '묶는 힘이 느슨함'으로 적는다(2026-12-31 — 떨어진 합의 판정과 맞춤).
     """
     if result.pillars is None:
         return []
     from saju_shared_types.constants import SIX_COMBINATIONS, STEM_COMBINATIONS
+    from saju_shared_types.pillar_gap import gap_kind, gap_label_ko
     natal = _natal_pillars(result.pillars)
     lines: list[str] = []
     if luck_ganji is None:
@@ -188,8 +190,19 @@ def cheonhap_jihap_lines(
                 pb, sb, bb = natal[j]
                 if (frozenset({Stem(sa), Stem(sb)}) in STEM_COMBINATIONS
                         and frozenset({Branch(ba), Branch(bb)}) in SIX_COMBINATIONS):
+                    head = f"천합지합: {_PALACE_KO[pa]} {sa}{ba} ↔ {_PALACE_KO[pb]} {sb}{bb}"
+                    gap = gap_label_ko(gap_kind(pa, pb))
+                    if gap:
+                        # 떨어진 기둥 쌍(2026-12-31 교정) — 같은 줄의 천간합·육합이
+                        # '불성립(간격극)'·'隔位 약화'로 적히는데 이 표지만 '결속 강한 쌍'으로
+                        # 남아 서로 어긋났다.
+                        lines.append(
+                            f"{head} [{gap}] — 천간·지지가 함께 합하는 짝이나 떨어져 있어 묶는 "
+                            "힘이 느슨함(성립 표지일 뿐 길흉 아님)"
+                        )
+                        continue
                     lines.append(
-                        f"천합지합: {_PALACE_KO[pa]} {sa}{ba} ↔ {_PALACE_KO[pb]} {sb}{bb} — "
+                        f"{head} — "
                         "천간합·지지합 동시 성립(결속 강한 쌍, 성립 표지일 뿐 길흉 아님)"
                     )
         return lines
