@@ -645,6 +645,15 @@ class LlmInput(BaseModel):
     # '누락 금지'를 싣지 않고 달 순위를 시기 참고 자료로만 싣는다(실답: 이 의무가 '달별 흐름은 풀지
     # 않는다'는 지시를 눌러 같은 달 풀이가 턴마다 되풀이됐다). 달 목록·값은 그대로다.
     timeline_optional: bool = False
+    # 묻는 쪽(2027-01-01) — 'favorable'|'unfavorable'|'overall'|'event_timing'|''(가르지 않음).
+    # 선별이 이 쪽을 먼저 가른 뒤 그 안에서 가능성 순으로 골랐다는 표지이고, 직렬화가 [유력 달
+    # 종합]의 머리말을 고르는 근거다(유리·불리 턴은 달 강도 순위를 서술 골격으로 쓰지 않는다).
+    asked_side: str = ""
+    # 기간 구성 줄(엔진 확정 — 질문 기간 후보 전체로 센 유리·불리 시기) — [이벤트 후보] 블록 바로
+    # 앞에 싣는다.
+    side_lines: list[str] = Field(default_factory=list)
+    # 답 구성 지시·추천 시기 줄(엔진 확정) — 호출부가 최종 지시문 가까이(말미)에 싣는다.
+    side_directives: list[str] = Field(default_factory=list)
     reference: ReferenceFrame | None = None  # 기준 시점(필수 주입 — chat 경로)
     is_followup_turn: bool = False  # 멀티턴 2턴째 이상 — 인사·재인용 절제 지시(항목 19)
     # 이전 턴에서 시스템이 이미 제시한 엔진 결과(한글화) — 턴 간 모순 방지(2026-06-12:

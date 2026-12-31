@@ -291,6 +291,16 @@ JOB_MOVE_GAIN_ENABLED: bool = (
     os.environ.get("SAJU_JOB_MOVE_GAIN_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 묻는 쪽 가르기(2027-01-01 데굴님 확정 — "점수가 우선인게 아니라 카테고리 분류후 점수순") —
+# 사건 후보의 점수는 그 시점에 그 사건이 일어날 가능성의 세기이고 결과의 유불리는 따로 있는 값
+# 이다. ①질문이 묻는 쪽(유리 / 불리 / 좋고 나쁨 전체 / 사건이 일어날 시기)을 문자열 표지로 가르고
+# ②그 쪽 후보 안에서 가능성 순으로 고르며 ③질문 기간 후보 전체로 센 [기간 구성] 줄과 ④사건 시기
+# 질문의 [추천 시기] 줄(가능성 70 이상·결과 유리)을 싣는다. 점수·유불리 값·사건 판정은 바꾸지
+# 않는다(선별 순서와 서술 줄만). 기본 ON. 'false'면 종전대로 점수 순 상위 N개다.
+ASKED_SIDE_ENABLED: bool = (
+    os.environ.get("SAJU_ASKED_SIDE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 결혼 결정 안정 창(2026-12-29 결혼운 강의 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_MARRIAGE_DECISION.md,
 # 데굴님 결정: 대운 충은 배경으로만·권고는 세운 충 해에만) — 운 지지가 일지(배우자 자리)를 충하는
 # 세운 해와 대운 기간을 엔진이 계산해 결혼 결정·결혼 시기 질문(미혼·연인 맥락)에 싣는다. 세운 충
@@ -691,6 +701,7 @@ def active_versions() -> dict[str, str | bool]:
         "structure_leg_position_note_enabled": STRUCTURE_LEG_POSITION_NOTE_ENABLED,
         "stem_root_note_enabled": STEM_ROOT_NOTE_ENABLED,
         "job_move_gain_enabled": JOB_MOVE_GAIN_ENABLED,
+        "asked_side_enabled": ASKED_SIDE_ENABLED,
         "marriage_decision_window_enabled": MARRIAGE_DECISION_WINDOW_ENABLED,
         "water_dike_layer_enabled": WATER_DIKE_LAYER_ENABLED,
         "execution_flow_layer_enabled": EXECUTION_FLOW_LAYER_ENABLED,

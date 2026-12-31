@@ -115,8 +115,10 @@ def test_luck_yeokma_block_uses_question_year_when_candidates_empty() -> None:
     t = date(2026, 10, 29)
     p = chat_service.chat(b, "2031년에 이사나 이동 운이 있을까요?", t, dry_run=True).prompt_preview
     assert p and "[운 역마" in p and "- 2031 辛亥:" in p and "亥 역마" in p
+    # 2027 丁未 세운에는 역마가 없다 — 세운 줄은 서지 않는다. 그 해의 달 후보(2027-01-01부터 연도
+    # 질문에도 실린다)에 역마 달이 있으면 그 달 줄은 선다.
     none = chat_service.chat(b, "2027년에 이직할 수 있을까요?", t, dry_run=True).prompt_preview
-    assert "[운 역마" not in (none or "")
+    assert "- 2027 丁未:" not in (none or "")
 
 
 def test_luck_yeokma_lines_month_expands_to_year_and_caps() -> None:

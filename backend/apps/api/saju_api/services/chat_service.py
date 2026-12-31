@@ -2174,6 +2174,50 @@ def _re_sewoon_year(label: str) -> int | None:
     return sewoon_year_of(label)
 
 
+def _target_year_month_candidates(
+    scored: Sequence[EventCandidate],
+    target_year: int,
+    existing: Sequence[EventCandidate],
+    *,
+    start: str | None,
+    end: str | None,
+    exclusions: Sequence[TimeExclusion] = (),
+) -> list[EventCandidate]:
+    """연도를 명시한 질문에서 그 해 달별 점수 가운데 후보 목록에 더할 달 후보.
+
+    연도 명시 갈래는 그 해의 월운을 따로 계산해 점수화하지만(`scored`), 그 결과를 월별 요약 표에만
+    쓰고 후보 목록에는 넣지 않았다. 기본 월운은 올해 세운의 열두 달(올해 2월 ~ 다음 해 1월)뿐이라
+    다음 해를 물으면 다음 해 1월 한 달만 달 후보로 남았다. 12개월 창 갈래는 창 안의 달 후보를
+    목록에 넣는다 — 같은 처리를 이 갈래에도 한다.
+
+    Args:
+        scored: 대상 연도의 월운으로 점수화한 후보.
+        target_year: 질문이 가리키는 달력 연도.
+        existing: 이미 목록에 있는 후보(같은 사건·같은 달은 다시 넣지 않는다).
+        start: 질문 기간의 시작 라벨(없으면 그 해 전체).
+        end: 질문 기간의 끝 라벨.
+        exclusions: 대화에서 배제된 기간 — 있으면 그 기간의 달은 넣지 않는다.
+
+    Returns:
+        그 해의 달 후보 가운데 질문 기간 안에 들고 목록에 없던 것.
+    """
+    from saju_engines.context_reducer import in_question_range
+
+    prefix = f"{target_year}-"
+    seen = {(c.event_key, c.period) for c in existing}
+    added = [
+        c
+        for c in scored
+        if len(c.period) == 7
+        and c.period.startswith(prefix)
+        and (c.event_key, c.period) not in seen
+        and in_question_range(c.period, start, end)
+    ]
+    if exclusions and added:
+        added = _drop_excluded_candidates(added, list(exclusions))
+    return added
+
+
 def _real_estate_month_labels(tr: TimeRange | None, tz: str) -> list[str]:
     """부동산 매매 결 블록의 월운 한정 라벨 — 질문이 달·날을 짚었을 때만(아니면 빈 목록).
 
@@ -6939,13 +6983,13 @@ def _entry_slot_candidates(payload: LlmInput) -> list:
 
 
 def _entry_slot_block(
-    candidates: list, intent: IntentJson, question: str,
+    candidates: list, intent: IntentJson, question: str, *, recommend: bool = False,
 ) -> tuple[str | None, dict[str, str]]:
     """두 칸 엔진 배정 — (지시문, 승계 저장용 {'done','move'}). 월 진입 후보가 없으면 (None, {}).
 
     배정은 `saju_engines.entry_slots.assign_entry_slots`(채팅·리포트 공용)이 한다. '최대한 빨리'
     질문이면 가장 이른 유력한 달을 짚게 한다. `candidates` 는 `_entry_slot_candidates(payload)` —
-    질문 창 전체의 진입 월 후보다.
+    질문 창 전체의 진입 월 후보다. `recommend` 면 지시문 끝에 추천하는 달 문장을 붙인다.
     """
     assignment = assign_entry_slots(candidates)
     if assignment is None:
@@ -6964,7 +7008,7 @@ def _entry_slot_block(
     event = event_ko(intent.event_key) if intent.event_key is not None else "진입 사건"
     directive = entry_slot_directive(
         assignment, event_ko=event, ganji_by_period=ganji,
-        earliest_asked=is_earliest_question(question),
+        earliest_asked=is_earliest_question(question), recommend=recommend,
     )
     return directive, assignment.to_state_slots()
 
@@ -8632,6 +8676,9 @@ def chat(
             monthly_explicit
             or event_monthly
             or gran_no_period  # 기간 미지정 '달/날짜' 입도 질문 — 월별 흐름이 답의 재료
+            # 기간을 말하고 달을 물은 질문("내년에 돈 나가는 달 알려줘", 2027-01-01) — 사건 이름이
+            # 잡히지 않으면 월별 흐름이 서지 않아 그 해의 달 후보가 풀에 없었다.
+            or (timing_gran == "month" and not is_retro and not is_structural)
             or intent.query_type is QueryType.TIMING_SEARCH
             or gran_month
             or any(k in question for k in ("몇 월", "몇월", "언제", "어느 달"))
@@ -8791,6 +8838,18 @@ def chat(
                     fav_override=_fav_override,
                 )
                 overview = build_monthly_overview(result_year, scored_year, year=target_year)
+                # 그 해의 달 후보를 메인 후보에도 보존한다(2027-01-01 실답 교정). 종전에는 달별
+                # 점수를 표에만 쓰고 후보 목록에는 넣지 않아, 다음 해를 물으면 올해 월운에 걸친
+                # 한 달(예: '27년' 질문의 2027-01)만 달 후보로 남았다 — 그 달이 기간 내 7/12위
+                # 인데도 답이 그 달 중심으로 쓰였고, [같은 기간 다른 영역 신호]도 그 달만 실었다.
+                candidates += _target_year_month_candidates(
+                    scored_year,
+                    target_year,
+                    candidates,
+                    start=intent.time_range.start if intent.time_range else None,
+                    end=intent.time_range.end if intent.time_range else None,
+                    exclusions=_active_exclusions,
+                )
                 result_for_llm = result_year
         # 신호가 하나도 없는 빈 표는 넣지 않는다(빈 표가 회피를 유발).
         if overview is not None and not any(r.score is not None for r in overview):
@@ -9771,9 +9830,25 @@ def chat(
     # 직장 운 결 — 외부 강의 번역층(2026-10-29 데굴님 결정). 직업 도메인 질문에서 후보 기간 운 글자
     # × 원국 천간(상관견관 환경형/자기형·정인 완화·겁재 역할 무관·편인 휴직)을 간지당 1회 싣는다.
     if intent.domain is Domain.CAREER and result is not None:
-        trailing.extend(career_exit_lecture_block(
-            result, [(c.period, c.ganji) for c in payload.event_candidates],
-        ))
+        _ce_periods = [(c.period, c.ganji) for c in payload.event_candidates]
+        # 한 해를 짚어 물은 질문은 그 해 세운 간지를 맨 앞에 둔다(2027-01-01) — 그 해의 달 후보가
+        # 상위를 채우면 세운 후보가 목록에 없어, 세운 글자의 결(편인 휴직·겁재 천간)이 빠졌다.
+        _ce_start = intent.time_range.start if intent.time_range else None
+        _ce_end = intent.time_range.end if intent.time_range else None
+        if _ce_start and len(_ce_start) == 4 and (not _ce_end or _ce_end[:4] == _ce_start):
+            for _ce_r in (result, result_for_llm, year_result):
+                _ce_lc = getattr(_ce_r, "luck_cycles", None)
+                _ce_gj = next(
+                    (
+                        p.ganji for p in (_ce_lc.yearly_luck if _ce_lc else [])
+                        if p.label == _ce_start
+                    ),
+                    "",
+                )
+                if _ce_gj:
+                    _ce_periods.insert(0, (_ce_start, _ce_gj))
+                    break
+        trailing.extend(career_exit_lecture_block(result, _ce_periods))
     # 이직과 보수(2026-12-31 "이직할수록 연봉이 오르는 사주" 글 대조) — 이직·연봉 질문에 운 지지가
     # 월지·시지의 기·구신 글자를 충하는 시기와 재성 삼합이 운으로 서는 시기를 싣는다(서술 전용).
     # 기간 = 올해 + 사건 후보 기간의 해 + 질문이 말한 해 + 지평의 연 단위 범위. 질문 분류 결과에
@@ -10097,6 +10172,9 @@ def chat(
         # 결함 차단.
         _slot_dir, _entry_slots_engine = _entry_slot_block(
             _entry_slot_candidates(payload), intent, question,
+            # 언제 될지·언제가 좋은지를 물은 턴은 유력한 달 가운데 조건이 순조인 달을 추천하는
+            # 달로 맺게 한다(2027-01-01 — 가능성과 조건을 함께 말한 뒤 추천으로).
+            recommend=payload.asked_side in ("event_timing", "favorable"),
         )
         if _slot_dir:
             trailing.append(_slot_dir)
@@ -10126,6 +10204,17 @@ def chat(
     _other_dir = period_other_directive(payload)
     if _other_dir:
         trailing.append(_other_dir)
+    # 묻는 쪽에 맞춘 답 구성·추천 시기(2027-01-01) — 엔진이 쪽을 먼저 가르고 그 안에서 가능성
+    # 순으로 골랐다는 사실과 답의 순서를 말미에 고정한다. 답의 축이 시기가 아닌 턴(고르기 틀·이어
+    # 묻는 턴)에는 싣지 않는다.
+    if payload.side_directives and not payload.timeline_optional:
+        trailing.extend(payload.side_directives)
+    if payload.asked_side:
+        _logger.info(
+            "asked_side side=%s lines=%d directives=%d candidates=%d thread=%s",
+            payload.asked_side, len(payload.side_lines), len(payload.side_directives),
+            len(payload.event_candidates), thread_id,
+        )
     # 개인 이력 반복 수치 서술(회사명 없음) — 동반 신호에 라벨이 실린 후보가 있을 때만.
     if _personal_repeat_present(list(payload.event_candidates)):
         trailing.append(_PERSONAL_REPEAT_DIRECTIVE)
