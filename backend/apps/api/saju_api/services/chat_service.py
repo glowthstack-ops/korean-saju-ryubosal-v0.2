@@ -159,6 +159,7 @@ from saju_engines.ilju_patterns import SELF_PORTRAIT_DIRECTIVE, is_self_portrait
 from saju_engines.impossible_relation_audit import strip_impossible_relation_claims
 from saju_engines.intent_event_filter import IntentEventFilter
 from saju_engines.job_change_report import asks_new_job_change
+from saju_engines.job_move_gain import is_job_move_gain_question, job_move_gain_lines
 from saju_engines.job_separation import is_bare_job_separation, is_job_separation
 from saju_engines.layer_label_audit import audit_layer_labels
 from saju_engines.life_event_followup import followup_candidates
@@ -449,7 +450,7 @@ from saju_shared_types.llm_input import (
     RelationshipContext,
     SubjectBlock,
 )
-from saju_shared_types.luck import LuckPillar
+from saju_shared_types.luck import DaewoonItem, LuckPillar
 from saju_shared_types.manse_result import ManseV2Result
 from saju_shared_types.precompute import CompositeLevel
 from saju_shared_types.profile import PersonaConfig
@@ -5596,6 +5597,52 @@ def _daewoon_unit_window(
     return lo, end_y, label
 
 
+#: 시점을 말하지 않은 질문에서 대운 발현 진행 줄을 싣는 범위(올해부터 이 햇수 안에 걸친 대운).
+_PROGRESSION_SCOPE_YEARS = 10
+
+
+def _progression_scope_items(
+    result: ManseV2Result, today: date, intent: IntentJson, *,
+    lifetime: bool, unit_window: tuple[int, int, str] | None,
+) -> list[DaewoonItem]:
+    """대운 발현 진행 줄을 실을 대운 — 질문 기간에 걸친 대운만 고른다(서술 범위만, 판정 불변).
+
+    종전에는 대운표 전체를 넘겨 예외 모드인 대운이 모두 실렸다. "지금 대운은 어때요?"에 수십 년
+    전 대운 줄이 함께 실려 답변 시간 지평 밖의 재료가 됐다(2026-12-31 점검). 전 생애를 묻는
+    질문은 종전대로 전체를 싣는다.
+
+    기간은 ①대운 단위 창(지금·다음 대운) ②질문이 말한 기간의 연도 ③둘 다 없으면 올해부터
+    `_PROGRESSION_SCOPE_YEARS` 년 순으로 정한다. 대운이 끝나는 해에 다음 대운이 시작하므로 끝
+    해만 겹치는 다음 대운은 넣지 않는다. 고른 것이 없으면 현재 대운 하나를 싣는다.
+    """
+    lc = result.luck_cycles
+    if lc is None or not lc.daewoon_table:
+        return []
+    table = list(lc.daewoon_table)
+    if lifetime:
+        return table
+    lo, hi = today.year, today.year + _PROGRESSION_SCOPE_YEARS
+    if unit_window is not None:
+        lo, hi = unit_window[0], unit_window[1]
+    else:
+        tr = intent.time_range
+        years = [
+            int(v[:4]) for v in ((tr.start, tr.end) if tr is not None else ())
+            if v and v[:4].isdigit()
+        ]
+        if years:
+            lo, hi = min(years), max(years) + 1
+    picked = [
+        d for d in table
+        if d.approx_start_date.year < hi and d.approx_end_date.year > lo
+    ]
+    if not picked and lc.current_daewoon_index is not None:
+        idx = lc.current_daewoon_index
+        if 0 <= idx < len(table):
+            picked = [table[idx]]
+    return picked
+
+
 _NEXT_DAEWOON_NOTE_TMPL = (
     "[대운 질문 — 시점을 말하지 않았다] 사용자가 어느 대운인지 말하지 않고 대운을 물었다. 지금 "
     "대운을 위 형식대로 풀고, 본문 끝에 다음 대운이 {ganji}({start}–{end}년, {age}세부터)이라는 "
@@ -9727,6 +9774,19 @@ def chat(
         trailing.extend(career_exit_lecture_block(
             result, [(c.period, c.ganji) for c in payload.event_candidates],
         ))
+    # 이직과 보수(2026-12-31 "이직할수록 연봉이 오르는 사주" 글 대조) — 이직·연봉 질문에 운 지지가
+    # 월지·시지의 기·구신 글자를 충하는 시기와 재성 삼합이 운으로 서는 시기를 싣는다(서술 전용).
+    # 기간 = 올해 + 사건 후보 기간의 해 + 질문이 말한 해 + 지평의 연 단위 범위. 질문 분류 결과에
+    # 기대지 않고 문자열 표지로 고른다.
+    if result is not None and is_job_move_gain_question(question):
+        _jm_years = {today.year}
+        _jm_years |= {int(c.period[:4]) for c in payload.event_candidates if c.period[:4].isdigit()}
+        _jm_span = tr_year_span(intent.time_range)
+        if _jm_span is not None:
+            _jm_years |= set(range(_jm_span[0], _jm_span[1] + 1))
+        if horizon is not None and horizon.years_span:
+            _jm_years |= set(range(today.year, today.year + horizon.years_span))
+        trailing.extend(job_move_gain_lines(result, sorted(_jm_years), _fav_override or None))
     # 축 글자 도래 층(2026-11-20 영상 스크립트 대조) — 질문 주제의 중심 십성군(시험·취업·승진·공모
     # = 관성·인성, 창업·사업 = 재성·식상, 재물 = 재성 천간/지지 양상, 출산·자녀 = 여성 식상·남성
     # 관성)이 원국에 어떻게 놓였고 후보
@@ -10393,8 +10453,12 @@ def chat(
         # 발현 진행 예외 모드(2026-07-21) — 기본 그라데이션(계기→현실화)을 뒤집는 대운만
         # 주입(서술 전용, 점수·판정 불변). 예외 없으면 빈 목록(디렉티브 기본 prior로 충분).
         if result.luck_cycles is not None and result.pillars is not None:
+            # 질문 기간에 걸친 대운만 싣는다(2026-12-31) — 전 생애 질문은 대운표 전체.
             trailing.extend(daewoon_progression_lines(resolve_all_daewoon_progressions(
-                result.luck_cycles.daewoon_table, result.pillars,
+                _progression_scope_items(
+                    result, today, intent, lifetime=lifetime_scan, unit_window=_dw_unit,
+                ),
+                result.pillars,
             )))
         trailing.append(DAEWOON_TRANSITION_SIGNALS_DIRECTIVE)
         # 대운이 바뀌는 때 읽는 법(2026-12-11) — 대운수 나이에 딱 맞춰 바뀌지 않음·힘든 일을

@@ -282,6 +282,15 @@ STEM_ROOT_NOTE_ENABLED: bool = (
     os.environ.get("SAJU_STEM_ROOT_NOTE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 이직과 보수 층(2026-12-31 "이직할수록 연봉이 오르는 사주" 글 대조 —
+# doc/v2_2/EXTERNAL_TEXT_GAP_JOB_MOVE_PAY_20261231.md, 데굴님 "그래, 제안대로 진행해") — ①이동지
+# (寅申巳亥) 줄에 글자의 역할을 함께 적고 용·희신이면 한 문장 ②이직·연봉 질문에 [이직과 보수]
+# 블록(운 지지가 월지·시지의 기·구신 글자를 충하는 시기 / 재성 삼합·반합이 운으로 서는 시기).
+# 서술 전용(사건 점수·후보·선별 불변), 기본 ON. 'false'면 줄과 블록이 붙지 않는다.
+JOB_MOVE_GAIN_ENABLED: bool = (
+    os.environ.get("SAJU_JOB_MOVE_GAIN_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 결혼 결정 안정 창(2026-12-29 결혼운 강의 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_MARRIAGE_DECISION.md,
 # 데굴님 결정: 대운 충은 배경으로만·권고는 세운 충 해에만) — 운 지지가 일지(배우자 자리)를 충하는
 # 세운 해와 대운 기간을 엔진이 계산해 결혼 결정·결혼 시기 질문(미혼·연인 맥락)에 싣는다. 세운 충
@@ -681,6 +690,7 @@ def active_versions() -> dict[str, str | bool]:
         "relation_gap_mark_enabled": RELATION_GAP_MARK_ENABLED,
         "structure_leg_position_note_enabled": STRUCTURE_LEG_POSITION_NOTE_ENABLED,
         "stem_root_note_enabled": STEM_ROOT_NOTE_ENABLED,
+        "job_move_gain_enabled": JOB_MOVE_GAIN_ENABLED,
         "marriage_decision_window_enabled": MARRIAGE_DECISION_WINDOW_ENABLED,
         "water_dike_layer_enabled": WATER_DIKE_LAYER_ENABLED,
         "execution_flow_layer_enabled": EXECUTION_FLOW_LAYER_ENABLED,

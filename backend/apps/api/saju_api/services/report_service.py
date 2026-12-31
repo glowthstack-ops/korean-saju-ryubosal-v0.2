@@ -96,6 +96,7 @@ from saju_engines.hidden_latent_activation import hidden_latent_block
 from saju_engines.horizon import ENTRY_WINDOW_DIRECTIVE
 from saju_engines.impossible_relation_audit import strip_impossible_relation_claims
 from saju_engines.intent_event_filter import IntentEventFilter
+from saju_engines.job_move_gain import job_move_gain_lines
 from saju_engines.life_graph import (
     PARTNER_STAR_GODS,
     PER_DAEWOON_CAP,
@@ -2400,6 +2401,7 @@ class _ReportData:
         휴직 조건이 J-06 후보 줄에 없음). 섹션 도메인 후보의 (기간, 운 간지)를 그대로 넘긴다.
 
         - career: `career_exit_lecture_block`(원국 천간×운 글자·겁재 역할 무관·편인 휴직·도식 1회)
+          + `job_move_gain_lines`(이직과 보수 — 이직 후보 기간의 해, 2026-12-31)
         - wealth: `wealth_period_block`(식상·재성 보완·그릇×유입 만족도·재성×겁재 경계·도식 1회) —
           만족도 칸은 그 기간 재물 후보(재물 변화·횡재) 최고점으로 채팅과 같은 기준
         - relationship: `love_separation_block`(이별운 강의 운 문구 4종) + 다름의 인정 관점
@@ -2440,8 +2442,14 @@ class _ReportData:
         _labels = [p for p, _g in periods]
         if domain == "career":
             _biz = [c.period for c in cands if str(c.event_key) in BUSINESS_EVENT_KEYS]
+            # 이직과 보수(2026-12-31) — 이직 후보가 실린 기간의 해에만(채팅 말미와 같은 블록).
+            _move_years = sorted({
+                int(c.period[:4]) for c in cands
+                if str(c.event_key) == "career_change" and c.period[:4].isdigit()
+            })
             return [
                 *career_exit_lecture_block(self.result, periods),
+                *job_move_gain_lines(self.result, _move_years),
                 *self.axis_lens_lines(_labels, "position_seal"),
                 # 합격 형태 층(2026-12-05) — 취업 합격 후보가 실린 기간에만(이직·승진 기간에는
                 # 전형의 형태를 말할 일이 없다).

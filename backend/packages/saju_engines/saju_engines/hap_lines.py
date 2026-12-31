@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from saju_manse_analysis.relations.hap_modes import (
     SIX_GAP_NOTE,
+    WEAK_DIRECTIONAL_NOTE,
     WEAK_HALF_NOTE,
     BranchHapResolution,
     StemHapResolution,
@@ -142,7 +143,10 @@ def _format_branch(r: BranchHapResolution) -> str:
         body = f"{mem} {kname}{royal} {r.transform_element}국({r.role}){suffix} · {tier}"
     else:  # directional
         comp = "방합" if len(r.members) == 3 else "방합(부분)"
-        body = f"{mem} {comp} {r.transform_element}({r.role}) 강화"
+        body = f"{mem} {comp} {r.transform_element}({r.role})"
+        # 떨어져 있고 그 오행이 천간에도 없는 원국의 두 글자 방합은 '강화'로 적지 않는다
+        # (2026-12-31 — 힘 약한 반합과 같은 기준).
+        body += " · 힘 약함" if WEAK_DIRECTIONAL_NOTE in r.notes else " 강화"
     if r.co_relations:
         body += " · 동시 " + "·".join(r.co_relations)
     if r.kind in ("six", "three_harmony", "half") and r.transform_element:

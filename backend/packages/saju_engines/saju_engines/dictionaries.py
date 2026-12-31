@@ -1066,6 +1066,8 @@ WINDFALL_CONDITION_TEXT_IDS: tuple[str, ...] = (
     # 달별 대조(2026-12-20 실답 교정 — 달을 묻는 횡재 질문)
     "month_header", "month_rule", "month_support_both", "month_support_stem",
     "month_support_branch", "month_inflow_bad", "month_stem_bad", "month_pick_none",
+    # 세운 받침(2026-12-31 보수 — 받침 표기가 대운·달에는 있고 세운 줄에만 없었다)
+    "yr_support_both",
     # 12신살 관점의 로또 풀이(2026-12-24 데굴님 제공 풀이 — 일지 기준 천살 대운·반안살 방향·망신 달)
     "sinsal_header", "sinsal_rule", "sinsal_in", "sinsal_ahead", "sinsal_direction",
     "sinsal_month", "sinsal_month_outside", "sinsal_daily_month",

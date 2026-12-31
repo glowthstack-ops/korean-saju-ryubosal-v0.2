@@ -1399,7 +1399,55 @@ def mobility_marker_flip_lines(result: ManseV2Result) -> list[str]:
         f"{_mobility_marker_facts(result, pos)} — {item['meaning']} 양면: {item['flipSide']} "
         "보유만으로 이동을 단정하지 말 것 — 같은 글자 반복은 이동 횟수 가산이 아니라 기운의 "
         "집중·반복이며, 충은 촉발 후보이지 거주 이동 확정이 아니다."
+        + _mobility_role_note(result, pos)
     ]
+
+
+#: 용·희신인 이동지에 붙이는 한 문장(2026-12-31). 기·구신 쪽을 뒤집은 문장은 두지 않는다.
+MOBILITY_USEFUL_NOTE = (
+    " 용·희신인 이동지({where}): 움직임의 재료가 나에게 도움이 되는 글자라, 자리를 옮기는 일이 "
+    "조건을 올리는 방식으로 맞을 수 있다 — 가능성으로만 말하고, 역할이 다른 이동지를 '옮기면 "
+    "손해'로 뒤집어 말하지 말 것."
+)
+
+
+def _mobility_roles(result: ManseV2Result, pos: list[str]) -> dict[str, str]:
+    """이동지 보유 자리 → 그 글자의 역할(용신·희신·기신·구신·한신). 역할 미확정이면 빈 dict."""
+    from .event_scoring import favorability_map
+
+    if not period_v2_config.JOB_MOVE_GAIN_ENABLED:
+        return {}
+    fav = favorability_map(result)
+    pil = result.pillars
+    if not fav or pil is None:
+        return {}
+    out: dict[str, str] = {}
+    for p in pos:
+        pillar = getattr(pil, p, None)
+        if pillar is None:
+            continue
+        role = fav.get(str(BRANCH_ELEMENT[Branch(pillar.branch)]))
+        if role:
+            out[p] = role
+    return out
+
+
+def _mobility_role_note(result: ManseV2Result, pos: list[str]) -> str:
+    """용·희신인 이동지가 있으면 한 문장(없으면 빈 문자열) — 서술 전용, 점수·판정 비개입.
+
+    근거: 三命通會 論驛馬 "小運及行年合驛馬並主遷官得祿"·"有氣即主財"(역마가 힘이 있으면 재물·
+    녹봉으로 이어진다). 고전의 조건은 역마의 왕쇠·식재 동반·합이고 '용신'은 현대 통설의 표현이라
+    가능성으로만 적는다. 2,000명식에서 이동지가 용·희신인 명식은 35.4%.
+    """
+    roles = _mobility_roles(result, pos)
+    pil = result.pillars
+    good = [p for p in pos if roles.get(p) in ("용신", "희신")]
+    if not good or pil is None:
+        return ""
+    where = "·".join(
+        f"{_SINSAL_PALACE_LABEL[p].split('(')[0]} {getattr(pil, p).branch}" for p in good
+    )
+    return MOBILITY_USEFUL_NOTE.format(where=where)
 
 
 _MOBILITY_GLYPHS = "寅申巳亥"
@@ -1433,8 +1481,12 @@ def _mobility_marker_facts(result: ManseV2Result, pos: list[str]) -> str:
         getattr(pil, p).branch for p in ("year", "month", "day", "hour") if getattr(pil, p, None)
     ]
     parts: list[str] = []
+    # 글자의 역할(용·희·기·구·한)을 함께 적는다(2026-12-31) — 역할 미확정이면 종전 표기 그대로.
+    roles = _mobility_roles(result, pos)
     parts.append("보유: " + "·".join(
-        f"{label[p]} {x.branch}({x.branch_main_ten_god}·{x.twelve_unseong})" for p, x in held
+        f"{label[p]} {x.branch}({x.branch_main_ten_god}·{x.twelve_unseong}"
+        + (f"·{roles[p]}" if p in roles else "") + ")"
+        for p, x in held
     ))
     rep = [(g, n) for g, n in Counter(x.branch for _p, x in held).items() if n >= 2]
     if rep:
