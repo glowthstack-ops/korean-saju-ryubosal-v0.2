@@ -84,8 +84,32 @@ from . import marriage_timing_profile as _mtp
 from . import period_v2_config
 from . import sinsal_modifier_config as _sinsal_cfg
 from .amhap_luck import detect_luck_amhap
+from .asked_side import (
+    NEG,
+    POS,
+    SIDE_EVENT_TIMING,
+    SIDE_FAVORABLE,
+    SIDE_NONE,
+    SIDE_OVERALL,
+    SIDE_RANK_HEADER,
+    SIDE_UNFAVORABLE,
+    AskedSide,
+    SideOf,
+    composition_line,
+    is_burden_scope,
+    read_asked_side,
+    recommend_line,
+    select_by_side,
+    side_composition,
+    side_directive,
+    side_with_nuance,
+)
 from .assistant_commitments import PRIOR_STATEMENTS_HEADER
-from .candidate_semantics import ganji_result_nuance, review_month_from_signals
+from .candidate_semantics import (
+    candidate_semantics,
+    ganji_result_nuance,
+    review_month_from_signals,
+)
 from .chart_interpretation import (
     RELATION_GAP_RULE,
     WEAK_HALF_MARK,
@@ -1004,11 +1028,38 @@ def reduce_candidates(
     period_start: str | None = None,
     period_end: str | None = None,
     month_bounds: dict[str, tuple[str, str]] | None = None,
+    side: AskedSide = SIDE_NONE,
+    side_of: SideOf | None = None,
 ) -> list[EventCandidate]:
     """이벤트 후보 축소 — graphScope + 임계값 + **질문 기간 필터** + Top N.
 
     기간 필터(P2): '올해' 질문에 과거 100점 후보가 메인이 되는 문제 차단.
     기간 외 상위 후보는 reduce_with_context()로 별도 분리 제공.
+
+    `side`(2027-01-01): 질문이 묻는 쪽. 기본 'none'이면 종전대로 가능성 순 상위 N개이고,
+    그 밖에는 `asked_side.select_by_side` 가 쪽을 먼저 가른 뒤 그 안에서 가능성 순으로 고른다.
+    `side_of` 는 후보 → 쪽 판정(간지 역할 뉘앙스까지 본 판정을 호출부가 넘긴다).
+    """
+    ranked = scoped_ranked_candidates(
+        candidates, graph_scope, period_start, period_end, month_bounds, score_floor,
+    )
+    if side != SIDE_NONE:
+        return select_by_side(ranked, side, top_n, side_of)
+    return ranked[:top_n]
+
+
+def scoped_ranked_candidates(
+    candidates: list[EventCandidate],
+    graph_scope: list[EventKey],
+    period_start: str | None,
+    period_end: str | None,
+    month_bounds: dict[str, tuple[str, str]] | None = None,
+    score_floor: int = SCORE_FLOOR,
+) -> list[EventCandidate]:
+    """질문 사건 범위·점수 하한·질문 기간을 통과한 후보 전부 — 선별 순위대로(자르지 않는다).
+
+    `reduce_candidates` 의 모집단이자 기간 구성·추천 시기 줄의 입력이다. 기간 전체에 대한 주장
+    ('유리한 달이 여덟')은 상위 N개가 아니라 이 목록으로 센다.
     """
     scoped = [
         c
@@ -1022,7 +1073,7 @@ def reduce_candidates(
     # 가름에만 쓴다. 종전 (현실 적합 → 과거 유사 → 점수)에서는 입사 이력과 글자가 겹치는 74~77점
     # 달이 98점 달을 밀어내 '유력한 달'이 LLM 입력에서 통째로 빠졌다(실답 web-mwobgi4o).
     # 개인 시그니처 미배선 시 life_fit·personal_match=0이라 (-score, -raw_total) 정렬과 동치.
-    return sorted(scoped, key=_life_fit_sort_key)[:top_n]
+    return sorted(scoped, key=_life_fit_sort_key)
 
 
 # ── 총운형 다변화 선별 (2026-07-14 데굴님 설계 확정) ─────────────────────
@@ -1310,8 +1361,13 @@ def reduce_with_context(
     score_floor: int = SCORE_FLOOR,
     out_of_range_n: int = 2,
     month_bounds: dict[str, tuple[str, str]] | None = None,
+    side: AskedSide = SIDE_NONE,
+    side_of: SideOf | None = None,
 ) -> tuple[list[EventCandidate], list[EventCandidate]]:
-    """(질문 기간 내 선별, 기간 외 참고 상위) — 참고는 배경 맥락 전용."""
+    """(질문 기간 내 선별, 기간 외 참고 상위) — 참고는 배경 맥락 전용.
+
+    `side` 는 기간 내 선별에만 쓴다(`reduce_candidates` 참조) — 기간 외 참고는 종전 그대로다.
+    """
     selected = reduce_candidates(
         candidates,
         graph_scope,
@@ -1320,6 +1376,8 @@ def reduce_with_context(
         period_start,
         period_end,
         month_bounds,
+        side,
+        side_of,
     )
     out_scoped = [
         c
@@ -1338,6 +1396,66 @@ def reduce_with_context(
         ),
     )[:out_of_range_n]
     return selected, out_top
+
+
+#: 묻는 쪽 가르기를 적용하는 질문 유형 — 기간의 사건 후보로 답하는 유형. 택일(날이 골자)·명식
+#: 분석·궁합·용어·감정 지원·회고 설명은 대상이 아니다(감정 지원의 "너무 힘들어"는 묻는 쪽이 아니다).
+#: 개운형(REMEDY)은 "돈 조심해야 하는 달은?"처럼 조심할 시기를 묻는 꼴이 이 유형으로 분류된다.
+_ASKED_SIDE_QUERY_TYPES = (
+    QueryType.FORTUNE_OVERVIEW,
+    QueryType.DOMAIN_ANALYSIS,
+    QueryType.TIMING_SEARCH,
+    QueryType.DECISION_SUPPORT,
+    QueryType.REMEDY,
+)
+#: 표지가 없을 때 '좋고 나쁨 전체'로 두는 유형 — "재물운 어때?"·"올해 운세 어때?".
+_ASKED_SIDE_OVERALL_TYPES = (QueryType.FORTUNE_OVERVIEW, QueryType.DOMAIN_ANALYSIS)
+
+
+def _window_is_forward(period_start: str | None, current_label: str | None) -> bool:
+    """질문 창이 지금 또는 앞으로의 기간인가 — 지난 기간·평생 창은 묻는 쪽 가르기 대상이 아니다.
+
+    추천 시기·기간 구성은 앞으로의 선택을 돕는 줄이라 이미 지난 달·해를 세지 않는다. 창 시작이
+    없으면(기간 미정) 대상이 아니고, 기준 라벨이 없으면(테스트 등) 앞으로의 기간으로 본다.
+    """
+    if not period_start:
+        return False
+    if not current_label:
+        return True
+    n = min(len(period_start), len(current_label), 7)
+    return period_start[:n] >= current_label[:n]
+
+
+def resolve_asked_side(
+    question: str,
+    intent: IntentJson,
+    *,
+    period_start: str | None,
+    current_label: str | None,
+    date_selection: bool = False,
+) -> AskedSide:
+    """이번 턴의 묻는 쪽 — 플래그·질문 유형·기간 조건을 통과할 때만 'none'이 아닌 값.
+
+    Args:
+        question: 사용자 질문 원문.
+        intent: 파서 확정 intent.
+        period_start: 후보 축소에 쓰는 유효 창의 시작 라벨.
+        current_label: 오늘이 속한 절기 월운 라벨(YYYY-MM) 또는 오늘 날짜의 'YYYY-MM'.
+        date_selection: 택일 표가 실리는 턴인가(날이 골자라 대상이 아니다).
+    """
+    if not period_v2_config.ASKED_SIDE_ENABLED or date_selection:
+        return SIDE_NONE
+    if intent.query_type not in _ASKED_SIDE_QUERY_TYPES:
+        return SIDE_NONE
+    if intent.dialogue_act == "explain_request":
+        return SIDE_NONE
+    if not _window_is_forward(period_start, current_label):
+        return SIDE_NONE
+    return read_asked_side(
+        question,
+        timing_query=intent.query_type is QueryType.TIMING_SEARCH,
+        overall_default=intent.query_type in _ASKED_SIDE_OVERALL_TYPES,
+    )
 
 
 #: 같은 기간 다른 영역 강신호 하한 — tone_for_score '가능성이 높습니다'(70). 나열 폭주 방지 캡.
@@ -2820,11 +2938,63 @@ def build_llm_input(
         if process_scope_audit is not None:
             process_scope_audit.update(_scopes)
         _process_log.info("process_scope_census %s", summarize_process_scopes(_scopes))
+    # ── 묻는 쪽 가르기(2027-01-01) — 유리/불리로 먼저 가르고 그 안에서 가능성 순 ─────────────
+    # 기간 구성은 상위 N개가 아니라 질문 기간·사건 범위·점수 하한을 통과한 후보 전체로 센다.
+    # 시기가 하나뿐인 창(구성을 말할 것이 없음)은 종전 선별 그대로 둔다.
+    _side_scope = [] if overview_mode else (graph_scope or [b.event_key for b in bundles])
+    _side: AskedSide = resolve_asked_side(
+        user_question, intent, period_start=period_start,
+        current_label=current_month_label or (today.strftime("%Y-%m") if today else None),
+        date_selection=date_selection is not None,
+    )
+    _side_ranked: list[EventCandidate] = []
+    _side_comp = None
+    # 후보의 쪽 — 유불리 값에 그 기간 간지 역할 뉘앙스(천간 흉신·누설·통관)를 겹쳐 본다. 후보 줄의
+    # '⚠유불리' 표지와 [기간 구성]이 같은 달을 반대로 부르지 않게 한다.
+    _side_ganji = _ganji_lookup(result)
+    _side_fav = favorability_map(result)
+
+    def _side_of(c: EventCandidate) -> str:
+        return side_with_nuance(
+            c, candidate_semantics(c, _side_ganji.get(c.period, ""), _side_fav)[0],
+        )
+
+    if _side != SIDE_NONE:
+        _side_ranked = scoped_ranked_candidates(
+            candidates, _side_scope, period_start, period_end, month_bounds,
+        )
+        _side_comp = side_composition(_side_ranked, _side_of)
+        if _side_comp is None:
+            _side = SIDE_NONE
+    # 부담 사건(건강 주의·법적 갈등 등)만 물은 질문 — '좋은 달'을 물어도 신호가 있는 달 가운데
+    # 결과가 가벼운 달일 뿐이라 한쪽만 싣지 않고 전체로 답한다.
+    _side_burden = is_burden_scope(_side_scope)
+    if _side == SIDE_FAVORABLE and _side_burden:
+        _side = SIDE_OVERALL
+    # 진입 사건(취업·이직)의 '언제' 질문은 [진입 시기 두 칸]이 유력한 달과 조건 등급을 맡는다 —
+    # 선별은 종전대로 두고(93·86 기준 불변) 추천 문장은 두 칸 지시문에 붙인다.
+    _side_entry = (
+        not overview_mode and str(getattr(intent.event_key, "value", "")) in ENTRY_CHANNEL_KEYS
+    )
+    _select_side: AskedSide = (
+        SIDE_NONE if (_side == SIDE_EVENT_TIMING and _side_entry) else _side
+    )
+    _overview_pool = candidates
+    if overview_mode and _side in (SIDE_FAVORABLE, SIDE_UNFAVORABLE):
+        # 총운 조망도 한쪽을 물었으면 그 쪽 후보로 조망한다(그 쪽 후보가 없으면 종전 그대로).
+        _want = POS if _side == SIDE_FAVORABLE else NEG
+        _side_pool = [c for c in candidates if _side_of(c) == _want]
+        if any(
+            in_question_range(c.period, period_start, period_end, month_bounds)
+            and c.score >= SCORE_FLOOR
+            for c in _side_pool
+        ):
+            _overview_pool = _side_pool
     if overview_mode:
         # 총운형(2026-07-14) — 의미 클러스터링 + 품질 게이트 다양화(위 주석 참조).
         # graph_scope 미적용(멀티도메인 조망), 기간 외 참고 상위는 기존 로직 재사용.
         selected, recurrence_notes, overview_dropped = reduce_overview_candidates(
-            candidates, period_start, period_end, month_bounds=month_bounds,
+            _overview_pool, period_start, period_end, month_bounds=month_bounds,
         )
         # 표시 순서 = 강도(점수) 내림차순(2026-07-14 5차) — 선정·life_fit 계층은 불변,
         # 직렬화 순서만 조정. 선정 정렬(fit 우선)을 그대로 두면 최약 후보가 목록
@@ -2860,6 +3030,8 @@ def build_llm_input(
             period_start,
             period_end,
             month_bounds=month_bounds,
+            side=_select_side,
+            side_of=_side_of,
         )
     # ── P2-3b: 같은 스냅샷으로 scoped 선택을 한 번 더 — **감사 전용** ────────
     # 사용자에게는 위 legacy `selected`만 나간다. 두 실행이 같은 후보 객체에서
@@ -3167,9 +3339,35 @@ def build_llm_input(
         else None
     )
 
+    # 묻는 쪽 줄(2027-01-01) — 기간 구성(후보 블록 앞)과 답 구성 지시·추천 시기(말미).
+    _side_lines: list[str] = []
+    _side_directives: list[str] = []
+    if _side != SIDE_NONE and _side_comp is not None and not (
+        # 진입 사건의 '언제' 질문은 [진입 시기 두 칸]이 맡는다. 총운 조망의 '전체'는 월별 요약이
+        # 달별 성격을 이미 싣는다(여러 영역이 섞인 달을 한쪽으로 세지 않는다).
+        (_side == SIDE_EVENT_TIMING and _side_entry) or (overview_mode and _side == SIDE_OVERALL)
+    ):
+        _side_event = event_ko(_side_scope[0]) if len(_side_scope) == 1 else ""
+        _side_lines.append(composition_line(_side_comp, _side_event, burden=_side_burden))
+        _want_side = {SIDE_FAVORABLE: POS, SIDE_UNFAVORABLE: NEG}.get(_side)
+        _directive = side_directive(
+            _side, _side_comp, burden=_side_burden,
+            has_asked_side=_want_side is None
+            or any(_side_of(c) == _want_side for c in _side_ranked),
+        )
+        if _directive:
+            _side_directives.append(_directive)
+        if _side == SIDE_EVENT_TIMING and not _side_burden:
+            _rec = recommend_line(_side_ranked, ganji, _side_of)
+            if _rec:
+                _side_directives.append(_rec)
+
     payload = LlmInput(
         user_question=user_question,
         resolved_intent=intent,
+        asked_side="" if _side == SIDE_NONE else _side,
+        side_lines=_side_lines,
+        side_directives=_side_directives,
         birth_chart_summary=build_birth_summary(result),
         chart_interpretation=build_chart_interpretation(result),
         calendar_context=build_calendar_context(result, selected, intent),
@@ -3914,6 +4112,8 @@ def serialize_llm_input(payload: LlmInput) -> str:
         or payload.major_candidates_gated_out
     ):
         _cand_out.append("")
+        # 기간 구성(2027-01-01) — 후보 목록(상위 N개)을 읽기 전에 기간 전체의 유불리 구성을 먼저.
+        _cand_out += payload.side_lines
         _cand_out.append(
             "[이벤트 후보 — 그 기간에 가능성이 상대적으로 높은 사건의 추측 신호. "
             "기간 전체를 대표하지 않음, 강도는 표현 그대로 인용. 점수·백분율 등 "
@@ -4228,6 +4428,10 @@ def serialize_llm_input(payload: LlmInput) -> str:
                     if payload.overview_mode
                     else TIMELINE_OPTIONAL_RANK_HEADER
                     if _no_duty
+                    # 유리·불리 한쪽을 물은 턴 — 달 강도 순위의 '누락 금지'가 묻지 않은 쪽의 달을
+                    # 골자로 끌어올린다(2027-01-01).
+                    else SIDE_RANK_HEADER
+                    if payload.asked_side in (SIDE_FAVORABLE, SIDE_UNFAVORABLE)
                     else "[유력 달 종합 — 엔진 확정 골자. 각 달을 서술할 때 아래의 우세 "
                     "사건·유불리·주의를 반드시 그대로 함께 밝힐 것(누락 금지)]"
                 )

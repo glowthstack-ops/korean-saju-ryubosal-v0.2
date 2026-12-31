@@ -70,6 +70,9 @@ ENTRY_LIKELY_MIN_SCORE = 93
 #: 약하지만 가능성 있는 달 하한(같은 결정). 85~87점 구간에 실제 입사가 몰려 있어(63달 중 4건)
 #: 88 대신 86 — 86 미만은 '그 밖에 흐름이 보이는 달'로만 든다.
 ENTRY_POSSIBLE_MIN_SCORE = 86
+#: 추천하는 달의 신호 하한(2027-01-01) — 표현 표의 '가능성이 높습니다'(70). 유력한 달 가운데
+#: 조건이 순조인 달이 없을 때, 이 하한 이상이면서 조건이 순조인 달을 '조건이 나은 달'로 든다.
+ENTRY_RECOMMEND_MIN_SCORE = 70
 
 #: 부재 선언 금지 문장(지시문 공용) — '없다'는 사용자에게 '기회가 없다'로 읽힌다(2026-11-20).
 NO_ABSENCE_CLAUSE = (
@@ -130,6 +133,9 @@ class EntrySlotAssignment:
     possible_periods: list[str] = field(default_factory=list)
     #: 달별 진입 사건 최고 점수(trigger 모드) — 강한 순 판정·관측용.
     scores: dict[str, int] = field(default_factory=dict)
+    #: 조건이 순조인 달과 그 후보의 점수(trigger 모드, `ENTRY_RECOMMEND_MIN_SCORE` 이상·검토월
+    #: 아님) — 추천하는 달 문장의 입력.
+    smooth_scores: dict[str, int] = field(default_factory=dict)
 
     @property
     def strongest_likely(self) -> str | None:
@@ -252,6 +258,7 @@ def assign_entry_slots(
     move: set[str] = set()
     conds: dict[str, str] = {}
     best: dict[str, int] = {}
+    smooth: dict[str, int] = {}
     for c in candidates:
         if not _is_entry_month(c):
             continue
@@ -270,6 +277,9 @@ def assign_entry_slots(
         # 섞이지 않게).
         if score >= min(th, ENTRY_LIKELY_MIN_SCORE):
             conds[period] = _merge_condition(conds.get(period), condition_grade(c))
+        if score >= ENTRY_RECOMMEND_MIN_SCORE and not getattr(c, "review_month", False):
+            if condition_grade(c).split(" · ")[0] == COND_SMOOTH:
+                smooth[period] = max(smooth.get(period, 0), score)
     if not done and not move:
         return None
     # 같은 달에 성사·국면 후보가 함께 있으면 성사 달로 본다(국면은 그 달의 과정 서술).
@@ -284,6 +294,7 @@ def assign_entry_slots(
         conditions={p: conds[p] for p in sorted(conds)}, mode=m, done_min=th,
         likely_periods=likely, possible_periods=possible,
         scores={p: best[p] for p in sorted(best)},
+        smooth_scores={p: smooth[p] for p in sorted(smooth)},
     )
 
 
@@ -302,7 +313,7 @@ def _fmt(periods: Iterable[str], ganji_by_period: dict[str, str] | None) -> str:
 
 def _directive_direction(
     assignment: EntrySlotAssignment, *, event_ko: str,
-    ganji_by_period: dict[str, str] | None, earliest_asked: bool,
+    ganji_by_period: dict[str, str] | None, earliest_asked: bool, recommend: bool = False,
 ) -> str:
     done = assignment.done_periods
     move = assignment.move_periods
@@ -368,7 +379,7 @@ _CONDITION_GUIDE = (
 
 def _directive_trigger(
     assignment: EntrySlotAssignment, *, event_ko: str,
-    ganji_by_period: dict[str, str] | None, earliest_asked: bool,
+    ganji_by_period: dict[str, str] | None, earliest_asked: bool, recommend: bool = False,
 ) -> str:
     """trigger 모드 지시문 — '유력한 달·약하지만 가능성 있는 달' 틀(2026-11-20).
 
@@ -387,7 +398,8 @@ def _directive_trigger(
             "이 달들을 이름 들어 시작하고, 탐색·준비와 지원 경로를 넓히는 달로 서술할 것. 강도는 "
             "[이벤트 후보]·[월별 요약]의 표현을 그대로 따르되 이 달들을 '유력한 달'이라고 부르지는 "
             "말 것. "
-            f"{NO_ABSENCE_CLAUSE}"
+            + (f"{_recommend_sentence(assignment, ganji_by_period)} " if recommend else "")
+            + NO_ABSENCE_CLAUSE
         )
     if not likely:
         parts = [
@@ -402,9 +414,11 @@ def _directive_trigger(
             "첫 문단은 '가능성 있는 달을 찾아보니 ○월…'처럼 이 달들을 이름 들어 시작하고, 답에서 "
             "각각 한 번씩 다룰 것. 제안·접수·면접과 조건 확인이 오가는 달로 서술하고, 강도는 "
             "[이벤트 후보]·[월별 요약]의 표현을 그대로 따르되 '가장 유력한 달·유력한 달'이라고 "
-            "부르지는 말 것. "
-            f"{NO_ABSENCE_CLAUSE}"
+            "부르지는 말 것."
         )
+        if recommend:
+            parts.append(_recommend_sentence(assignment, ganji_by_period))
+        parts.append(NO_ABSENCE_CLAUSE)
         return " ".join(parts)
     parts = [
         f"{ENTRY_SLOT_HEADER} 유력한 달('{event_ko}' 사건 신호가 매우 강한 달 · 괄호 안은 간지·"
@@ -446,8 +460,60 @@ def _directive_trigger(
                 "'가장 빠른 달'과 '조건이 좋은 달'로 나눠 함께 말할 것"
             )
         parts.append(line + ".")
+    if recommend:
+        parts.append(_recommend_sentence(assignment, ganji_by_period))
     parts.append(f"유력한 달이라도 성사를 단정하지 말 것. {NO_ABSENCE_CLAUSE}")
     return " ".join(parts)
+
+
+def recommended_periods(assignment: EntrySlotAssignment) -> list[str]:
+    """추천하는 달 — 유력한 달 가운데 조건 등급이 '순조'이고 검토월이 아닌 달(시점순)."""
+    return [
+        p for p in assignment.likely_periods
+        if assignment.conditions.get(p, "").startswith(COND_SMOOTH)
+        and NOTE_REVIEW not in assignment.conditions.get(p, "")
+    ]
+
+
+def better_condition_periods(assignment: EntrySlotAssignment, cap: int = 2) -> list[str]:
+    """조건이 나은 달 — 유력한 달은 아니지만 신호가 `ENTRY_RECOMMEND_MIN_SCORE` 이상이고 조건이
+    순조인 달, 신호가 강한 순(동점이면 이른 달)으로 `cap` 개까지."""
+    likely = set(assignment.likely_periods)
+    pool = [p for p in assignment.smooth_scores if p not in likely]
+    return sorted(pool, key=lambda p: (-assignment.smooth_scores[p], p))[:cap]
+
+
+def _recommend_sentence(
+    assignment: EntrySlotAssignment, ganji_by_period: dict[str, str] | None,
+) -> str:
+    """추천하는 달 문장(2027-01-01) — 가능성(신호의 세기)과 조건(순조)을 함께 본 엔진 확정값.
+
+    유력한 달의 기준(`ENTRY_LIKELY_MIN_SCORE`)과 조건 등급은 그대로 쓴다. 세 갈래:
+    ① 유력한 달 가운데 조건이 순조인 달이 있음 → 그 달이 추천하는 달.
+    ② 없지만 신호가 '가능성이 높습니다' 이상이면서 조건이 순조인 달이 있음 → '조건이 나은 달'로
+       들고, 신호가 가장 강한 달과 나눠 말하게 한다(그 달을 유력한 달이라고 부르지 않는다).
+    ③ 둘 다 없음 → '추천할 달이 없다'고 쓰게 하지 않고 가장 강한 달과 그 조건을 말하게 한다.
+    """
+    recs = recommended_periods(assignment)
+    if recs:
+        return (
+            f"추천하는 달(유력한 달 가운데 조건이 순조인 달): {_fmt(recs, ganji_by_period)}. "
+            "답은 유력한 달과 달마다의 조건을 말한 뒤 '그래서 추천하는 달은 ○월'로 맺을 것 — "
+            "추천은 가능성과 조건을 함께 본 결과이지 성사의 확정이 아니다."
+        )
+    better = better_condition_periods(assignment)
+    if better:
+        return (
+            "조건이 나은 달(신호는 더 약하지만 조건이 순조인 달): "
+            f"{_fmt(better, ganji_by_period)}. "
+            "답은 신호가 가장 강한 달과 그 조건을 먼저 말하고, 이어서 이 달을 '신호는 그보다 "
+            "약하지만 조건이 나은 달'로 나눠 말한 뒤 '조건까지 보면 ○월 쪽을 권한다'로 맺을 것 — "
+            "이 달을 '유력한 달'이라고 부르지 말고, 권고는 성사의 확정이 아니다."
+        )
+    return (
+        "조건이 순조로 판정된 달은 보이지 않는다 — '추천할 달이 없다'고 쓰지 말고, 신호가 가장 "
+        "강한 달과 그 조건(처우·강도에서 확인할 점)을 그대로 말하며 맺을 것."
+    )
 
 
 def entry_slot_directive(
@@ -456,6 +522,7 @@ def entry_slot_directive(
     event_ko: str,
     ganji_by_period: dict[str, str] | None = None,
     earliest_asked: bool = False,
+    recommend: bool = False,
 ) -> str:
     """두 칸 배정 지시문 — 모드별 문안(assignment.mode).
 
@@ -464,9 +531,12 @@ def entry_slot_directive(
         event_ko: 사건 한글 이름('취업·합격' 등).
         ganji_by_period: 기간 라벨 → 간지(있으면 병기).
         earliest_asked: '최대한 빨리' 질문이면 가장 이른 성사 달 후보를 성사 달로 못박는다.
+        recommend: 추천하는 달 문장(`_recommend_sentence`)을 붙인다 — trigger 모드의 세 갈래
+            모두에 붙고 direction 모드는 쓰지 않는다. 언제 될지·언제가 좋은지를 물은 턴과
+            리포트의 시기 섹션이 켠다.
     """
     fn = _directive_direction if assignment.mode == "direction" else _directive_trigger
     return fn(
         assignment, event_ko=event_ko, ganji_by_period=ganji_by_period,
-        earliest_asked=earliest_asked,
+        earliest_asked=earliest_asked, recommend=recommend,
     )

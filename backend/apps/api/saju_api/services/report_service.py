@@ -28,6 +28,17 @@ from saju_engines.addendum_gate_modifier import profile_career_key_map
 from saju_engines.ai_tell_audit import audit_ai_tells
 from saju_engines.amjang_ten_god import amjang_block
 from saju_engines.answer_label_audit import rewrite_rank_labels, rewrite_raw_period_labels
+from saju_engines.asked_side import (
+    BURDEN_EVENT_KEYS,
+    NEG,
+    POS,
+    SIDE_OVERALL,
+    composition_line,
+    recommend_line,
+    select_by_side,
+    side_composition,
+    side_with_nuance,
+)
 from saju_engines.candidate_semantics import candidate_semantics
 from saju_engines.career_field import build_career_field_facts, render_career_field_lines
 from saju_engines.chart_interpretation import (
@@ -1334,7 +1345,10 @@ class _ReportData:
         self._spec = spec  # 연도 스펙트럼 창 계산용(예측 연도 폭).
         chart_birth = birth.model_copy(update={"reference_date": today})
         self._chart_birth = chart_birth  # 월운 10년 온디맨드 생성용(간지 달력표)
-        self.result: ManseV2Result = calculate(chart_birth)
+        # `calculate` 는 캐시된 객체를 돌려준다 — 아래에서 월운 목록을 바꾸므로 복사본에 싣는다
+        # (2027-01-01 교정: 종전에는 캐시된 결과의 월운이 예측 창 전체로 늘어나, 같은 명식의 이후
+        # 채팅 입력에 그 해의 달 후보가 섞였다).
+        self.result: ManseV2Result = calculate(chart_birth).model_copy(deep=True)
         # 월운 다년 주입 — calculate()는 기준일 근방 12개월만 채운다. 예측 창(현재~+5년)의 각 해
         # 월운을 생성해 월 단위 후보·12개월 전체 표가 다년에 걸쳐 나오도록 한다(종전: 1년치만 존재해
         # '특정 달 반복'·다년 디테일 부재 — 2026-06-23 사용자 지적). 빈 결과는 무시(graceful).
@@ -1573,6 +1587,8 @@ class _ReportData:
         # CDS 리포트 배선(2026-08-21) — 도메인별 기간 내 상대 순위(rank, 동점, 모집단).
         # domain_candidates가 pool 산출 시 채운다. 절대 강도와 분리된 표기 전용.
         self._domain_rank: dict[str, dict[str, tuple[int, bool, int]]] = {}
+        # 도메인별 기간 대표 전체(순위순) — 기간 구성·추천 시기 줄의 모집단(2027-01-01).
+        self._domain_pool: dict[str, list[EventCandidate]] = {}
         # 결실 뉘앙스·상담 결론 산출용 용희기구한 맵(채팅과 동일 원천).
         self.fav_map: dict[str, str] = favorability_map(self.result)
         # 기간 라벨 → 간지(뉘앙스 판정·상담 결론용 캐시).
@@ -1714,7 +1730,8 @@ class _ReportData:
         self.partner_label: str = "상대"
         if partner_birth is not None:
             partner_chart = partner_birth.model_copy(update={"reference_date": today})
-            partner_result = calculate(partner_chart)
+            # 본인 결과와 같은 이유로 복사본을 쓴다(아래에서 상대 월운 목록을 바꾼다).
+            partner_result = calculate(partner_chart).model_copy(deep=True)
             self.partner_result = partner_result
             self.partner_summary = build_birth_summary(partner_result)
             self.partner_prefix_lines = serialize_chart_prefix(
@@ -2522,7 +2539,10 @@ class _ReportData:
 
         전 섹션이 같은 전역 top-8을 공유해 한두 강신호가 모든 섹션에 반복되는 문제(2026-06-16
         사용자 확정)를 막는다. self.scored(필터 전 전체)에서 도메인·기간으로 좁히고, 같은 시점은
-        최고 점수 1건으로 병합한다. 좋은 운에 편중되지 않도록 주의(흉)운을 최대 2건까지 보장한다.
+        최고 점수 1건으로 병합한다. 길·흉 배분(2027-01-01): 결과의 유불리로 먼저 나누고 기간
+        대표 전체의 구성 비율대로 칸을 나눠 각 쪽 안에서 가능성 순으로 고른다
+        (`asked_side.select_by_side`). `SAJU_ASKED_SIDE_ENABLED=false` 면 종전 규칙(주의운 최대
+        2건 보장)이다.
         """
         scoped = sorted(
             (
@@ -2548,6 +2568,17 @@ class _ReportData:
             for c in pool
         }
         salience = _CANDIDATE_RANK_KEY
+        # 구성·배분의 모집단은 기간 대표 전체다(위 pool 은 n 에 따라 잘린 상위 시점).
+        _all_reps, _ = _period_representatives(scoped, max(len(scoped), 1), salience)
+        self._domain_pool[domain] = sorted(_all_reps, key=salience)
+        if period_v2_config.ASKED_SIDE_ENABLED:
+            # 묻는 쪽 가르기(2027-01-01) — 결과의 유불리로 먼저 나누고 각 쪽 안에서 가능성 순.
+            # 칸은 기간 대표 전체의 구성 비율대로 나눈다(종전 '주의운 최대 2건'은 불리한 시기가
+            # 더 많은 기간에도 둘만 실었다). 표시 순서는 종전대로 시점순.
+            picked_side = select_by_side(
+                self._domain_pool[domain], SIDE_OVERALL, n, self.side_of,
+            )
+            return sorted(picked_side, key=lambda c: c.period)
         cautions = sorted(
             (c for c in pool if str(c.polarity) == EventPolarity.NEGATIVE_OR_FORCED),
             key=salience,
@@ -2559,6 +2590,62 @@ class _ReportData:
         reserve = min(2, len(cautions))
         picked = others[: max(0, n - reserve)] + cautions[:reserve]
         return sorted(picked, key=lambda c: c.period)
+
+    def entry_month_candidates(self) -> list[EventCandidate]:
+        """예측 창의 진입(취업·이직) 월 후보 전부 — 진입 시기 두 칸 배정의 입력.
+
+        섹션에 실리는 기간 대표가 아니라 점수 하한(`SCORE_FLOOR`)을 넘는 월 후보 전체다. 배정이
+        선별 순서에 좌우되지 않게 한다(채팅의 `entry_window_candidates` 와 같은 모집단 원칙).
+        """
+        return [
+            c for c in self.scored
+            if str(c.event_key) in _ENTRY_EVENT_KEYS
+            and len(c.period) == 7
+            and self._yr_lo <= c.period[:4] <= self._yr_hi
+            and c.score >= SCORE_FLOOR
+        ]
+
+    def side_of(self, c: EventCandidate) -> str:
+        """후보의 쪽(유리·불리·섞임) — 유불리 값에 그 기간 간지 역할 뉘앙스를 겹쳐 본다.
+
+        채팅과 같은 판정(`asked_side.side_with_nuance`)이다. 천간 흉신으로 '계약·결실 불리'
+        표지가 붙는 달을 '결과가 유리한 달'로 세지 않는다.
+        """
+        cat, _note, _review = candidate_semantics(
+            c, self._ganji_by_label.get(str(c.period), ""), self.fav_map
+        )
+        return side_with_nuance(c, cat)
+
+    def side_lines(self, domain: str, *, recommend: bool = False) -> list[str]:
+        """[기간 구성]·[추천 시기] 줄 — 섹션 도메인의 기간 대표 전체로 센다(2027-01-01).
+
+        채팅과 같은 공용 함수(`asked_side`)를 쓴다. 후보 줄에 실린 시기(상위 N개)가 아니라 그
+        도메인의 기간 대표 전체로 세므로, 섹션에 실리지 않은 달도 구성에는 들어간다. 시기가
+        하나뿐이면 구성을 말할 것이 없어 빈 목록이다. 서술 전용(점수·선별·판정 불변).
+
+        Args:
+            domain: 섹션 도메인.
+            recommend: 추천 시기 줄(가능성이 높고 결과도 유리한 시기)을 함께 싣는가 — 시기를
+                고르는 섹션(주목할 달)에만. 부담 사건만 있는 도메인(건강)에는 싣지 않는다.
+        """
+        if not period_v2_config.ASKED_SIDE_ENABLED:
+            return []
+        if domain not in self._domain_pool:
+            self.domain_candidates(domain)
+        pool = self._domain_pool.get(domain, [])
+        comp = side_composition(pool, self.side_of)
+        if comp is None:
+            return []
+        burden = bool(pool) and all(str(c.event_key) in BURDEN_EVENT_KEYS for c in pool)
+        out = [composition_line(comp, burden=burden)]
+        if recommend and not burden:
+            rec = recommend_line(
+                [c for c in pool if str(c.event_key) not in BURDEN_EVENT_KEYS],
+                self._ganji_by_label, self.side_of,
+            )
+            if rec:
+                out.append(rec)
+        return out
 
     def month_overview_block(
         self, domain: str | None = None, *, notable_only: bool = False
@@ -5054,7 +5141,24 @@ def _policy_evidence(
         )
     clusters = _section_period_clusters(present)
     limit = _MODE_PERIOD_LIMIT.get(policy.mode)
-    shown = clusters if limit is None else clusters[:limit]
+    if limit is None:
+        shown = clusters
+    elif period_v2_config.ASKED_SIDE_ENABLED:
+        # 핵심 N개는 순위 상위 시점이다(2027-01-01 교정) — 클러스터가 시점순이라 종전에는 가장
+        # 이른 N개가 '핵심'으로 실렸다. 대표의 순위 키로 고르고 표시는 시점순 그대로 둔다.
+        # 유리·불리가 함께 있으면 구성 비율대로 나눠 각 쪽 안에서 순위 상위를 싣는다(채팅과 같은
+        # 공용 함수) — 한쪽만 있는 view(주의 관점 등)는 그 쪽의 순위 상위 N개다.
+        _by_rep = {
+            id(cl.representatives[0]): cl for cl in clusters if cl.representatives
+        }
+        _reps = sorted(
+            (cl.representatives[0] for cl in clusters if cl.representatives),
+            key=_CANDIDATE_RANK_KEY,
+        )
+        _top = [_by_rep[id(c)] for c in select_by_side(_reps, SIDE_OVERALL, limit, data.side_of)]
+        shown = tuple(sorted(_top, key=lambda cl: cl.period))
+    else:
+        shown = clusters[:limit]
     support = _dedupe_candidates(
         [c for cl in shown for c in cl.representatives]
         + [c for cl in shown for c in cl.companions]
@@ -5088,6 +5192,12 @@ def _policy_evidence(
         # CDS 리포트 배선(2026-08-21) — 시점별 상대 순위·결실 뉘앙스·검토월 병기
         # (채팅 패리티, 표기 전용). rank 기준 pool은 도메인 기간 대표 집합.
         _cds_domain = _SECTION_DOMAIN.get(section_id, "")
+        # 기간 구성·추천 시기(2027-01-01) — 시기를 고르는 섹션(전체 목록)에 싣는다. 진입 시기
+        # 두 칸이 붙는 섹션은 추천 문장을 두 칸 지시문이 맡는다.
+        if policy.mode == MODE_TIMING and _cds_domain:
+            lines += data.side_lines(
+                _cds_domain, recommend=section_id not in _ENTRY_WINDOW_SECTIONS,
+            )
         if _cds_domain and _cds_domain not in data._domain_rank:
             data.domain_candidates(_cds_domain)  # rank map 채움(선별 결과는 미사용)
         _rank_map = data._domain_rank.get(_cds_domain, {})
@@ -5116,6 +5226,16 @@ def _policy_evidence(
                     line += f" · {_marker}"
                 if _rev:
                     line += " · 검토월(공망 충발 — 조사·조건 확인까지)"
+                if period_v2_config.ASKED_SIDE_ENABLED:
+                    # 결과 유불리(2027-01-01) — 채팅 후보 줄의 '결과 유불리'와 같은 밴드.
+                    # 간지 역할 표지(⚠계약·결실 불리 등)와 맞서는 달은 '섞임'으로 적는다.
+                    _side0 = data.side_of(_rep0)
+                    if _side0 == POS:
+                        line += " · 결과 유리"
+                    elif _side0 == NEG:
+                        line += " · 결과 불리(주의)"
+                    else:
+                        line += " · 유불리 섞임"
             if cl.companions:
                 cos = ", ".join(
                     dict.fromkeys(candidate_brief(c) for c in cl.companions)
@@ -5736,9 +5856,20 @@ def build_section_context(
             lines += ["", *data.entry_channel_block(), ENTRY_WINDOW_DIRECTIVE]
             # 두 칸 엔진 배정(2026-10-24, 채팅과 동일 모듈) — 국면 후보 달을 성사 달로 세우지 않게
             # 한다.
-            _slot_assignment = assign_entry_slots(data.domain_candidates("career"))
+            # 배정의 입력은 섹션에 실리는 기간 대표(6건)가 아니라 예측 창의 진입 월 후보 전부다
+            # (2027-01-01 교정 — 채팅은 2026-11-20 에 같은 교정을 했다). 기간 대표는 대개 계약·
+            # 문서라, 종전에는 취업·이직 신호가 강한 달이 있어도 배정이 서지 않았다.
+            _slot_assignment = assign_entry_slots(
+                data.entry_month_candidates()
+                if period_v2_config.ASKED_SIDE_ENABLED
+                else data.domain_candidates("career")
+            )
             if _slot_assignment is not None:
-                lines.append(entry_slot_directive(_slot_assignment, event_ko="취업·이직"))
+                lines.append(entry_slot_directive(
+                    _slot_assignment, event_ko="취업·이직",
+                    # 추천하는 달(2027-01-01) — 유력한 달과 조건을 함께 본 엔진 확정값으로 맺는다.
+                    recommend=period_v2_config.ASKED_SIDE_ENABLED,
+                ))
             # 재직 기간 가능성(2026-11-18) — 입사·이직 후보 기간의 세운에 용신 군 글자가 오는 해만.
             # 후보가 없으면 이 리포트가 다루는 해(향후 창)를 본다.
             _tenure_periods = sorted({
@@ -5787,8 +5918,13 @@ def build_section_context(
                 lines.append(f"[서술 형식: {policy.narrative_mode}]")
         # 후보 상세 — 도메인 스코프면 자기 도메인 후보(길·흉 포함), 아니면 전역 top 후보.
         elif section_domain is not None:
+            _dom_cands = data.domain_candidates(section_domain)
+            # 기간 구성(2027-01-01) — 후보 목록을 읽기 전에 그 도메인 기간 전체의 유불리 구성을.
+            _dom_side = data.side_lines(section_domain) if _dom_cands else []
+            if _dom_side:
+                lines += ["", *_dom_side]
             lines += data.luck_block(
-                data.domain_candidates(section_domain), domain=section_domain,
+                _dom_cands, domain=section_domain,
                 love_notes=sid not in _NO_LOVE_NOTE_SECTIONS,
                 career_lecture=False,  # 도메인 섹션은 말미 lecture_block(직업·재물·관계)이 담당
             )
