@@ -274,6 +274,14 @@ STRUCTURE_LEG_POSITION_NOTE_ENABLED: bool = (
     os.environ.get("SAJU_STRUCTURE_LEG_POSITION_NOTE_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 원국 천간의 뿌리 표기(2026-12-31 — doc/v2_2/EXTERNAL_TEXT_GAP_STUDY_NOTES_79_83_20261231.md) —
+# 연간·월간·시간이 지지 지장간에 같은 오행을 두는지(깊은 뿌리 / 얕은 뿌리 / 없음)와 그 뿌리의
+# 충·공망을 명식 머리말에 한 줄로 싣고 읽는 법을 붙인다. 기준은 일간 통근과 같다(지장간 전체·같은
+# 오행). 서술 전용(점수·용신·격국·사건 후보 불변), 기본 ON. 'false'면 두 줄이 붙지 않는다.
+STEM_ROOT_NOTE_ENABLED: bool = (
+    os.environ.get("SAJU_STEM_ROOT_NOTE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 결혼 결정 안정 창(2026-12-29 결혼운 강의 대조 — doc/v2_2/EXTERNAL_TEXT_GAP_MARRIAGE_DECISION.md,
 # 데굴님 결정: 대운 충은 배경으로만·권고는 세운 충 해에만) — 운 지지가 일지(배우자 자리)를 충하는
 # 세운 해와 대운 기간을 엔진이 계산해 결혼 결정·결혼 시기 질문(미혼·연인 맥락)에 싣는다. 세운 충
@@ -672,6 +680,7 @@ def active_versions() -> dict[str, str | bool]:
         "luck_layer_stem_control_block_enabled": LUCK_LAYER_STEM_CONTROL_BLOCK_ENABLED,
         "relation_gap_mark_enabled": RELATION_GAP_MARK_ENABLED,
         "structure_leg_position_note_enabled": STRUCTURE_LEG_POSITION_NOTE_ENABLED,
+        "stem_root_note_enabled": STEM_ROOT_NOTE_ENABLED,
         "marriage_decision_window_enabled": MARRIAGE_DECISION_WINDOW_ENABLED,
         "water_dike_layer_enabled": WATER_DIKE_LAYER_ENABLED,
         "execution_flow_layer_enabled": EXECUTION_FLOW_LAYER_ENABLED,

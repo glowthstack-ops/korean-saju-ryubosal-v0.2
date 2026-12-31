@@ -55,6 +55,7 @@ from saju_shared_types.twelve_sinsal import TWELVE_SINSAL_POSITIONAL
 from . import period_v2_config
 from .clash_relief import natal_clash_relief_by_name
 from .dohwa import analyze_luck_dohwa
+from .stem_root import stem_root_lines
 from .ten_god_element import PAIR_PHRASE_RELATIONS, relation_pair_phrase
 from .void_reading import void_slot_readings
 
@@ -893,6 +894,7 @@ def build_chart_interpretation(result: ManseV2Result) -> ChartInterpretation | N
     return ChartInterpretation(
         pillar_details=details,
         natal_relations=natal_relations,
+        stem_root_lines=stem_root_lines(pillars),
         hap_modes=natal_hap_mode_lines(result),
         ilju_text=_serialize_ilju(ilju_entry) if ilju_entry else "",
         excerpts=excerpts,
