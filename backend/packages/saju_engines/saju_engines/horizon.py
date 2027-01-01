@@ -107,11 +107,16 @@ def year_when_span_years(intent: IntentJson) -> int:
     return YEAR_WHEN_SPAN_YEARS
 
 
-#: 달 두 칸(진입 시기)을 싣지 않는 연 단위·구조 지평 — 지평 지시가 "달별 흐름은 풀지 말 것"·"월별
-#: 나열은 하지 말고"라고 적는 종류다. 호출부(chat)는 이 종류에서 두 칸 지시를 따로 붙이지도
-#: 않는다(2027-01-01 후속 — 종전에는 지평이 두 칸을 끈 경우를 '지평이 안 붙였다'로 읽고 다시
-#: 붙여 달을 들라는 지시와 달을 풀지 말라는 지시가 같은 입력에 실렸다).
-YEAR_UNIT_KINDS: frozenset[str] = frozenset({"natal_trait", "year_when"})
+#: 진입 시기 두 칸을 싣지 않는 지평 종류 — 지평 지시가 첫 문단의 틀을 따로 정하는 종류다
+#: (구조 결정형 "원국 기준 적합성을 먼저"·구조 질문 "달별 흐름은 풀지 말 것"·택일 "추천일을 먼저"·
+#: 몇 년도 "월별 나열은 하지 말고"). `resolve_horizon` 이 이 종류에는 `entry_window` 를 켜지 않고,
+#: 호출부(chat `_entry_window_directive_needed`)도 두 칸 지시를 따로 붙이지 않는다. 종전에는
+#: 호출부가 지평이 두 칸을 끈 경우를 '지평이 안 붙였다'로 읽고 다시 붙여, "첫 문단은 '유력한 달을
+#: 찾아보니 ○월…'로 시작"과 지평의 첫 문단 지시가 같은 입력에 실렸다(2027-01-01 후속: 구조 질문·
+#: 몇 년도 / 후속 2: 택일·구조 결정형).
+ENTRY_WINDOW_OFF_KINDS: frozenset[str] = frozenset(
+    {"structural", "natal_trait", "date_window", "year_when"}
+)
 
 
 def resolve_horizon(question: str, intent: IntentJson) -> HorizonPolicy | None:
@@ -124,8 +129,7 @@ def resolve_horizon(question: str, intent: IntentJson) -> HorizonPolicy | None:
     policy = _resolve_horizon_kind(question, intent)
     if (
         policy is not None
-        # 연 단위·구조 질문엔 달 두 칸 없음
-        and policy.kind not in ("structural", "natal_trait", "date_window", "year_when")
+        and policy.kind not in ENTRY_WINDOW_OFF_KINDS
         and intent.event_key in _ENTRY_EVENT_KEYS
     ):
         return replace(policy, entry_window=True)

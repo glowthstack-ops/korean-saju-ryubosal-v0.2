@@ -92,6 +92,7 @@ from .asked_side import (
     SIDE_NONE,
     SIDE_OVERALL,
     SIDE_RANK_HEADER,
+    SIDE_RANK_HEADER_YEAR,
     SIDE_UNFAVORABLE,
     AskedSide,
     SideOf,
@@ -978,6 +979,64 @@ TIMELINE_OPTIONAL_RANK_HEADER = (
     "말고, 시기를 한 문장으로 가리킬 때만 이 가운데서 고를 것(고른 달의 우세 사건·유불리는 "
     "그대로 밝힐 것)]"
 )
+#: 종합 블록 머리의 연 단위 꼴(2027-01-01 후속 2) — 표의 줄이 해(세운)일 때 쓴다. "몇 년도에
+#: 이직하게 될까?"의 줄은 '1위 2027 丁未'인데 머리말은 '유력 달 종합 … 각 달을 서술할 때'였다.
+#: 월 단위 머리말 문구는 그대로다.
+SINGLE_PERIOD_SUMMARY_HEADER_YEAR = (
+    "[질문 해 종합 — 창에 해가 하나라 순위 없음. 아래 우세 사건·유불리·주의를 그대로 함께 "
+    "밝히되, '가장 유력한 해'·'1위' 같은 비교 표현은 쓰지 말 것(이 해의 절대 강도 표현만 따를 것)]"
+)
+TIMELINE_OPTIONAL_RANK_HEADER_YEAR = (
+    "[유력 해 종합 — 시기 참고 자료. 이 턴은 해별 흐름을 풀지 않는다: 아래 해를 차례로 서술하지 "
+    "말고, 시기를 한 문장으로 가리킬 때만 이 가운데서 고를 것(고른 해의 우세 사건·유불리는 "
+    "그대로 밝힐 것)]"
+)
+OVERVIEW_RANK_HEADER = (
+    "[유력 달 종합 — 이 순위는 '시기 짚기' 참고 자료다. 총운·조망 답변의 "
+    "서술 골격은 [이벤트 후보] 목록이며 이 달 순위가 서술 비중 기준이 "
+    "아니다. 아래 달을 서술할 때는 우세 사건·유불리·주의를 그대로 함께 "
+    "밝힐 것]"
+)
+OVERVIEW_RANK_HEADER_YEAR = (
+    "[유력 해 종합 — 이 순위는 '시기 짚기' 참고 자료다. 총운·조망 답변의 "
+    "서술 골격은 [이벤트 후보] 목록이며 이 해 순위가 서술 비중 기준이 "
+    "아니다. 아래 해를 서술할 때는 우세 사건·유불리·주의를 그대로 함께 "
+    "밝힐 것]"
+)
+DUTY_RANK_HEADER = (
+    "[유력 달 종합 — 엔진 확정 골자. 각 달을 서술할 때 아래의 우세 "
+    "사건·유불리·주의를 반드시 그대로 함께 밝힐 것(누락 금지)]"
+)
+DUTY_RANK_HEADER_YEAR = (
+    "[유력 해 종합 — 엔진 확정 골자. 각 해를 서술할 때 아래의 우세 "
+    "사건·유불리·주의를 반드시 그대로 함께 밝힐 것(누락 금지)]"
+)
+
+
+def rank_summary_header(
+    *, yearly: bool, single: bool, overview: bool, no_duty: bool, side_asked: bool,
+) -> str:
+    """종합 블록(유력 달·해 종합)의 머리말을 고른다 — 턴의 틀과 표의 단위(달·해)에 맞춘다.
+
+    틀의 우선순위는 종전과 같다: 단일 시기 창 > 총운·조망 > 달 서술 의무 없는 턴 > 유리·불리
+    한쪽을 물은 턴 > 기본(누락 금지). 단위만 더해졌다 — 표의 줄이 해(세운)면 '해' 꼴을 쓴다.
+
+    Args:
+        yearly: 표의 줄이 연 단위인가.
+        single: 창에 시기가 하나뿐인가(순위 어휘 없음).
+        overview: 총운·조망 모드인가.
+        no_duty: 달 서술 의무를 싣지 않는 턴인가(고르기 틀·이어 묻는 턴·구조 질문).
+        side_asked: 유리·불리 한쪽을 물은 턴인가.
+    """
+    if single:
+        return SINGLE_PERIOD_SUMMARY_HEADER_YEAR if yearly else SINGLE_PERIOD_SUMMARY_HEADER
+    if overview:
+        return OVERVIEW_RANK_HEADER_YEAR if yearly else OVERVIEW_RANK_HEADER
+    if no_duty:
+        return TIMELINE_OPTIONAL_RANK_HEADER_YEAR if yearly else TIMELINE_OPTIONAL_RANK_HEADER
+    if side_asked:
+        return SIDE_RANK_HEADER_YEAR if yearly else SIDE_RANK_HEADER
+    return DUTY_RANK_HEADER_YEAR if yearly else DUTY_RANK_HEADER
 
 
 #: 질문 사건을 '동반 신호로만' 격하하지 않는 점수 하한 — tone_for_score '가능성이 높습니다'(70).
@@ -4268,6 +4327,8 @@ def serialize_llm_input(payload: LlmInput) -> str:
         _unit = "해" if _is_yearly else "달"
         _n = "는" if _is_yearly else "은"  # 주격/보조사
         _l = "를" if _is_yearly else "을"  # 목적격
+        # 결실이 불리한 시기의 이름 — 달은 '검토월', 해는 '검토 시기'(표 읽는 법과 같은 낱말).
+        _review = "검토 시기" if _is_yearly else "검토월"
         if _is_mixed:
             lines.append(
                 f"[운 흐름 요약 — 앞 {_n_months}개월은 월 단위, 이후 {_n_years}개년은 "
@@ -4425,24 +4486,15 @@ def serialize_llm_input(payload: LlmInput) -> str:
             )
             # 총운 조망에선 이벤트 후보가 서술 골격 — 유력 달 순위가 조망 지침을
             # 눌러 직업 등 특정 영역 쏠림을 만들던 지시문 충돌 해소(2026-07-14 5차).
-            if _single_period:
-                lines.append(SINGLE_PERIOD_SUMMARY_HEADER)
-            else:
-                lines.append(
-                    "[유력 달 종합 — 이 순위는 '시기 짚기' 참고 자료다. 총운·조망 답변의 "
-                    "서술 골격은 [이벤트 후보] 목록이며 이 달 순위가 서술 비중 기준이 "
-                    "아니다. 아래 달을 서술할 때는 우세 사건·유불리·주의를 그대로 함께 "
-                    "밝힐 것]"
-                    if payload.overview_mode
-                    else TIMELINE_OPTIONAL_RANK_HEADER
-                    if _no_duty
-                    # 유리·불리 한쪽을 물은 턴 — 달 강도 순위의 '누락 금지'가 묻지 않은 쪽의 달을
-                    # 골자로 끌어올린다(2027-01-01).
-                    else SIDE_RANK_HEADER
-                    if payload.asked_side in (SIDE_FAVORABLE, SIDE_UNFAVORABLE)
-                    else "[유력 달 종합 — 엔진 확정 골자. 각 달을 서술할 때 아래의 우세 "
-                    "사건·유불리·주의를 반드시 그대로 함께 밝힐 것(누락 금지)]"
-                )
+            # 머리말은 턴의 틀과 표의 단위(달·해)에 맞춘다 — 유리·불리 한쪽을 물은 턴은 달 강도
+            # 순위의 '누락 금지'가 묻지 않은 쪽의 달을 골자로 끌어올린다(2027-01-01).
+            lines.append(rank_summary_header(
+                yearly=_is_yearly,
+                single=_single_period,
+                overview=payload.overview_mode,
+                no_duty=_no_duty,
+                side_asked=payload.asked_side in (SIDE_FAVORABLE, SIDE_UNFAVORABLE),
+            ))
             for mr in ranked_rows:
                 events = mr.top_event_ko.split(" > ")
                 dominant = events[0] if events else ""
@@ -4464,13 +4516,14 @@ def serialize_llm_input(payload: LlmInput) -> str:
                     )
                     if _asked_score is not None and _asked_score >= ASKED_EVENT_STRONG_MIN:
                         bits.append(
-                            f"※ 이 달의 최상위 신호는 '{dominant}'이고 질문하신 '{asked_ko}'도 "
-                            f"강한 후보({tone_for_score(_asked_score)})로 함께 있다 — 둘을 함께 "
-                            f"서술하고 '{asked_ko}'을(를) 동반 신호로 격하하지 말 것"
+                            f"※ 이 {_unit}의 최상위 신호는 '{dominant}'이고 질문하신 "
+                            f"'{asked_ko}'도 강한 후보({tone_for_score(_asked_score)})로 함께 "
+                            f"있다 — 둘을 함께 서술하고 '{asked_ko}'을(를) 동반 신호로 "
+                            "격하하지 말 것"
                         )
                     else:
                         bits.append(
-                            f"※ 이 달의 주된 신호는 '{dominant}' — "
+                            f"※ 이 {_unit}의 주된 신호는 '{dominant}' — "
                             f"질문하신 '{asked_ko}'은(는) 동반 신호로만 서술할 것"
                         )
                 if mr.branch_ko:
@@ -4493,12 +4546,12 @@ def serialize_llm_input(payload: LlmInput) -> str:
                     # '검토월' 단정도 우호 단정도 하지 않는다(지병 완화 취지).
                     line += (
                         " — 천간이 흉신이라 결실·실속은 주의하되, 흉신 글자가 합으로 묶여 부담이 "
-                        "완화된 달(검토월 단정·우호 단정 모두 금지, 완화된 부담으로 서술)"
+                        f"완화된 {_unit}({_review} 단정·우호 단정 모두 금지, 완화된 부담으로 서술)"
                     )
                 elif "계약·결실 불리" in roles_txt:
                     line += (
-                        " — 발생 신호는 강하나 결실·실속이 불리한 '검토월' 성격"
-                        "(이 달을 우호적으로만 서술 금지)"
+                        f" — 발생 신호는 강하나 결실·실속이 불리한 '{_review}' 성격"
+                        f"(이 {_unit}{_l} 우호적으로만 서술 금지)"
                     )
                 elif "통관 순화" in roles_txt:
                     line += (
@@ -4508,7 +4561,7 @@ def serialize_llm_input(payload: LlmInput) -> str:
                 elif "누설" in roles_txt:
                     line += (
                         " — 천간은 길신이나 지지로 누설·피극되어 실속이 약화 — "
-                        "'좋은 달'로 단정하지 말 것"
+                        f"'좋은 {_unit}'로 단정하지 말 것"
                     )
                 lines.append(line)
             # 기반 최고 달 재지목(2026-09-18 데굴님 지시) — 월별 요약 머리의 같은 값을 결론

@@ -150,7 +150,7 @@ from saju_engines.graph_retrieval import structure_facts, timeline_year_of
 from saju_engines.hidden_latent_activation import hidden_latent_block
 from saju_engines.horizon import (
     ENTRY_WINDOW_DIRECTIVE,
-    YEAR_UNIT_KINDS,
+    ENTRY_WINDOW_OFF_KINDS,
     horizon_directive,
     month_add,
     resolve_horizon,
@@ -1013,6 +1013,33 @@ _DATE_PURPOSE_ALIAS: dict[EventKey, tuple[EventKey, str, str]] = {
     EventKey.JOB_GAIN: (EventKey.CONTRACT_DOCUMENT, "career", "취업 서류 제출"),
     EventKey.CAREER_CHANGE: (EventKey.CONTRACT_DOCUMENT, "career", "이직 서류 제출"),
 }
+#: 서류를 내는 말 — 이 낱말이 있으면 별칭의 기본 라벨('○○ 서류 제출')을 그대로 쓴다.
+_DATE_DOCUMENT_ACT_RE = re.compile(r"이력서|지원서|원서|접수|제출|지원")
+
+
+def _date_purpose_label(event_key: EventKey | None, default: str, question: str) -> str:
+    """[택일 결과] 머리 라벨을 질문이 가리키는 행위에 맞춘다(2027-01-01 후속 2).
+
+    취업·이직의 날 고르기는 모두 '계약·문서' 프로필을 빌리지만(`_DATE_PURPOSE_ALIAS`), 라벨이
+    '취업 서류 제출' 하나뿐이라 '면접 보기 좋은 날'·'입사 날짜'·'이직하기 좋은 날'의 답도 서류
+    제출 이야기로 흐른다. 라벨만 바꾼다 — 프로필·점수·추천일은 그대로다.
+
+    Args:
+        event_key: 질문 사건 키.
+        default: 별칭의 기본 라벨.
+        question: 사용자 질문(없으면 기본 라벨).
+    """
+    if not question or _DATE_DOCUMENT_ACT_RE.search(question):
+        return default
+    if "면접" in question:
+        return "면접"
+    if event_key is EventKey.JOB_GAIN and re.search(r"입사|출근", question):
+        return "입사일"
+    if event_key is EventKey.CAREER_CHANGE:
+        return "이직 일정"
+    return default
+
+
 _WEEKDAY_KO = ["월", "화", "수", "목", "금", "토", "일"]
 # 과거 회고 신호 — 있으면 미래지향 앵커링(default_period)을 적용하지 않는다.
 # 과거형 어미('쉬었던/언제였을까' 등) 포함 — 미감지 시 과거 질문이 미래 창으로
@@ -2804,11 +2831,12 @@ def _date_scan_window(intent: IntentJson, today: date) -> tuple[date, date, bool
 
 
 def _date_selection_block(
-    birth: BirthInput, intent, today: date, yongsin: str | None
+    birth: BirthInput, intent, today: date, yongsin: str | None, question: str = "",
 ) -> DateSelectionBlock | None:
     """택일 라우트(P3): 질문 기간의 일운 합성을 만들어 E10 랭킹을 표로 제공.
 
     표가 있으면 LLM의 '날짜 정보 없음' 회피 답변을 지시로 차단한다(v1 원칙).
+    `question` 은 머리 라벨을 행위에 맞출 때만 쓴다(`_date_purpose_label`).
     """
     tr = intent.time_range
     req_start, scan_end, truncated = _date_scan_window(intent, today)
@@ -2820,6 +2848,7 @@ def _date_selection_block(
     purpose_label: str | None = None
     if intent.event_key in _DATE_PURPOSE_ALIAS:
         purpose, purpose_domain, purpose_label = _DATE_PURPOSE_ALIAS[intent.event_key]
+        purpose_label = _date_purpose_label(intent.event_key, purpose_label, question)
     else:
         purpose = (
             intent.event_key if intent.event_key in _DATE_PURPOSES else EventKey.RELOCATION
@@ -6929,16 +6958,20 @@ def _entry_window_directive_needed(
     """두 칸 지시를 지평 경로와 별도로 붙여야 하는가 — 진입 사건·미래·비구조이면서 지평 지시에
     이미 포함되지 않았을 때(시점 명시 질문 '이번 11월에 취업' 포함, 2026-10-22 실답).
 
-    연 단위·구조 지평(`YEAR_UNIT_KINDS` — "몇 년도에 이직하게 될까?"·"이직할수록 연봉이 오르는
-    사주야?")은 지평이 일부러 두 칸을 끈 것이라 여기서도 붙이지 않는다(2027-01-01 후속). 종전에는
-    지평 지시의 "달별 흐름은 풀지 말 것"과 두 칸 배정의 "유력한 달은 하나도 빠뜨리지 말고"가 같은
-    입력에 실렸다.
+    지평이 일부러 두 칸을 끈 종류(`ENTRY_WINDOW_OFF_KINDS` — 구조 결정형 "퇴사하고 이직해도
+    될까?"·구조 질문 "이직할수록 연봉이 오르는 사주야?"·택일 "이력서 넣기 좋은 날 알려줘"·몇 년도
+    "몇 년도에 이직하게 될까?")에서는 여기서도 붙이지 않는다. 종전에는 지평의 첫 문단 지시
+    ("추천일을 먼저"·"원국 기준 적합성을 먼저"·"달별 흐름은 풀지 말 것")와 두 칸 배정의 "첫 문단은
+    '유력한 달을 찾아보니 ○월…'로 시작·유력한 달은 하나도 빠뜨리지 말고"가 같은 입력에 실렸다
+    (2027-01-01 후속·후속 2).
     """
     if intent.event_key not in _ENTRY_CHANNEL_KEYS or is_retro or is_structural:
         return False
-    if horizon is not None and getattr(horizon, "kind", "") in YEAR_UNIT_KINDS:
+    if horizon is None:
+        return True
+    if getattr(horizon, "kind", "") in ENTRY_WINDOW_OFF_KINDS:
         return False
-    return not (horizon is not None and getattr(horizon, "entry_window", False))
+    return not getattr(horizon, "entry_window", False)
 
 
 #: 두 칸 지시 예외(2026-10-23) — 창 안의 진입 후보가 모두 약하거나 검토월이면 성사 달로 세우지
@@ -8900,9 +8933,9 @@ def chat(
             if len(_group) >= 2:
                 date_block = _relocation_group_block(
                     _group, intent, today, members_truncated=_group_truncated,
-                ) or _date_selection_block(birth, intent, today, yongsin)
+                ) or _date_selection_block(birth, intent, today, yongsin, question)
             else:
-                date_block = _date_selection_block(birth, intent, today, yongsin)
+                date_block = _date_selection_block(birth, intent, today, yongsin, question)
         except Exception:  # 택일 실패는 일반 풀이로 폴백(차단 금지)
             date_block = None
 
