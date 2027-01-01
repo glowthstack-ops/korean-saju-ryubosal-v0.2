@@ -462,6 +462,23 @@ PARTIAL_MAP_ADOPT_AGGREGATED_UNFAVORABLE: bool = True
 #: climate 글자가 없는 셀(丙·丁 겨울 등 10칸)은 후보를 내지 않고 교정 필요 오행을 경고로만 표시
 #: (0.25 보조 후보 금지). OFF 면 v0.2 동작(셀 첫 글자 오행 환원).
 JOHU_CLIMATE_ROLE_ONLY: bool = True
+# ── 일간·인성이 함께 강한 인수격의 칠살 상신 제외(2027-01-01 데굴님 "진행은 나로 진행해") ──────
+#: 子平眞詮 論印綬 "若身印並重，而用七煞，非孤則貧矣" · 論用神格局高低 "身强印旺，透煞孤貧" —
+#: 살이 인성을 생하고 인성이 다시 일간을 생해 이미 강한 쪽이 더 커진다. 인수격(정인격·편인격)이고
+#: 일간과 인성이 함께 강한데(신강·태신강, 인성 ≥ `STRONG_SEAL_MIN_RESOURCE` %) 관성에 정관이
+#: 없으면(편관뿐이거나 관성 없음) 관성을 용신으로 세우는 두 후보(격국 상신·인성과다 관성 상신)를
+#: 내지 않는다 — 억부(식상 설기)와 재성 제어 후보가 경쟁한다(같은 장 "身强印旺，恐其太過，洩身以爲
+#: 秀氣" · "印重身强，透財以抑太過"). 정관이 있으면 그대로다("身旺印强，不愁太過，只要官星淸純").
+#: 근거·측정: doc/v2_2/YONGSIN_OFFICER_LITERATURE_20261230.md §9. 환경변수
+#: SAJU_STRONG_SEAL_OFFICER_GUARD=0 이면 종전 동작.
+STRONG_SEAL_OFFICER_GUARD: bool = (
+    _os.environ.get("SAJU_STRONG_SEAL_OFFICER_GUARD", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+#: 위 조건의 인성 세력 하한(%) — 살인상생 표지 `strong_dm_seal` 과 같은 값이다.
+STRONG_SEAL_MIN_RESOURCE: float = 20.0
+#: 기각 사유 코드(`decision_trace.rejected[].reason`).
+STRONG_SEAL_OFFICER_REASON: str = "seal_feeds_self"
 # #6c 투출 천간 자리 손상(2026-10-08 데굴님 승인, shadow 선행) — 기본 OFF = 기존 byte 불변. 운 천간
 # 제외(원국 투출 자리 한정). 환경변수 SAJU_YONGSIN_STEM_DAMAGE_ENABLED.
 YONGSIN_STEM_DAMAGE_ENABLED: bool = (
