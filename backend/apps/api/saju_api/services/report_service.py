@@ -33,7 +33,9 @@ from saju_engines.asked_side import (
     NEG,
     POS,
     SIDE_OVERALL,
+    SideOf,
     composition_line,
+    keep_recommended,
     recommend_line,
     select_by_side,
     side_composition,
@@ -1599,7 +1601,7 @@ class _ReportData:
                 self._ganji_by_label[_p.label] = _p.ganji
         # 테마 증거 번들 — 실행당 1회. 테마 FOCUS 가 아니면 None(기존 경로 유지).
         self.evidence_bundle: ThemeEvidenceBundle | None = (
-            build_theme_evidence_bundle(pool, spec.topic)
+            build_theme_evidence_bundle(pool, spec.topic, self.side_of)
             if spec.product_code == "RPT_FOCUS"
             and spec.topic in _THEME_SECTION_VIEWS
             else None
@@ -4889,14 +4891,45 @@ def _build_period_view(
     event_keys: frozenset[str] | None = None,
     polarities: tuple[str, ...] | None = None,
     limit: int = _TOP_CANDIDATES,
+    side_of: SideOf | None = None,
 ) -> PeriodView:
     """**필터 → A′ 시점 그룹화 → 대표 선정** 순서로 뷰를 만든다.
 
     전체 top-K 의 부분집합을 뽑는 방식이 아니다 — 그렇게 하면 전체 순위에서 밀린
     후보가 자기 섹션에서도 대표가 되지 못한다.
+
+    쪽별 배분(2027-01-01 후속): `side_of` 가 있고 극성으로 좁히지 않은 뷰는 시점 대표 전체를
+    유리·불리·섞임으로 먼저 나눠 구성 비율대로 `limit` 칸을 채운다(`asked_side.select_by_side`,
+    각 쪽 안에서는 기존 순위 순). 종전에는 쪽을 가르기 전에 순위 상위 `limit` 시점으로 잘라,
+    6년 창(72달)에서는 유리한 달이 34개인 기간에도 실린 8시점이 모두 불리한 달이었다 — 같은
+    섹션의 [기간 구성] 줄·[추천 시기] 줄과 어긋났다. 추천 시기 후보(가능성 하한 이상·유리 쪽,
+    부담 사건 제외)가 유리 쪽 칸에서 밀렸으면 그 쪽 끝자리와 바꿔 넣는다(`keep_recommended`).
+    극성으로 좁힌 뷰(기회·주의)는 필터가 이미 쪽을 정하므로 종전대로 순위 상위다.
+    `SAJU_ASKED_SIDE_ENABLED=false` 면 종전 규칙이다.
+
+    Args:
+        pool: 기존 순위로 정렬된 canonical 풀.
+        view_id: 뷰 식별자.
+        event_keys: 사건 키 필터(없으면 전체).
+        polarities: 극성 필터(없으면 전체).
+        limit: 고유 시점 상한.
+        side_of: 후보 → 쪽 판정. None 이면 쪽별 배분을 하지 않는다.
     """
     scoped = _filter_pool(pool, event_keys=event_keys, polarities=polarities)
-    reps, groups = _period_representatives(scoped, limit, _CANDIDATE_RANK_KEY)
+    if side_of is not None and polarities is None and period_v2_config.ASKED_SIDE_ENABLED:
+        _all_reps, _all_groups = _period_representatives(
+            scoped, max(len(scoped), 1), _CANDIDATE_RANK_KEY,
+        )
+        # 추천 시기 줄(`side_lines`)이 가리키는 시기는 목록에 남긴다 — 유리 쪽 칸 안에서만 바꾼다.
+        _picked = keep_recommended(
+            select_by_side(_all_reps, SIDE_OVERALL, limit, side_of),
+            [c for c in _all_reps if str(c.event_key) not in BURDEN_EVENT_KEYS],
+            side_of,
+        )
+        reps = sorted(_picked, key=_CANDIDATE_RANK_KEY)
+        groups = {c.period: _all_groups[c.period] for c in reps}
+    else:
+        reps, groups = _period_representatives(scoped, limit, _CANDIDATE_RANK_KEY)
     by_period = {c.period: c for c in reps}
     built: list[PeriodGroup] = []
     for period, members in groups.items():
@@ -5036,20 +5069,26 @@ _SECTION_EVIDENCE_POLICY: dict[str, SectionEvidencePolicy] = {
 
 
 def build_theme_evidence_bundle(
-    pool: list[EventCandidate], topic: str | None
+    pool: list[EventCandidate], topic: str | None, side_of: SideOf | None = None,
 ) -> ThemeEvidenceBundle:
     """테마 증거 번들 — 리포트 실행당 **1회** 생성한다.
 
     각 view 는 canonical 풀에서 자기 조건으로 필터한 뒤 A′ 그룹화를 거친다. 전체
     top-K 의 부분집합을 추출하는 방식이 아니므로, 전체 순위에서 밀린 후보도 자기
     섹션에서는 대표가 될 수 있다.
+
+    Args:
+        pool: 기존 순위로 정렬된 canonical 풀.
+        topic: 테마 주제.
+        side_of: 후보 → 쪽 판정 — 시점 목록 뷰와 사건 키 뷰의 대표 시점을 쪽별로 배분한다
+            (`_build_period_view`). 기회·주의 뷰는 극성 필터가 쪽을 정하므로 쓰지 않는다.
     """
     views = {
-        vid: _build_period_view(pool, view_id=vid, event_keys=keys)
+        vid: _build_period_view(pool, view_id=vid, event_keys=keys, side_of=side_of)
         for vid, keys in _THEME_SECTION_VIEWS.get(topic or "", {}).items()
     }
     return ThemeEvidenceBundle(
-        timing_overview=_build_period_view(pool, view_id="timing_overview"),
+        timing_overview=_build_period_view(pool, view_id="timing_overview", side_of=side_of),
         opportunity=_build_period_view(
             pool, view_id="opportunity", polarities=_FAVORABLE
         ),
