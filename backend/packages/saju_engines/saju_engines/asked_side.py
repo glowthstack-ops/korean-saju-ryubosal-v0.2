@@ -193,14 +193,15 @@ def side_with_nuance(c: Any, nuance: str) -> str:
     후보의 유불리 값이 유리인데 그 기간 천간이 흉신('unfavorable' — 계약·결실 불리)이거나 길신이
     누설('leak')되면, 한 달을 '결과가 유리한 달'이라 부르는 줄과 '우호 단정 금지' 표지가 같은
     입력에 나란히 실린다. 유불리 값이 불리인데 통관으로 순화('tonggwan')된 달도 같다. 이런
-    후보는 유리·불리 어느 쪽으로도 세지 않는다.
+    후보는 유리·불리 어느 쪽으로도 세지 않는다. 천간·지지가 같은 용·희신 오행으로 겹친 달
+    ('overflow' — 운 등급이 '과함'으로 읽는 기둥, 2027-01-01)도 유리로 세지 않는다.
 
     Args:
         c: 후보.
-        nuance: `candidate_semantics` 의 카테고리('unfavorable'·'leak'·'tonggwan'·'').
+        nuance: `candidate_semantics` 의 카테고리('unfavorable'·'leak'·'tonggwan'·'overflow'·'').
     """
     base = candidate_side(c)
-    if base == POS and nuance in ("unfavorable", "leak"):
+    if base == POS and nuance in ("unfavorable", "leak", "overflow"):
         return NEUTRAL
     if base == NEG and nuance == "tonggwan":
         return NEUTRAL

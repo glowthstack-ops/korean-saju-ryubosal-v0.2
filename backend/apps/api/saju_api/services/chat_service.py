@@ -143,6 +143,7 @@ from saju_engines.exam_caution_lens import exam_caution_block
 from saju_engines.exam_form_lens import exam_form_block
 from saju_engines.exam_stage_traits import exam_stage_trait_lines
 from saju_engines.execution_flow import execution_block
+from saju_engines.fortune_balance_shadow import fortune_balance_records
 from saju_engines.gender_kin_audit import audit_gender_kin_claims
 from saju_engines.gongmang_claim_audit import audit_gongmang_claims
 from saju_engines.graph_builder import GRAPH_VERSION
@@ -11025,6 +11026,26 @@ def chat(
                     _mv.season_bound.evidence, _mv.season_bound.flags,
                     [t.compact() for t in _mv.royal_triggers], thread_id,
                 )
+
+    # ── 운 시점의 균형·역할 기록(관측 전용, 2027-01-01 데굴님 승인) ──────────────────
+    # 지위(원국)·균형(운을 더한 오행 세력과 일간 쪽 세력)·역할(넘친 오행 기준)을 후보 달마다
+    # 계산해 로그에만 남긴다. 사용자 서술·LLM 입력·점수에 연결하지 않는다 — 과다 판정 세 가지와
+    # 층별 무게 두 가지를 나란히 쌓아 본 뒤 어느 쪽을 쓸지 따로 정한다. 기록하는 달 수에 상한이
+    # 있어 신호가 강한 달부터 넘긴다(후보 목록의 순서는 쪽 가르기에 따라 달라진다).
+    if period_v2_config.FORTUNE_BALANCE_SHADOW_ENABLED and payload.event_candidates:
+        try:
+            _fb = fortune_balance_records(
+                result,
+                [
+                    (c.period, c.ganji)
+                    for c in sorted(payload.event_candidates, key=lambda c: -c.score)
+                ],
+            )
+        except Exception:  # noqa: BLE001 — 기록 실패가 본 응답을 막지 않는다
+            _logger.warning("fortune_balance_shadow 계산 실패", exc_info=True)
+        else:
+            for _rec in _fb:
+                _logger.info("fortune_balance_shadow %s thread=%s", _rec.compact(), thread_id)
 
     # ── CDS-S1 E4 timeline shadow(프롬프트 미노출 — completion UNKNOWN 허용) ──
     # 실행월 엔진 승격이 아니라 'coverage 명시된' shadow 관측: 지원 stage의

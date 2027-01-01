@@ -260,7 +260,8 @@ class LlmEventCandidate(BaseModel):
     # review_month로, operational guard 문구는 operational_caution으로 분리(3중 concat 해체).
     caution_note: str = ""
     # 결실 뉘앙스 카테고리(구조화) — _ganji_result_nuance 산출값 그대로.
-    # '' | 'unfavorable'(천간 흉신) | 'tonggwan'(통관 순화) | 'leak'(길신 누설).
+    # '' | 'unfavorable'(천간 흉신) | 'tonggwan'(통관 순화) | 'leak'(길신 누설) |
+    # 'overflow'(용·희신 겹침 — 과함).
     # 상담 결론 의미론의 outcome 축 원천 — 텍스트 파싱 없이 판정에 쓸 수 있게 승격(P0-2).
     result_nuance: str = ""
     # 검토월 판정(G3 구조화) — True면 이동·변동 신호는 강하나 계약 유지력이 낮아
