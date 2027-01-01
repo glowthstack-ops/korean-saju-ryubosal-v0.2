@@ -15599,3 +15599,19 @@ maintained scripts mypy gate clean) · `./scripts/run_suite.sh` 최종 트리(no
 - **확인하지 못한 것**: 바뀐 명식의 실제 이력 대조, 실제 LLM 답변.
 - **검사 파일**: `tests/unit/test_strong_seal_officer_guard_20270101.py`(신규 8건 — 조건 2 · 경로 2 · 반례 3 · 문구 1). 규격: `YONGSIN_OFFICER_LITERATURE_20261230.md` §9.
 - **검증**: `./scripts/gates.sh` 4종 — ruff exit 0(`All checks passed`) · production mypy gate clean(538 파일) · maintained scripts mypy gate clean(18 파일) · 전체 스위트 `VALID_SUITE_PASS`(test_exit_code 0, 시작·종료 head `45bdbec5`·지문 `92ed4ead…` 동일).
+
+## 2027-01-01 운 글자가 원국 글자에서 덜어 내는 양에 층 배수 (데굴님 "묶임에도 층 무게 적용하는 쪽으로 목록 뽑아주고" → 칸 목록·집계 보고 → "묶임의 경우 층배수가 맞아보이네" → "그래 진행해")
+
+- **배경**: 시점의 한난·조습 기록을 만들면서, 운 적용 세력 모델의 층 배수가 운 글자가 **더하는** 단위에만 먹히고 운 글자가 원국 글자를 묶거나(합반·합거) 옮기거나(合化) 깎는(충) 양에는 먹히지 않는 것을 확인했다. 월운 글자 하나(9.0 단위)가 원국 월지(30 단위 안팎)를 통째로 지웠다.
+- **고른 방식**: 층 배수(그 운 층의 배수를 곱함)와 단위 비례(걸린 운 글자 단위 합 ÷ 원국 글자 단위)를 나란히 재 칸 목록·100명식 집계를 냈고, 데굴님이 층 배수를 골랐다.
+- **해결**: `pattern_transit._assign_bind_shares` 가 원국 글자마다 걸린 운 글자(합 상대·충 상대)의 층 배수 가운데 가장 큰 값을 `_Glyph.bind_share` 로 매기고, `compute_adjusted_strength` 가 묶임·제거·合化 이전·충 감산과 `natal_lost` 에 곱한다. 배수 = 대운 0.814 · 세운 0.543 · 월운 0.326(1 상한). 설정 `SAJU_TRANSIT_BIND_LAYER_WEIGHT`(기본 켬). 층 무게가 `equal` 이면 결과가 종전과 같다.
+- **바꾸지 않은 것**: 글자의 '작용 중' 판정(`natal_main`·`luck_glyphs`·`luck_supply`·`hwa_labels`·글자 작용 목록), 운 글자 자신의 감쇠, 상태 판정 규칙·임계. 월운이 원국 글자를 합거하면 세력은 3분의 1쯤만 빠지는데 그 글자는 여전히 작용하지 않는 글자로 읽힌다 — 알려진 한계로 문서에 적었다.
+- **구현과 측정의 일치**: 측정 때는 저장소를 고치지 않고 실행 중에 함수를 바꿔 끼웠다. 실제 구현으로 같은 스크립트를 다시 돌려 데굴님 명식 칸 목록(84칸 중 27칸)과 100명식 집계가 글자 단위로 같음을 확인했다.
+- **결과(100명식, 종전 → 개정)**: 대운 층 신규 성립 981 → 958 · 해소 1,112 → 1,015, 세운 층 발동 636 → 588 · 차단 559 → 517, 월운 층 발동 483 → 409 · 강화 475 → 336 · 완화 1,128 → 955, 발동이 있는 달 358 → 314/1,200. 원국이 잃는 단위 중앙값 29.5 → 20.4, 25 이상 잃는 달 67% → 34%.
+- **한난·조습 기록**: 묶이는 양은 줄었지만 원국과 라벨이 달라지는 달은 한난 55% → 51% · 조습 54% → 51% 로 거의 그대로다. 개정 뒤에는 잃는 단위가 작은 달의 변화가 큰 달보다 작지 않다(중앙값 19.4 대 17.3) — 남은 출렁임은 묶임 밖에서 온다. 기록은 여전히 로그 전용이다.
+- **사례집**: 85사례(180명식) 재생 지표는 현행·층 배수·단위 비례 셋이 같다(명식별 기록의 차이는 삼형 글자 나열 순서뿐). 사례집은 사건 점수·운 등급으로 재고 이 변경은 구조 상태에만 닿아, 이 잣대로는 좋고 나쁨을 가리지 못한다.
+- **닿는 곳**: 구조 상태를 읽는 모든 곳(만세력 구조 배합 흐름, 채팅·리포트의 `[구조 변화]`·`[운에서 서는 구조]`·기간 구조 줄, 사전계산 `pattern_states`), 운 시점 균형 기록. 사건 점수·운 등급·후보 유불리에는 닿지 않는다. `PRECOMPUTE_DICT_VERSION` 1.7.0 → 1.8.0.
+- **예시가 달라져 고친 기존 테스트 3건**(같은 기제의 새 예로 교체): `test_pattern_transit.py` 재다신약 역전 플래그(조합 목록에 乙亥 대운 추가), `test_yongsin_officer_literature_20261230.py` 살인상생 표지(발동 해 2014 → 2017), `test_period_climate_20270101.py`(잃는 단위가 층을 따른다는 단언으로 교체 + 설정을 끈 반례).
+- **확인하지 못한 것**: 바뀐 칸이 실제 체감과 더 맞는지(잴 잣대가 없다), 실제 LLM 답변.
+- **검사 파일**: `tests/unit/test_transit_bind_layer_weight_20270101.py`(신규 8건 — 묶임 4 · 충 1 · 合化 1 · 불변 2). 규격: `PATTERN_TRANSIT_STATES.md` '운 글자가 원국 글자에서 덜어 내는 양', `FORTUNE_BALANCE_SHADOW.md` §5·§7.
+- **검증**: `./scripts/gates.sh` — ruff exit 0 · 전체 스위트 `VALID_SUITE_PASS`(test_exit_code 0, 시작·종료 head `31b716a6`·지문 `e8f6866b…` 동일) · production mypy gate 와 maintained scripts mypy gate 는 같은 1건으로 exit 1(`_assign_bind_shares` 의 변수 이름 겹침 — `float | None` 을 `float` 변수에 대입). 변수 이름만 바꾼 뒤(`heaviest`, 동작 불변) `./scripts/gates.sh --quick` — ruff exit 0(`All checks passed`) · production mypy gate clean(538 파일) · maintained scripts mypy gate clean(18 파일), 전체 스위트는 이 이름 변경 뒤로 다시 돌리지 않았다(`SKIPPED_BY_QUICK` — 관련 테스트 5개 파일 pytest exit 0, 나머지는 PR 검사).

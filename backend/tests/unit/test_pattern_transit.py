@@ -451,7 +451,9 @@ def test_jaeda_reversal_flag_when_self_side_doubles_wealth() -> None:
     r = _jaeda_chart()
     natal = detect_structure_patterns(r)
     found = None
-    for dw in ("乙卯", "甲寅", "乙未"):
+    # 2027-01-01: 운 글자가 원국 글자를 묶는 양에 층 배수가 들어간 뒤로는 亥 대운 + 卯 세운 꼴
+    # (乙亥 · 癸卯)에서 세운 층 전이가 선다.
+    for dw in ("乙卯", "甲寅", "乙未", "乙亥"):
         for yr in ("乙卯", "甲寅", "癸卯", "壬子"):
             stack = [LuckGlyph("daewoon", dw[0], dw[1]), LuckGlyph("year", yr[0], yr[1])]
             st = _jaeda_state(r, natal, stack)
