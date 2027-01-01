@@ -29,6 +29,11 @@ from .._chart import (
     view,
 )
 
+#: 오행 실세력(%)의 과다·결핍 경계. 원국 분포의 `excessive_elements`·`deficient_elements` 가 쓰고,
+#: 운을 더한 시점의 상태를 같은 잣대로 볼 때도 이 값을 쓴다(`saju_engines.fortune_balance_shadow`).
+EXCESSIVE_PERCENT = 35.0
+DEFICIENT_PERCENT = 9.0
+
 _ELEMENTS = [str(e) for e in Element]
 _MONTH_MAIN_QI_BONUS = 1.30  # 월령 본기 강화
 _NON_MAIN_BONUS_CAP = 1.03  # 중기/여기 보정 상한
@@ -175,8 +180,8 @@ def compute_element_distribution(pillars: FourPillarsResult) -> dict:
     percent = _percent(eff)
     strongest = max(percent, key=lambda e: percent[e])
     weakest = min(percent, key=lambda e: percent[e])
-    excessive = [e for e, p in percent.items() if p > 35.0]
-    deficient = [e for e, p in percent.items() if p < 9.0]
+    excessive = [e for e, p in percent.items() if p > EXCESSIVE_PERCENT]
+    deficient = [e for e, p in percent.items() if p < DEFICIENT_PERCENT]
 
     # 암장(hidden-only): 표면(visible)엔 없고 지장간에만 존재하는 오행.
     hidden_only = _hidden_only_elements(cv, raw, hidden_base)

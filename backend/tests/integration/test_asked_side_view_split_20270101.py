@@ -86,7 +86,9 @@ def _line(text: str, head: str) -> str:
 def test_timing_section_list_follows_the_composition_in_the_six_year_window() -> None:
     w07 = _bodies("wealth")["W-07"]
     comp = _line(w07, COMPOSITION_HEADER)
-    assert "결과가 유리한 달 34:" in comp and "결과가 불리한 달 28:" in comp
+    # 유리한 달 34 가운데 7달은 천간·지지가 같은 용·희신 오행으로 겹친 달이라 '섞인 달'로 넘어갔다
+    # (용·희신 겹침, 2027-01-01 — 불리한 달 수는 그대로다).
+    assert "결과가 유리한 달 27:" in comp and "결과가 불리한 달 28:" in comp
     fav, unfav = _sides(w07)
     # 종전에는 8시점이 모두 불리한 달이었다(0 / 8) — 구성 비율대로 유리한 달이 더 많이 실린다.
     assert len(_points(w07)) == 8 and fav > unfav >= 1

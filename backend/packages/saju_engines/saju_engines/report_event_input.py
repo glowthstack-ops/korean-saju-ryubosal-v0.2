@@ -212,7 +212,9 @@ def precise_candidate_clusters(
             head += " · 관계: " + ", ".join(rels)
         nuance_note = ""
         if fav_map:
-            _cat, nuance_note, _rev = candidate_semantics(evs[0], p.ganji, fav_map)
+            _cat, nuance_note, _rev = candidate_semantics(
+                evs[0], p.ganji, fav_map, str(result.pillars.day_master),
+            )
         if rank_by_period and period in rank_by_period:
             _r, _tied, _n = rank_by_period[period]
             head += (

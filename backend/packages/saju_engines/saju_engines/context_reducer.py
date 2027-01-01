@@ -109,6 +109,7 @@ from .assistant_commitments import PRIOR_STATEMENTS_HEADER
 from .candidate_semantics import (
     candidate_semantics,
     ganji_result_nuance,
+    period_overflow,
     review_month_from_signals,
 )
 from .chart_interpretation import (
@@ -2236,16 +2237,18 @@ _REVIEW_MONTH_NOTE = (
 
 
 def _ganji_result_nuance(
-    stem_el: str, branch_el: str, stem_role: str, fav_map: dict[str, str]
+    stem_el: str, branch_el: str, stem_role: str, fav_map: dict[str, str],
+    *, overflow: bool = False,
 ) -> tuple[str, str, str]:
     """결실 뉘앙스 — 공용 모듈 위임(채팅·리포트 동일 판정, 2026-08-21 분리).
 
     본체는 candidate_semantics.ganji_result_nuance — 판정 규칙은 이동 전과 동일하다.
+    `overflow` 는 그 기간 운 기둥의 용·희신 겹침 여부(`period_overflow`, 2027-01-01)다.
 
     Returns:
-        (마커, 설명, 카테고리). 카테고리 ∈ {'unfavorable','tonggwan','leak',''}.
+        (마커, 설명, 카테고리). 카테고리 ∈ {'unfavorable','tonggwan','leak','overflow',''}.
     """
-    return ganji_result_nuance(stem_el, branch_el, stem_role, fav_map)
+    return ganji_result_nuance(stem_el, branch_el, stem_role, fav_map, overflow=overflow)
 
 
 def _to_llm_candidate(
@@ -2317,7 +2320,8 @@ def _to_llm_candidate(
             stem_el = branch_el = ""
         if stem_el and branch_el:
             _m, nuance_note, nuance_cat = _ganji_result_nuance(
-                stem_el, branch_el, fav_map.get(stem_el, ""), fav_map
+                stem_el, branch_el, fav_map.get(stem_el, ""), fav_map,
+                overflow=period_overflow(period_ganji, fav_map, day_master),
             )
             caution = nuance_note
     # 검토월 판정(G3) — 공망 **충발** 동반 시에만(공용 모듈 위임, 2026-08-21 확정 의미론).
@@ -2632,7 +2636,10 @@ def build_monthly_overview(
         # 천간 역할 × 지지 생극(통관/누설)을 본 결실 유불리 마커 — 행에 직접 부착(각주만으론
         # 묻힘). 흉천간 통관이면 순화(↗), 길천간 누설이면 과낙관 경계(⚠)로 대칭 표시.
         marker, _note, _cat = _ganji_result_nuance(
-            stem_el, branch_el, fav_map.get(stem_el, ""), fav_map
+            stem_el, branch_el, fav_map.get(stem_el, ""), fav_map,
+            overflow=period_overflow(
+                gj, fav_map, str(result.pillars.day_master) if result.pillars else "",
+            ),
         )
         if marker:
             roles += f" {marker}"
@@ -3021,9 +3028,11 @@ def build_llm_input(
     _side_ganji = _ganji_lookup(result)
     _side_fav = favorability_map(result)
 
+    _side_dm = str(result.pillars.day_master) if result.pillars else ""
+
     def _side_of(c: EventCandidate) -> str:
         return side_with_nuance(
-            c, candidate_semantics(c, _side_ganji.get(c.period, ""), _side_fav)[0],
+            c, candidate_semantics(c, _side_ganji.get(c.period, ""), _side_fav, _side_dm)[0],
         )
 
     if _side != SIDE_NONE:

@@ -50,8 +50,9 @@ def test_overall_question_carries_composition_and_mixed_candidates() -> None:
     comp = _line(text, COMPOSITION_HEADER)
     assert "'재물 변화' 기준" in comp
     assert "결과가 불리한 달 4: 2027년 2·3·11·12월" in comp
-    # 4월은 유불리 값은 유리인데 천간이 기신이라 '섞인 달'로 따로 센다.
-    assert "유불리가 섞인 달 1: 2027년 4월" in comp
+    # 4월은 유불리 값은 유리인데 천간이 기신이라 '섞인 달'로 따로 센다. 6월(丙午)은 천간·지지가
+    # 같은 희신 오행으로 겹친 달이라 '유리'로 세지 않는다(용·희신 겹침, 2027-01-01).
+    assert "유불리가 섞인 달 2: 2027년 4·6월" in comp
     sides = [side for _m, side in _CAND_RE.findall(text)]
     # 종전에는 다섯 가운데 넷이 불리였다 — 구성 비율대로 유리한 달이 더 많이, 먼저 실린다.
     assert sides.count("유리") > sides.count("불리") >= 1 and sides[0] == "유리"

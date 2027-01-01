@@ -50,7 +50,7 @@ SSOT: `doc/v2_2/PATTERN_TRANSIT_STATES.md` §2. 외부 검토 글 2편(재다신
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -131,6 +131,8 @@ _T3_CAPACITY: dict[str, str] = {
 }
 _LUCK_STEM_UNITS = sum(DIST_STEM_WEIGHT.values()) / len(DIST_STEM_WEIGHT)  # 10
 _LUCK_BRANCH_UNITS = sum(DIST_BRANCH_WEIGHT.values()) / len(DIST_BRANCH_WEIGHT)  # 17.5
+#: 운 기둥 하나(천간 + 지지)의 단위 — 원국 합 100 기준 27.5. 층별 무게 실험의 기준 단위다.
+LUCK_PILLAR_UNITS = _LUCK_STEM_UNITS + _LUCK_BRANCH_UNITS
 _BOUND_FACTOR = 0.5
 _CLASH_FACTOR = 0.7
 
@@ -341,16 +343,20 @@ def _natal_glyphs(result: ManseV2Result) -> list[_Glyph]:
     return out
 
 
-def _luck_glyphs(dm: Stem, stack: Sequence[LuckGlyph]) -> list[_Glyph]:
+def _luck_glyphs(
+    dm: Stem, stack: Sequence[LuckGlyph], layer_weights: Mapping[str, float] | None = None,
+) -> list[_Glyph]:
+    """운 스택의 글자별 단위 — `layer_weights`(층 이름 → 배수)가 있으면 그 층 단위에 곱한다."""
     out: list[_Glyph] = []
     for g in stack:
+        w = float(layer_weights.get(g.layer, 1.0)) if layer_weights else 1.0
         tg = str(ten_god(dm, Stem(g.stem)))
-        out.append(_Glyph(("stem", "luck", g.stem), {tg: _LUCK_STEM_UNITS}, {tg}))
+        out.append(_Glyph(("stem", "luck", g.stem), {tg: _LUCK_STEM_UNITS * w}, {tg}))
         contrib: dict[str, float] = {}
         main: set[str] = set()
         for hs, kind, budget in hidden_stems_for(Branch(g.branch)):
             t = str(ten_god(dm, hs))
-            contrib[t] = contrib.get(t, 0.0) + _LUCK_BRANCH_UNITS * budget
+            contrib[t] = contrib.get(t, 0.0) + _LUCK_BRANCH_UNITS * w * budget
             if kind.value == "main":
                 main.add(t)
         out.append(_Glyph(("branch", "luck", g.branch), contrib, main))
@@ -530,12 +536,17 @@ def _apply_relation_modifiers(
 def compute_adjusted_strength(
     result: ManseV2Result,
     stack: Sequence[LuckGlyph],
+    *,
+    layer_weights: Mapping[str, float] | None = None,
 ) -> AdjustedStrength:
     """원국 effective_percent 에 운 스택을 더하고 합·충 보정 후 재정규화한 세력.
 
     Args:
         result: 만세 결과(pillars·force_analysis 필수, 시주 있음).
         stack: 운 글자(대운→세운→월운 순 누적). 비어 있으면 원국 세력 그대로.
+        layer_weights: 층 이름('daewoon'·'year'·'month') → 운 글자 단위에 곱하는 배수. 없으면
+            모든 층이 같은 단위다(구조 상태 판정이 쓰는 기본값). 운 시점 균형 기록
+            (`fortune_balance_shadow`)이 층별 무게를 나란히 재는 데만 쓴다(2027-01-01).
 
     Returns:
         십성·그룹·오행 세력(%)과 손상 그룹·통근 오행·출현 천간/지지.
@@ -546,7 +557,7 @@ def compute_adjusted_strength(
     dm = Stem(pillars.day.stem)
     base = {tg: float(v) for tg, v in (force.ten_gods.effective_percent or {}).items()}
     natal = _natal_glyphs(result)
-    luck = _luck_glyphs(dm, stack)
+    luck = _luck_glyphs(dm, stack, layer_weights)
     hwa_by_element = _apply_relation_modifiers(result, natal, luck, stack)
 
     ge = group_elements(STEM_ELEMENT[dm])

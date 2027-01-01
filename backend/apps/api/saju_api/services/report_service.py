@@ -41,7 +41,7 @@ from saju_engines.asked_side import (
     side_composition,
     side_with_nuance,
 )
-from saju_engines.candidate_semantics import candidate_semantics
+from saju_engines.candidate_semantics import OVERFLOW_MARKER, candidate_semantics
 from saju_engines.career_field import build_career_field_facts, render_career_field_lines
 from saju_engines.chart_interpretation import (
     build_chart_interpretation,
@@ -2677,9 +2677,13 @@ class _ReportData:
         표지가 붙는 달을 '결과가 유리한 달'로 세지 않는다.
         """
         cat, _note, _review = candidate_semantics(
-            c, self._ganji_by_label.get(str(c.period), ""), self.fav_map
+            c, self._ganji_by_label.get(str(c.period), ""), self.fav_map, self._day_master(),
         )
         return side_with_nuance(c, cat)
+
+    def _day_master(self) -> str:
+        """일간(한자) — 기둥이 없으면 빈 문자열."""
+        return str(self.result.pillars.day_master) if self.result.pillars else ""
 
     def side_lines(self, domain: str, *, recommend: bool = False) -> list[str]:
         """[기간 구성]·[추천 시기] 줄 — 섹션 도메인의 기간 대표 전체로 센다(2027-01-01).
@@ -4075,7 +4079,7 @@ class _ReportData:
         top = max(cands, key=lambda c: (c.score, c.raw_total))
         period = str(top.period)
         cat, _note, review = candidate_semantics(
-            top, self._ganji_by_label.get(period, ""), self.fav_map
+            top, self._ganji_by_label.get(period, ""), self.fav_map, self._day_master(),
         )
         llm_c = LlmEventCandidate(
             event_key=top.event_key, event_ko=event_ko(top.event_key),
@@ -5327,12 +5331,14 @@ def _policy_evidence(
             _rep0 = cl.representatives[0] if cl.representatives else None
             if _rep0 is not None:
                 _cat, _nnote, _rev = candidate_semantics(
-                    _rep0, data._ganji_by_label.get(cl.period, ""), data.fav_map
+                    _rep0, data._ganji_by_label.get(cl.period, ""), data.fav_map,
+                    data._day_master(),
                 )
                 _marker = {
                     "unfavorable": "⚠계약·결실 불리",
                     "leak": "⚠천간 길신 누설",
                     "tonggwan": "↗통관 순화",
+                    "overflow": OVERFLOW_MARKER,
                 }.get(_cat, "")
                 if _marker:
                     line += f" · {_marker}"

@@ -367,6 +367,21 @@ OFFER_REVERSAL_LENS_ENABLED: bool = (
     os.environ.get("SAJU_OFFER_REVERSAL_LENS_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 용·희신 겹침 표지(2027-01-01 데굴님 "그래 제안대로 진행해") — 운 기둥의 천간·지지가 같은 용·희신
+# 오행이면(운 등급의 용신 태과 규칙 그대로) 사건 후보에 '⚠용·희신 겹침(과함)' 표지를 붙이고 쪽
+# 분류를 유리가 아니라 섞임으로 둔다. 운 등급은 '과함'인데 후보는 '유리한 달'로 나가던 어긋남을
+# 막는다. 유불리 값·점수·순위 불변(표지·쪽 분류만), 기본 ON. 'false'면 종전 그대로.
+OVERFLOW_NUANCE_ENABLED: bool = (
+    os.environ.get("SAJU_OVERFLOW_NUANCE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 운 시점의 균형·역할 기록(2027-01-01 데굴님 "그래 그렇게 진행해") — 지위(원국)·균형(운을 더한
+# 오행 세력과 일간 쪽 세력)·역할(넘친 오행 기준)을 달마다 계산해 로그에만 남긴다
+# (`fortune_balance_shadow`). 점수·서술·LLM 입력 불변, 기본 ON. 'false'면 계산하지 않는다.
+FORTUNE_BALANCE_SHADOW_ENABLED: bool = (
+    os.environ.get("SAJU_FORTUNE_BALANCE_SHADOW_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 원국 공부 구조 층(2026-12-19 데굴님 "제안대로 진행" — 합격운 영상 대조) — 월지(본기 십성·지장간
 # 투간)와 연주(인성·연지 12운성·공망)로 '공부라는 길로 풀리는 구조인가'를 시험·학업 질문과 학업
 # 리포트 원국 섹션에 싣는다. 서술 전용(점수·판정 불변), 기본 ON. 'false'면 미노출.

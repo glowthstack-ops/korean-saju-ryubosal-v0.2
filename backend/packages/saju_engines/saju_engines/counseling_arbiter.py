@@ -117,7 +117,8 @@ def _outcome_outlook(c: LlmEventCandidate) -> str:
     if c.favorability <= -_FAV_TH or has_adverse_code:
         return "adverse"
     if c.favorability >= _FAV_TH:
-        return "workable" if c.result_nuance == "leak" else "favorable"
+        # 길신 누설·용·희신 겹침(과함)은 유리 대역이어도 '유리'로 올리지 않는다.
+        return "workable" if c.result_nuance in ("leak", "overflow") else "favorable"
     # 중립 대역 — 실증거가 있어야만 mixed/weak, 없으면 unknown(자동 폴백 금지).
     if c.quality == "mixed":
         return "mixed"
