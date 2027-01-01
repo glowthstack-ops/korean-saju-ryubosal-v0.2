@@ -15546,3 +15546,24 @@ maintained scripts mypy gate clean) · `./scripts/run_suite.sh` 최종 트리(no
 - **확인하지 못한 것**: 실제 LLM 답변. 같은 해석을 적은 고전·논문(검색에서 찾지 못했다 — 등급 "게시물 주장").
 - **검사 파일**: `tests/unit/test_void_caution_20270101.py`(신규 12건 — 사전 4 · 선별 8). 규격: `GONGMANG_HAP_SEMANTICS.md` §9 · docs/05 · `EXTERNAL_TEXT_GAP_GONGMANG_POST2_20270101.md`.
 - **검증**: `./scripts/gates.sh --quick` — ruff exit 0 · production mypy gate clean · maintained scripts mypy gate clean(전체 스위트는 건너뜀, `SKIPPED_BY_QUICK`). `scripts/validate_dictionaries.py` 167개 파일 위반 없음. 관련 테스트 통과(신규 12건 + 공망·원국 해석·장면 어휘·입력 분량 쪽 기존 파일 12개). 전체 스위트는 PR 검사에 맡긴다(바로 앞 커밋 e3d72465 에서 전체 게이트 4종 통과).
+
+## 2027-01-01 운 적용 세력의 층별 무게 — 대운 22.4 · 세운 14.9 · 월운 9.0 단위 (데굴님 "세력 모델 본 무게 바뀌는 칸 목록 보여줘" → 목록 보고 → "무게는 가 안으로 진행해")
+
+- **배경**: 운 적용 세력 모델(`pattern_transit.compute_adjusted_strength`)은 운 기둥 하나를 층과 무관하게 27.5 단위(원국 합 100 기준)로 더해 왔다. 문헌의 자연어 서술은 대운 ≥ 세운 > 월운의 서열을 주고(`LUCK_LAYER_LITERATURE_20261229.md` §5), 데굴님이 붙인 조언은 균형 비중을 원국 67 : 대운 15 : 세운 10 : 월운 6 으로 두었다. 직전 작업에서는 이 비중을 기록 전용 계산에만 나란히 두고 본 무게는 남겨 두었다.
+- **문제**: 월운 한 기둥이 대운 한 기둥과 같은 무게라, 월운 층에서 구조가 새로 서거나 풀리는 칸이 많았다(100명식 × 12달에서 월운 발동 612건, 발동이 있는 달 36.9%).
+- **고른 안**: 바뀌는 칸 목록을 두 안으로 보였다 — 가안(조언 비중 그대로: 대운 22.4 · 세운 14.9 · 월운 9.0) / 나안(대운 27.5 유지 · 세운 18.3 · 월운 11.0, 내가 만든 변형). 내 권고는 나안이었고 데굴님이 가안을 골랐다.
+- **해결**:
+  - `pattern_transit.LAYER_WEIGHT_SETS`(`balance`·`equal`) · `default_layer_weights()` — `_luck_glyphs` 가 무게를 넘겨받지 않으면 설정된 묶음을 쓴다. 기둥 안의 천간 : 지지 비율(10 : 17.5)·합·충 감쇠·상태 판정 규칙·임계는 그대로다.
+  - 설정 `SAJU_TRANSIT_LAYER_WEIGHT_MODE`(기본 `balance`, `equal` 이면 종전, 모르는 이름은 `balance`).
+  - `PRECOMPUTE_DICT_VERSION` 1.5.0 → 1.6.0(저장된 `pattern_states` 를 다시 계산한다).
+  - `fortune_balance_shadow.WEIGHT_SETS` 는 같은 상수를 쓴다 — 묶음 이름 `current`·`balance_advice` → `equal`·`balance`, 로그 순서는 본 무게(`balance`)가 먼저.
+- **닿는 곳**: 구조 상태(신규 성립·발동·해소·차단·강화·완화)를 읽는 곳 전부 — 만세력 구조 배합 흐름, 채팅·리포트의 `[구조 변화]`·`[운에서 서는 구조]`·기간 구조 줄, 사전계산 합성, 글자 작용 목록. 사건 점수·운 등급·후보 유불리에는 닿지 않는다(호출 지점을 grep 으로 확인). 오늘의 운세에는 자리가 없다.
+- **측정**:
+  - 100명식 × 12달(종전 → 개정): 대운 층 신규 성립 102 → 92 · 해소 119 → 110, 세운 층 발동 82 → 69 · 차단 83 → 73, 월운 층 발동 612 → 408(−33%), 발동이 있는 달 36.9% → 25.8%.
+  - 사례집 85사례(180명식) 재생 전후: `metrics.json`·`report.md` 동일. 명식별 산출물은 19줄이 다르지만 전부 삼형 글자의 나열 순서(실행마다 달라지는 집합 순서)이고 값 차이는 0건이다 — 사건 점수 경로에 닿지 않는다는 것과 맞는다.
+  - 데굴님 명식(대운 전체 · 세운 2024~2033 · 월운 12달): 표시되는 96칸 가운데 31칸이 달라진다 — 甲午 대운의 신규 성립 4칸(벽갑인정·갑목소토·관인상생·재관인상생)이 사라지고, 乙未 대운은 살인상생 대신 재관인상생이 선다. 세운 2025 살인상생 발동이 사라진다. 2026년 월운의 재관인상생 발동은 3월 → 3·6월.
+- **기존 검사 갱신(4건 — 예시가 새 무게에서 달라진 것, 기제는 같은 것을 새 예로 확인)**: 재다신약 '일간 측이 재성을 넘으면 해소'는 甲子 대운(재성 35% · 일간 측 36%)으로 옮기고, 세운 한 기둥은 乙卯 완화 · 癸卯 해소로 가른다. 세운 해소 뒤 월운 재활성은 癸卯 세운 + 戊辰 월운. 살인상생 표지 문구는 합성 신강 명식(1985-04-22 09:30 남, 2014년)과 태신약 명식의 2049년. 구조 배합 흐름의 발동 달은 3·6월(둘 다 월운에 관성 글자가 든 달).
+- **풀리지 않은 것**: 합화한 글자의 세력을 통째로 옮기는 특성(`FORTUNE_BALANCE_SHADOW.md` §5)은 무게와 별개로 남아 있다.
+- **확인하지 못한 것**: 실제 LLM 답변. 화면(만세력 구조 배합 흐름)의 렌더 — 값만 확인했다.
+- **검사 파일**: `tests/unit/test_fortune_balance_shadow.py`(무게 묶음 값 · 기본값과 `equal` 복원 · 모르는 이름), `tests/integration/test_overflow_nuance_wiring_20270101.py`(로그 묶음 이름), `tests/regression/test_precompute_wiring.py`(버전 1.6.0), 위 갱신 4건. 규격: `PATTERN_TRANSIT_STATES.md` '운 글자의 층별 무게' · `LUCK_LAYER_LITERATURE_20261229.md` §6 · `FORTUNE_BALANCE_SHADOW.md` §2-2.
+- **검증**: `./scripts/gates.sh` 4종 통과(2027-01-01) — ruff exit 0(`All checks passed`) · production mypy gate clean(537 파일) · maintained scripts mypy gate clean(18 파일) · 전체 pytest `VALID_SUITE_PASS`(test_exit_code 0, 시작·종료 HEAD e6261482 · 지문 동일). 검증 줄은 게이트 뒤에 덧붙였다.

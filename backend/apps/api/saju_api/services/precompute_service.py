@@ -37,7 +37,8 @@ _DICTS = Path(__file__).resolve().parents[4] / "dictionaries"
 # 1.3.0: 일간 감당 조건(신약 원국의 신규 성립 금지·幫身 운 표지, 2026-11-13 2차)
 # 1.4.0: 원국에서 이미 충족된 구조의 신규 금지·신왕 전제·양보 표·인다신약 신강 미성립(3차)
 # 1.5.0: 살인상생 표지 strong_dm_seal(신강·인성 강 원국, 2026-12-30 고전 대조)
-PRECOMPUTE_DICT_VERSION = "1.5.0"
+# 1.6.0: 운 적용 세력의 층별 무게(대운 22.4 · 세운 14.9 · 월운 9.0 단위, 2027-01-01)
+PRECOMPUTE_DICT_VERSION = "1.6.0"
 
 #: `off` 로 두면 저장소를 쓰지 않고 항상 즉석 빌드한다(로컬·CI 기본 동작 보존).
 _MODE_ENV = "SAJU_PRECOMPUTE_MODE"

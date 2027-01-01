@@ -417,15 +417,22 @@ def _jaeda_state(r, natal, stack):
 
 
 def test_jaeda_resolves_when_self_side_exceeds_wealth() -> None:
-    # 비견 乙卯 운: 재성 33% vs 일간 측 47% → 재성 비율은 30% 이상인데도 '일시적 해소'
+    # 甲子 대운: 재성 35% vs 일간 측 36% → 재성 비율은 30% 이상인데도 '일시적 해소'
     # (원국 성립 유지).
     r = _jaeda_chart()
     natal = detect_structure_patterns(r)
     assert "JAEDA_SINYAK" in {p.pattern_id for p in natal}
-    st = _jaeda_state(r, natal, [LuckGlyph("year", "乙", "卯")])
+    st = _jaeda_state(r, natal, [LuckGlyph("daewoon", "甲", "子")])
     assert st is not None and st.natal_established and not st.operating
     assert st.status_vs_parent == "resolved"
     assert "일간측" in st.evidence[0]
+    # 세운 기둥 하나는 대운보다 가볍다(2027-01-01 층별 무게) — 비견 乙卯 세운은 격차를 줄일
+    # 뿐 뒤집지 못하고(완화), 인성·비견이 함께 오는 癸卯 세운은 뒤집는다(해소).
+    weak = _jaeda_state(r, natal, [LuckGlyph("year", "乙", "卯")])
+    assert weak is not None and weak.operating and weak.status_vs_parent == "weakened"
+    flipped = _jaeda_state(r, natal, [LuckGlyph("year", "癸", "卯")])
+    assert flipped is not None and not flipped.operating
+    assert flipped.status_vs_parent == "resolved"
 
 
 def test_jaeda_weakens_with_resource_and_strengthens_with_wealth() -> None:
@@ -465,7 +472,7 @@ def test_jaeda_reactivates_in_month_after_year_resolution() -> None:
     # — 해소 상태를 하위 운에 가정하지 않는다.
     r = _jaeda_chart()
     natal = detect_structure_patterns(r)
-    year_stack = [LuckGlyph("year", "乙", "卯")]
+    year_stack = [LuckGlyph("year", "癸", "卯")]
     assert not _jaeda_state(r, natal, year_stack).operating
     month = _jaeda_state(r, natal, [*year_stack, LuckGlyph("month", "戊", "辰")])
     assert month is not None and month.operating and month.status_vs_parent == "strengthened"

@@ -382,6 +382,15 @@ FORTUNE_BALANCE_SHADOW_ENABLED: bool = (
     os.environ.get("SAJU_FORTUNE_BALANCE_SHADOW_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+
+# 운 적용 세력 모델의 층별 무게(2027-01-01 데굴님 "무게는 가 안으로 진행해") — 운 기둥 하나의 단위를
+# 층에 따라 달리 둔다. balance = 원국 67 : 대운 15 : 세운 10 : 월운 6(원국 합 100 기준 대운 22.4 ·
+# 세운 14.9 · 월운 9.0 단위), equal = 종전(층과 무관하게 27.5 단위). 서열(대운 ≥ 세운 > 월운)의
+# 근거는 doc/v2_2/LUCK_LAYER_LITERATURE_20261229.md §5, 수치는 설계값이다. 구조 상태(신규·발동·
+# 해소·강화·완화) 판정에만 닿고 사건 점수·운 등급에는 닿지 않는다.
+TRANSIT_LAYER_WEIGHT_MODE: str = (
+    os.environ.get("SAJU_TRANSIT_LAYER_WEIGHT_MODE", "balance").strip().lower() or "balance"
+)
 # 원국 공부 구조 층(2026-12-19 데굴님 "제안대로 진행" — 합격운 영상 대조) — 월지(본기 십성·지장간
 # 투간)와 연주(인성·연지 12운성·공망)로 '공부라는 길로 풀리는 구조인가'를 시험·학업 질문과 학업
 # 리포트 원국 섹션에 싣는다. 서술 전용(점수·판정 불변), 기본 ON. 'false'면 미노출.
