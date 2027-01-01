@@ -799,3 +799,15 @@ npm run test:regression   # cases.jsonl 재실행 — 기존에 맞춘 사례가
 - lint(`_lint_void_ten_god_text`): 다섯 군·여섯 순 정확 커버리지, 발현 방향, 조건 문법, 공망 글자 정합,
   단정 어휘·진단명, 공망 전용 금지 낱말(`_VOID_BANNED_WORDS` — 단념·포기·어차피·낙인 낱말 등).
 - `terminology.json` — 공망 정의에 "천중살이라고도 불러요"를 넣었다(항목 수 불변).
+
+### interpretations/void_ten_god_text.json 1.4.0 — 스스로 그르치기 쉬운 모습 · 풀릴 때의 단서 (2027-01-01 데굴님 승인)
+
+대조 문서 `EXTERNAL_TEXT_GAP_GONGMANG_POST2_20270101.md`, 규격 `GONGMANG_HAP_SEMANTICS.md` §9. 서술 전용.
+
+- `groups[].caution`(선택, 15자 이상) — 그 영역에서 스스로 그르치기 쉬운 모습(주의형 한 줄). 재성·관성·
+  비겁 세 칸에 있다. 공망 글자가 용·희신일 때 `favorable` 바로 뒤에 붙는다.
+- `groups[식상].favorable` — 끝맺지 못하는 까닭을 '완성도 욕심'으로 교체. `groups[인성].conditions
+  [god:편인]` — 문장 보강.
+- `general.releaseCaution`(선택, 15자 이상) — 공망이 풀려도 쥐는 방식이 그대로면 다시 허전해진다는 한 줄.
+  `letGo` 와 같은 자리에 한 번.
+- lint: 두 필드 모두 공망 서술 공용 검사(단정 어휘·진단명·`_VOID_BANNED_WORDS`)를 받는다.
