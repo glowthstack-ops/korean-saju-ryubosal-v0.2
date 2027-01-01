@@ -15,6 +15,7 @@ from saju_manse_analysis.luck import luck_cycles
 
 from saju_api.services.manse_service import calculate
 from saju_engines import fortune_balance_shadow as fb
+from saju_engines import period_v2_config
 from saju_engines.pattern_transit import LuckGlyph, compute_adjusted_strength
 from saju_shared_types.birth_input import BirthInput
 from saju_shared_types.manse_result import ManseV2Result
@@ -78,20 +79,33 @@ def test_functions_follow_the_relation_to_the_excess_element() -> None:
     assert fb.functions_for_excess("火")["土"] == "drain"
 
 
-def test_advice_weights_keep_the_layer_order() -> None:
-    """조언 비중은 대운 > 세운 > 월운 순서이고, 지금 모델은 층과 무관하게 같다."""
-    advice, current = fb.WEIGHT_SETS["balance_advice"], fb.WEIGHT_SETS["current"]
-    assert advice["daewoon"] > advice["year"] > advice["month"] > 0
-    assert set(current.values()) == {1.0}
-    # 원국 67 : 대운 15 → 원국 100 단위 기준 운 기둥 22.4 단위.
-    assert round(advice["daewoon"] * 27.5, 1) == 22.4
+def test_balance_weights_keep_the_layer_order() -> None:
+    """본 무게(균형 비중)는 대운 > 세운 > 월운 순서이고, 종전 무게는 층과 무관하게 같다."""
+    balance, equal = fb.WEIGHT_SETS["balance"], fb.WEIGHT_SETS["equal"]
+    assert balance["daewoon"] > balance["year"] > balance["month"] > 0
+    assert set(equal.values()) == {1.0}
+    # 원국 67 : 대운 15 : 세운 10 : 월운 6 → 원국 100 단위 기준 운 기둥 22.4 · 14.9 · 9.0 단위.
+    assert [round(balance[k] * 27.5, 1) for k in ("daewoon", "year", "month")] == [
+        22.4, 14.9, 9.0,
+    ]
 
 
 # ── 세력 모델의 층별 배수 ───────────────────────────────────────────────────────────────
-def test_layer_weights_default_keeps_the_model_unchanged(metal: ManseV2Result) -> None:
+def test_layer_weights_default_is_the_configured_set(
+    metal: ManseV2Result, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """무게를 넘기지 않으면 설정이 고른 묶음(기본 balance)을 쓴다 — equal 로 돌리면 종전 값이다."""
     stack = [LuckGlyph("year", "丙", "午"), LuckGlyph("month", "戊", "戌")]
+    monkeypatch.setattr(period_v2_config, "TRANSIT_LAYER_WEIGHT_MODE", "balance")
     base = compute_adjusted_strength(metal, stack)
-    same = compute_adjusted_strength(metal, stack, layer_weights=fb.WEIGHT_SETS["current"])
+    same = compute_adjusted_strength(metal, stack, layer_weights=fb.WEIGHT_SETS["balance"])
+    equal = compute_adjusted_strength(metal, stack, layer_weights=fb.WEIGHT_SETS["equal"])
+    assert equal.elements != base.elements
+    monkeypatch.setattr(period_v2_config, "TRANSIT_LAYER_WEIGHT_MODE", "equal")
+    assert compute_adjusted_strength(metal, stack).elements == equal.elements
+    # 모르는 이름은 종전 무게로 돌아가지 않고 본 무게로 본다.
+    monkeypatch.setattr(period_v2_config, "TRANSIT_LAYER_WEIGHT_MODE", "typo")
+    assert compute_adjusted_strength(metal, stack).elements == base.elements
     light = compute_adjusted_strength(
         metal, stack, layer_weights={"year": 1.0, "month": 0.1},
     )
@@ -102,7 +116,7 @@ def test_layer_weights_default_keeps_the_model_unchanged(metal: ManseV2Result) -
 
 # ── 기록 ────────────────────────────────────────────────────────────────────────────────
 def test_record_keeps_status_apart_from_function(metal: ManseV2Result) -> None:
-    rec = fb.fortune_balance_record(metal, "2026-10", "戊戌", "current")
+    rec = fb.fortune_balance_record(metal, "2026-10", "戊戌", "equal")
     assert rec is not None
     assert (rec.year, rec.year_ganji, rec.natal_band) == (2026, "丙午", "중화신약")
     assert [b.layer for b in rec.layers][0] == "natal"
@@ -119,12 +133,12 @@ def test_record_keeps_status_apart_from_function(metal: ManseV2Result) -> None:
     assert by_el["土"].arrives_in == ["month"] and "year" in by_el["火"].arrives_in
     assert "month" not in by_el["火"].arrives_in
     assert rec.rank_in_year is not None and 1 <= rec.rank_in_year <= 12
-    assert "rule=土 over=土" in rec.compact() and "w=current" in rec.compact()
+    assert "rule=土 over=土" in rec.compact() and "w=equal" in rec.compact()
 
 
 def test_record_without_excess_reads_arrivals_by_status(metal: ManseV2Result) -> None:
     """넘친 오행이 없으면 운으로 든 오행만 지위로 가른다."""
-    rec = fb.fortune_balance_record(metal, "2026-12", "庚子", "current")
+    rec = fb.fortune_balance_record(metal, "2026-12", "庚子", "equal")
     assert rec is not None and rec.over_element is None and rec.overflow_rule is None
     by_el = {r.element: r.function for r in rec.roles}
     assert by_el["火"] == "aggravate"            # 세운으로 든 기신
@@ -133,8 +147,8 @@ def test_record_without_excess_reads_arrivals_by_status(metal: ManseV2Result) ->
 
 
 def test_the_two_weight_sets_give_different_balances(metal: ManseV2Result) -> None:
-    cur = fb.fortune_balance_record(metal, "2026-10", "戊戌", "current")
-    adv = fb.fortune_balance_record(metal, "2026-10", "戊戌", "balance_advice")
+    cur = fb.fortune_balance_record(metal, "2026-10", "戊戌", "equal")
+    adv = fb.fortune_balance_record(metal, "2026-10", "戊戌", "balance")
     assert cur is not None and adv is not None
     assert cur.layers[0].elements == adv.layers[0].elements       # 원국은 같다
     assert cur.layers[-1].elements != adv.layers[-1].elements     # 운을 더한 뒤는 다르다
@@ -142,10 +156,10 @@ def test_the_two_weight_sets_give_different_balances(metal: ManseV2Result) -> No
 
 
 def test_no_record_for_inputs_it_cannot_compute(metal: ManseV2Result) -> None:
-    assert fb.fortune_balance_record(metal, "2026", "丙午", "current") is None
-    assert fb.fortune_balance_record(metal, "2026-10", "", "current") is None
+    assert fb.fortune_balance_record(metal, "2026", "丙午", "equal") is None
+    assert fb.fortune_balance_record(metal, "2026-10", "", "equal") is None
     unknown = calculate(_METAL.model_copy(update={"birth_time": None}))
-    assert fb.fortune_balance_record(unknown, "2026-10", "戊戌", "current") is None
+    assert fb.fortune_balance_record(unknown, "2026-10", "戊戌", "equal") is None
 
 
 def test_records_dedupe_and_cap_the_months(metal: ManseV2Result) -> None:

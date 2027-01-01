@@ -223,4 +223,5 @@ def test_report_uses_same_dict_version() -> None:
     # 1.3.0: 일간 감당 조건(2026-11-13 2차).
     # 1.4.0: 같은 계열 추가 교정(2026-11-13 3차).
     # 1.5.0: 살인상생 표지 strong_dm_seal(2026-12-30).
-    assert precompute_service.PRECOMPUTE_DICT_VERSION == "1.5.0"
+    # 1.6.0: 운 적용 세력의 층별 무게(2027-01-01) — 저장된 pattern_states 재계산.
+    assert precompute_service.PRECOMPUTE_DICT_VERSION == "1.6.0"

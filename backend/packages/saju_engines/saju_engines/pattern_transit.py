@@ -85,6 +85,7 @@ from saju_shared_types.structure_patterns import (
     PatternTransitType,
 )
 
+from . import period_v2_config
 from .pattern_conditions import (
     DM_SPENDING_IDS,
     FRAIL_BANDS,
@@ -131,8 +132,29 @@ _T3_CAPACITY: dict[str, str] = {
 }
 _LUCK_STEM_UNITS = sum(DIST_STEM_WEIGHT.values()) / len(DIST_STEM_WEIGHT)  # 10
 _LUCK_BRANCH_UNITS = sum(DIST_BRANCH_WEIGHT.values()) / len(DIST_BRANCH_WEIGHT)  # 17.5
-#: 운 기둥 하나(천간 + 지지)의 단위 — 원국 합 100 기준 27.5. 층별 무게 실험의 기준 단위다.
+#: 운 기둥 하나(천간 + 지지)의 기준 단위 — 원국 합 100 기준 27.5. 층별 배수가 여기에 곱해진다.
 LUCK_PILLAR_UNITS = _LUCK_STEM_UNITS + _LUCK_BRANCH_UNITS
+#: 층별 배수 묶음(2027-01-01 데굴님 결정 — 본 무게는 balance).
+#: balance = 원국 67 : 대운 15 : 세운 10 : 월운 6 — 원국 합 100 기준 대운 22.4 · 세운 14.9 ·
+#: 월운 9.0 단위. equal = 종전(층과 무관하게 27.5 단위, `SAJU_TRANSIT_LAYER_WEIGHT_MODE=equal`).
+LAYER_WEIGHT_SETS: dict[str, dict[str, float]] = {
+    "equal": {"daewoon": 1.0, "year": 1.0, "month": 1.0},
+    "balance": {
+        "daewoon": 15 / 67 * 100 / LUCK_PILLAR_UNITS,
+        "year": 10 / 67 * 100 / LUCK_PILLAR_UNITS,
+        "month": 6 / 67 * 100 / LUCK_PILLAR_UNITS,
+    },
+}
+
+
+def default_layer_weights() -> Mapping[str, float]:
+    """본 무게 — 설정(`period_v2_config.TRANSIT_LAYER_WEIGHT_MODE`)이 고른 층별 배수.
+
+    모르는 이름이면 balance 로 본다(설정 오타가 종전 무게로 조용히 돌아가지 않게).
+    """
+    return LAYER_WEIGHT_SETS.get(
+        period_v2_config.TRANSIT_LAYER_WEIGHT_MODE, LAYER_WEIGHT_SETS["balance"],
+    )
 _BOUND_FACTOR = 0.5
 _CLASH_FACTOR = 0.7
 
@@ -346,10 +368,11 @@ def _natal_glyphs(result: ManseV2Result) -> list[_Glyph]:
 def _luck_glyphs(
     dm: Stem, stack: Sequence[LuckGlyph], layer_weights: Mapping[str, float] | None = None,
 ) -> list[_Glyph]:
-    """운 스택의 글자별 단위 — `layer_weights`(층 이름 → 배수)가 있으면 그 층 단위에 곱한다."""
+    """운 스택의 글자별 단위 — 층별 배수(`layer_weights`, 없으면 본 무게)를 그 층 단위에 곱한다."""
+    weights = default_layer_weights() if layer_weights is None else layer_weights
     out: list[_Glyph] = []
     for g in stack:
-        w = float(layer_weights.get(g.layer, 1.0)) if layer_weights else 1.0
+        w = float(weights.get(g.layer, 1.0))
         tg = str(ten_god(dm, Stem(g.stem)))
         out.append(_Glyph(("stem", "luck", g.stem), {tg: _LUCK_STEM_UNITS * w}, {tg}))
         contrib: dict[str, float] = {}

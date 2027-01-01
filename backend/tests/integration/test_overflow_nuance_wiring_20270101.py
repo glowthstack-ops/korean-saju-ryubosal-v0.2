@@ -95,12 +95,12 @@ def test_balance_record_goes_to_the_log_only(rows: list[str]) -> None:
     logged = [r for r in rows if r.startswith(_LOG_KEY)]
     # 달마다 무게 묶음 두 가지를 나란히 남긴다.
     assert [r.split(" w=")[1].split(" ")[0] for r in logged if "period=2026-10 " in r] == [
-        "current", "balance_advice",
+        "balance", "equal",
     ]
     assert all("rule=土 over=土" in r for r in logged if "period=2026-10 " in r)
     # LLM 입력에는 싣지 않는다.
     assert "fortune_balance" not in text and "over_supported" not in text
-    assert "w=balance_advice" not in text
+    assert "w=balance" not in text
 
 
 def test_flag_off_writes_no_record(rows: list[str], monkeypatch: pytest.MonkeyPatch) -> None:

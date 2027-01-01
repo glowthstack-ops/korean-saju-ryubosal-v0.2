@@ -86,9 +86,10 @@ def test_timeline_marks_only_the_month_with_the_glyph() -> None:
         if r.pattern_id == "JAEGWANIN_SANGSAENG"
     )
     # 월 층에서 조건이 갖춰지는 것은 '발동'으로 적는다(2026-12-29 — 구조가 선다는 말은 대운 층에만).
-    assert row.summary == "원국 미성립 → 3월 발동"
-    cell = next(c for c in row.months if c is not None and c.status == "new")
-    assert "관성 卯(월운)" in cell.legs
+    # 2027-01-01 층별 무게: 세운이 가벼워져 관성 甲이 드는 6월도 발동으로 선다.
+    assert row.summary == "원국 미성립 → 3·6월 발동"
+    new_cells = [c for c in row.months if c is not None and c.status == "new"]
+    assert [c.legs.split(" · ")[1] for c in new_cells] == ["관성 卯(월운)", "관성 甲(월운)"]
 
 
 def test_window_lines_and_change_lines_carry_leg_glyphs(degool) -> None:

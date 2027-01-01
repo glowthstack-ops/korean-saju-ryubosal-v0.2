@@ -13,8 +13,8 @@
     들어온 오행을 지위로(보충·유지·부담) 가른다.
 
 정하지 않은 것 두 가지는 나란히 기록한다(어느 쪽이 실제와 맞는지는 기록을 쌓아 본 뒤 정한다).
-  - 운 층의 무게: 지금 모델(층과 무관하게 같음)과 조언의 균형 비중(원국 67 : 대운 15 : 세운 10 :
-    월운 6). 서열(대운 ≥ 세운 > 월운)은 문헌의 자연어 서술과 같다 —
+  - 운 층의 무게: 본 무게인 균형 비중(원국 67 : 대운 15 : 세운 10 : 월운 6 — 2027-01-01 데굴님
+    결정)과 종전 무게(층과 무관하게 같음). 서열(대운 ≥ 세운 > 월운)은 문헌의 자연어 서술과 같다 —
     doc/v2_2/LUCK_LAYER_LITERATURE_20261229.md §5.
   - 과다 판정: 절대 기준(원국 과다 기준과 같은 값)·상대 기준(그 해 열두 달 중 순위)·지금 태과
     규칙(`luck_cycles.yongsin_overflow_element`).
@@ -56,21 +56,18 @@ from saju_shared_types.manse_result import ManseV2Result
 
 from .event_scoring import favorability_map
 from .pattern_transit import (
-    LUCK_PILLAR_UNITS,
+    LAYER_WEIGHT_SETS,
     LuckGlyph,
     compute_adjusted_strength,
     daewoon_ganji_by_year,
 )
 from .simple_reading import month_ganji_of_year
 
-#: 조언의 균형 비중(원국 67 : 대운 15 : 세운 10 : 월운 6) — 원국을 100 단위로 둔 운 기둥의 단위.
-_ADVICE_UNITS: dict[str, float] = {
-    "daewoon": 15 / 67 * 100, "year": 10 / 67 * 100, "month": 6 / 67 * 100,
-}
-#: 무게 묶음 — 이름 → 층별 배수(운 기둥 하나의 단위 `LUCK_PILLAR_UNITS` 에 곱한다).
+#: 무게 묶음 — 이름 → 층별 배수. 세력 모델의 묶음을 그대로 쓴다(balance = 본 무게, equal = 종전).
+#: 설정으로 본 무게를 바꿔도 기록은 늘 두 묶음을 나란히 남긴다.
 WEIGHT_SETS: dict[str, dict[str, float]] = {
-    "current": {"daewoon": 1.0, "year": 1.0, "month": 1.0},
-    "balance_advice": {k: v / LUCK_PILLAR_UNITS for k, v in _ADVICE_UNITS.items()},
+    "balance": dict(LAYER_WEIGHT_SETS["balance"]),
+    "equal": dict(LAYER_WEIGHT_SETS["equal"]),
 }
 #: 일간 쪽 세력이 '그대로'인 범위(%p) — 구조 상태 판정의 세력 변화 기준과 같은 값.
 SELF_SIDE_BAND = 5.0
