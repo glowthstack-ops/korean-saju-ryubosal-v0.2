@@ -218,6 +218,7 @@ from saju_engines.month_coverage_audit import (
     build_coverage_notes,
 )
 from saju_engines.movement_timing_shadow import detect_movement_timing_shadow
+from saju_engines.offer_reversal_lens import offer_reversal_block
 from saju_engines.output_wealth_term import fix_wealth_generation_term
 from saju_engines.overseas_work import (
     OVERSEAS_DIRECTIVE,
@@ -6908,6 +6909,10 @@ def _agent_relation_context(
 
 #: 진입 사건 키 — 통로 블록 대상(EMPLOYMENT_HISTORY_CALIBRATION.md §4, 2026-10-22).
 _ENTRY_CHANNEL_KEYS = frozenset({EventKey.JOB_GAIN, EventKey.CAREER_CHANGE})
+#: 성사 뒤 번복 주의 블록을 싣는 사건 키(2027-01-01) — 합격·채용·승진·이직 제안을 묻는 질문.
+_OFFER_REVERSAL_EVENT_KEYS = frozenset({
+    EventKey.JOB_GAIN, EventKey.CAREER_CHANGE, EventKey.PROMOTION, EventKey.EDUCATION_ADMISSION,
+})
 _ENTRY_CHANNEL_DIRECTIVE = ENTRY_CHANNEL_DIRECTIVE  # 공용(entry_channel) — 리포트와 동일
 _PERSONAL_REPEAT_DIRECTIVE = PERSONAL_REPEAT_DIRECTIVE  # 공용(context_reducer) — 리포트와 동일
 
@@ -10139,6 +10144,25 @@ def chat(
         _logger.info(
             "exam_caution_lens lines=%d stage=%d periods=%d thread=%s",
             len(_ec_lines), len(_ec_stage), len(_ec_periods), thread_id,
+        )
+    # 성사 뒤 번복 주의(2027-01-01 실사례 대조 — 데굴님 "E도 진행해줘") — 직업·학업 질문의 후보 달
+    # 가운데 세운 천간 상관이 월운 천간 정관을 극하는 달을 싣는다. 합격 후보 줄의 표지는 그대로 두고
+    # 서술 블록으로만 알린다(점수·합격 기류 표지 불변).
+    if (
+        result is not None
+        and period_v2_config.OFFER_REVERSAL_LENS_ENABLED
+        and (
+            intent.domain in (Domain.CAREER, Domain.EDUCATION)
+            or intent.event_key in _OFFER_REVERSAL_EVENT_KEYS
+        )
+    ):
+        _or_lines = offer_reversal_block(
+            result, [(c.period, c.ganji) for c in payload.event_candidates],
+        )
+        trailing.extend(_or_lines)
+        _logger.info(
+            "offer_reversal_lens lines=%d candidates=%d thread=%s",
+            len(_or_lines), len(payload.event_candidates), thread_id,
         )
     # 부동산 거래 질문(2026-12-19 부동산 매매운 영상 대조 — 데굴님 "그래 제안대로 진행할께") —
     # 거래 방향·명의자 안내 지시문과, 인성 운을 바탕으로 본 [부동산 매매 결] 블록을 싣는다. 해는

@@ -2388,6 +2388,19 @@ class _ReportData:
         periods = [(lb, self._ganji_by_label.get(lb, "")) for lb in sorted(set(labels))]
         return exam_caution_block(self.result, periods)
 
+    def offer_reversal_lines(self, labels: list[str]) -> list[str]:
+        """성사 뒤 번복 주의 블록 — 채팅 말미와 같은 엔진 함수(2027-01-01 실사례 대조).
+
+        섹션 후보 기간의 달 가운데 세운 천간 상관이 월운 천간 정관을 극하는 달을 알린다. 플래그
+        OFF·라벨 없음·성립한 달 없음이면 빈 목록. 서술 전용(점수·합격 기류 표지·판정 불변).
+        """
+        from saju_engines.offer_reversal_lens import offer_reversal_block
+
+        if not period_v2_config.OFFER_REVERSAL_LENS_ENABLED or not labels:
+            return []
+        periods = [(lb, self._ganji_by_label.get(lb, "")) for lb in sorted(set(labels))]
+        return offer_reversal_block(self.result, periods)
+
     def season_fortune_lines(self, labels: list[str]) -> list[str]:
         """계절 길흉 구간 참고 줄 — 채팅 창 블록과 같은 엔진 함수(2026-11-18).
 
@@ -6096,6 +6109,20 @@ def build_section_context(
             _em_edu = data.element_mode_lines(_role_labels, "education")
             if _em_edu:
                 lines += ["", *_em_edu]
+        # 성사 뒤 번복 주의(2027-01-01 실사례 대조) — 직업 도메인 섹션(연도 스펙트럼 섹션 제외 — 한
+        # 리포트에 한 번)과 학업 주제의 주목할 달 섹션에, 세운 상관 × 월운 정관이 서는 달을 싣는다
+        # (채팅과 같은 블록). 조건이 서는 달은 후보 선별과 무관하게 예측 창의 달 전체에서 본다 —
+        # 후보로 뽑힌 달만 넘기면 줄이 빠진다(2026-12-20 횡재 조건 대조와 같은 배선 교훈).
+        if (section_domain == "career" and sid not in _YEAR_SPECTRUM_SECTIONS) or (
+            spec.topic == "education" and sid in _MONTH_OVERVIEW_SECTIONS
+        ):
+            _offer_years = set(_forecast_years(spec, data.today))
+            _offer_rev = data.offer_reversal_lines([
+                lb for lb in data._ganji_by_label
+                if len(lb) == 7 and lb[:4].isdigit() and int(lb[:4]) in _offer_years
+            ])
+            if _offer_rev:
+                lines += ["", *_offer_rev]
         # 재물 섹션 — 원국 횡재 그릇(운 분리 잠재구조) 표면화(Phase 1).
         if sid in _WEALTH_CAPACITY_SECTIONS:
             # 재물 창고 갖춤 줄이 위 블록에 이미 실렸으면 되풀이하지 않는다.

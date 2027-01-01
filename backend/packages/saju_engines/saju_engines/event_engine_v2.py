@@ -2203,7 +2203,8 @@ def _apply_luck_structure_flags(
     """A2 구조 배경(2026-09-18 승인) — favorability(fav_adj)만 보정, 점수·순위·사건 종류 불변.
 
     - 충근: 용·희신 천간의 유일한 뿌리가 충 → −STRUCTURE_ROOT_PENALTY, 기·구신 뿌리 충 →
-      +절반(흉 정리).
+      +절반(흉 정리 — 충하는 운 지지가 용·희신일 때만). 土끼리의 충(辰戌·丑未)은 충근이 아니다
+      (2027-01-01, 판정은 `luck_structure_flags`).
     - 개두·절각(운 기둥): 억제되는 쪽이 용·희신이면 −STRUCTURE_PILLAR_PENALTY, 기·구신이면 +절반.
       원국 기둥의 개두·절각은 감점 없이 표지만(데굴님 결정 — 실증 근거 부재).
     - 통관 부재: −STRUCTURE_PILLAR_PENALTY(대립을 중재할 기운 없음).

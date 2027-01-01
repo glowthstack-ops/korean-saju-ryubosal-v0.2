@@ -359,6 +359,14 @@ EXAM_CAUTION_LENS_ENABLED: bool = (
     os.environ.get("SAJU_EXAM_CAUTION_LENS_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 성사 뒤 번복 주의 층(2027-01-01 데굴님 "E도 진행해줘" — 실사례 대조) — 세운 천간 상관이 월운 천간
+# 정관을 극하는 달(7,200달 중 72달)에 '합격·채용·승진 소식이 와도 확정 절차가 끝날 때까지 더 챙길
+# 달'이라고 알린다. 직업·학업 질문과 직업·학업 리포트 기간 섹션에 싣는다. 서술 전용(점수·합격 기류
+# 표지·판정 불변), 기본 ON. 'false'면 미노출.
+OFFER_REVERSAL_LENS_ENABLED: bool = (
+    os.environ.get("SAJU_OFFER_REVERSAL_LENS_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 원국 공부 구조 층(2026-12-19 데굴님 "제안대로 진행" — 합격운 영상 대조) — 월지(본기 십성·지장간
 # 투간)와 연주(인성·연지 12운성·공망)로 '공부라는 길로 풀리는 구조인가'를 시험·학업 질문과 학업
 # 리포트 원국 섹션에 싣는다. 서술 전용(점수·판정 불변), 기본 ON. 'false'면 미노출.
