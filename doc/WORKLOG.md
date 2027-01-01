@@ -15598,4 +15598,4 @@ maintained scripts mypy gate clean) · `./scripts/run_suite.sh` 최종 트리(no
 - **닿는 곳**: 용신 역할표를 읽는 곳 전부(만세력·채팅·리포트·운 점수) — 조건에 드는 명식만. 저장된 사전계산이 옛 역할표로 남지 않게 `PRECOMPUTE_DICT_VERSION` 을 1.6.0 → 1.7.0 으로 올렸다(전 명식의 저장분이 다시 계산된다).
 - **확인하지 못한 것**: 바뀐 명식의 실제 이력 대조, 실제 LLM 답변.
 - **검사 파일**: `tests/unit/test_strong_seal_officer_guard_20270101.py`(신규 8건 — 조건 2 · 경로 2 · 반례 3 · 문구 1). 규격: `YONGSIN_OFFICER_LITERATURE_20261230.md` §9.
-
+- **검증**: `./scripts/gates.sh` 4종 — ruff exit 0(`All checks passed`) · production mypy gate clean(538 파일) · maintained scripts mypy gate clean(18 파일) · 전체 스위트 `VALID_SUITE_PASS`(test_exit_code 0, 시작·종료 head `45bdbec5`·지문 `92ed4ead…` 동일).
