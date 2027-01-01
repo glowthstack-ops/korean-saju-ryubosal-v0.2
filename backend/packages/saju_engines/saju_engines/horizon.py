@@ -107,6 +107,13 @@ def year_when_span_years(intent: IntentJson) -> int:
     return YEAR_WHEN_SPAN_YEARS
 
 
+#: 달 두 칸(진입 시기)을 싣지 않는 연 단위·구조 지평 — 지평 지시가 "달별 흐름은 풀지 말 것"·"월별
+#: 나열은 하지 말고"라고 적는 종류다. 호출부(chat)는 이 종류에서 두 칸 지시를 따로 붙이지도
+#: 않는다(2027-01-01 후속 — 종전에는 지평이 두 칸을 끈 경우를 '지평이 안 붙였다'로 읽고 다시
+#: 붙여 달을 들라는 지시와 달을 풀지 말라는 지시가 같은 입력에 실렸다).
+YEAR_UNIT_KINDS: frozenset[str] = frozenset({"natal_trait", "year_when"})
+
+
 def resolve_horizon(question: str, intent: IntentJson) -> HorizonPolicy | None:
     """무시점 미래 질문의 지평 정책을 정한다. 명시적 장기 질문은 None(10년 digest 유지).
 

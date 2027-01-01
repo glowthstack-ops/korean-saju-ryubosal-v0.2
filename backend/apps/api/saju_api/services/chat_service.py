@@ -150,6 +150,7 @@ from saju_engines.graph_retrieval import structure_facts, timeline_year_of
 from saju_engines.hidden_latent_activation import hidden_latent_block
 from saju_engines.horizon import (
     ENTRY_WINDOW_DIRECTIVE,
+    YEAR_UNIT_KINDS,
     horizon_directive,
     month_add,
     resolve_horizon,
@@ -6926,8 +6927,16 @@ def _entry_window_directive_needed(
     intent: IntentJson, horizon, *, is_retro: bool, is_structural: bool,
 ) -> bool:
     """두 칸 지시를 지평 경로와 별도로 붙여야 하는가 — 진입 사건·미래·비구조이면서 지평 지시에
-    이미 포함되지 않았을 때(시점 명시 질문 '이번 11월에 취업' 포함, 2026-10-22 실답)."""
+    이미 포함되지 않았을 때(시점 명시 질문 '이번 11월에 취업' 포함, 2026-10-22 실답).
+
+    연 단위·구조 지평(`YEAR_UNIT_KINDS` — "몇 년도에 이직하게 될까?"·"이직할수록 연봉이 오르는
+    사주야?")은 지평이 일부러 두 칸을 끈 것이라 여기서도 붙이지 않는다(2027-01-01 후속). 종전에는
+    지평 지시의 "달별 흐름은 풀지 말 것"과 두 칸 배정의 "유력한 달은 하나도 빠뜨리지 말고"가 같은
+    입력에 실렸다.
+    """
     if intent.event_key not in _ENTRY_CHANNEL_KEYS or is_retro or is_structural:
+        return False
+    if horizon is not None and getattr(horizon, "kind", "") in YEAR_UNIT_KINDS:
         return False
     return not (horizon is not None and getattr(horizon, "entry_window", False))
 
@@ -9367,6 +9376,9 @@ def chat(
         favorability=_fav_override,
         favorability_confirmed=_fav_override is not None,
         overview_mode=_overview_mode,
+        # 타고난 구조를 묻는 턴(지평 natal_trait)은 유리·불리 쪽 가르기 대상이 아니다
+        # (2027-01-01 후속).
+        structure_turn=horizon is not None and horizon.kind == "natal_trait",
         # P2-3a — 축소 전에 후보 범위를 산출한다. 플래그 OFF 동안 선별·출력 불변.
         process_context=_process_context,
         process_scope_audit=_process_scope_audit,
@@ -9381,7 +9393,11 @@ def chat(
     # 교제 상태(2단계 프로필) — 같은 영역 관계 후보 해석 분기용(2026-10-27). 미입력이면 빈 값.
     payload.relationship_status = relationship_status or ""
     # 답의 축이 시기가 아닌 턴 — 달 서술 의무(기반 최고 달·유력 달 종합의 누락 금지)를 뺀다.
-    payload.timeline_optional = _pick_asked or _continue_asked
+    # 타고난 구조를 묻는 턴(지평 natal_trait — "이직할수록 연봉이 오르는 사주야?")도 같다(2027-01-01
+    # 후속): 지평 지시가 "달별 흐름은 풀지 말 것"이라, 달 순위는 시기 참고 자료로만 남긴다.
+    payload.timeline_optional = (
+        _pick_asked or _continue_asked or (horizon is not None and horizon.kind == "natal_trait")
+    )
 
     # P1-6 §12 — 관계 벡터 shadow 최종화(reducer 이후 단일 지점): production Top-N
     # (payload.event_candidates)이 확정된 지금, 상세 Draft에만 legacy audit/rank를

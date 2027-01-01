@@ -326,6 +326,37 @@ def recommended_candidates(ranked: Sequence[Any], side_of: SideOf | None = None)
     return out
 
 
+def keep_recommended(
+    picked: Sequence[Any], ranked: Sequence[Any], side_of: SideOf | None = None,
+) -> list[Any]:
+    """고른 후보에 추천 시기 후보가 빠졌으면 유리 쪽의 끝자리와 바꿔 넣는다.
+
+    쪽별 배분(`select_by_side` 의 전체)은 각 쪽 안에서 순위 순으로 고르는데, 순위의 첫 축은
+    가능성 점수가 아닐 수 있어 추천 시기(가능성 하한 이상·유리 쪽)가 유리 쪽 칸에서 밀릴 수 있다.
+    같은 화면의 추천 시기 줄이 가리키는 시기가 시점 목록에 없으면 두 줄이 어긋난다.
+
+    Args:
+        picked: 쪽별로 고른 후보.
+        ranked: 추천 시기를 고를 모집단(가능성 순, 부담 사건은 호출자가 뺀다).
+        side_of: 후보 → 쪽 판정(기본 `candidate_side`).
+
+    Returns:
+        유리 쪽 칸 수를 그대로 둔 채 추천 후보를 넣은 목록. 유리 쪽 칸이 추천 후보보다 적으면
+        넣을 수 있는 만큼만 넣는다(다른 쪽 칸은 건드리지 않는다).
+    """
+    of = side_of or candidate_side
+    out = list(picked)
+    recs = recommended_candidates(ranked, of)
+    for rec in recs:
+        if any(rec is c for c in out):
+            continue
+        for i in range(len(out) - 1, -1, -1):
+            if of(out[i]) == POS and not any(out[i] is r for r in recs):
+                out[i] = rec
+                break
+    return out
+
+
 @dataclass(frozen=True)
 class SideComposition:
     """질문 기간의 유불리 구성 — 시기(달 또는 해)마다 한 쪽.
@@ -567,6 +598,7 @@ __all__ = [
     "candidate_side",
     "composition_line",
     "is_burden_scope",
+    "keep_recommended",
     "read_asked_side",
     "recommend_line",
     "recommended_candidates",

@@ -1433,6 +1433,7 @@ def resolve_asked_side(
     period_start: str | None,
     current_label: str | None,
     date_selection: bool = False,
+    structure_turn: bool = False,
 ) -> AskedSide:
     """이번 턴의 묻는 쪽 — 플래그·질문 유형·기간 조건을 통과할 때만 'none'이 아닌 값.
 
@@ -1442,8 +1443,11 @@ def resolve_asked_side(
         period_start: 후보 축소에 쓰는 유효 창의 시작 라벨.
         current_label: 오늘이 속한 절기 월운 라벨(YYYY-MM) 또는 오늘 날짜의 'YYYY-MM'.
         date_selection: 택일 표가 실리는 턴인가(날이 골자라 대상이 아니다).
+        structure_turn: 타고난 구조가 그러한지를 묻는 턴인가(지평 natal_trait). 답의 축이 원국
+            구조라 달을 유리·불리로 가르는 대상이 아니다 — "~오르는 사주야?"의 '오르는'이 유리한
+            달을 묻는 표지로 읽혀 "그 순서대로 달을 들 것" 지시가 지평 지시와 부딪혔다.
     """
-    if not period_v2_config.ASKED_SIDE_ENABLED or date_selection:
+    if not period_v2_config.ASKED_SIDE_ENABLED or date_selection or structure_turn:
         return SIDE_NONE
     if intent.query_type not in _ASKED_SIDE_QUERY_TYPES:
         return SIDE_NONE
@@ -2883,6 +2887,7 @@ def build_llm_input(
     living_room_facing: str | None = None,
     favorability: dict[str, str] | None = None,
     favorability_confirmed: bool = False,
+    structure_turn: bool = False,
 ) -> LlmInput:
     """축소 → 계약 조립 (T3.4+T3.5). 모든 수치는 입력 시점에 확정 완료.
 
@@ -2907,6 +2912,8 @@ def build_llm_input(
     favorability_confirmed: favorability 가 사용자 확정 용신 기준인지(첨언 출처 표기용).
     prior_statements: 이전 발언 원문 줄(시스템 발언 원장에서 이번 발화와 겹치는 문장, 2026-10-01).
         이의·선택지 확인 턴에만 채워지며 비면 블록을 내지 않는다.
+    structure_turn: 타고난 구조를 묻는 턴(지평 natal_trait) — 묻는 쪽 가르기를 하지 않는다
+        (`resolve_asked_side`, 2027-01-01 후속).
     """
     graph_scope = [k for k in [intent.event_key, *intent.event_keys] if k is not None]
     # 다중 도메인 질문(예: '이직, 이사')은 secondary 도메인의 대표 이벤트도 후보 범위에 포함한다
@@ -2946,6 +2953,7 @@ def build_llm_input(
         user_question, intent, period_start=period_start,
         current_label=current_month_label or (today.strftime("%Y-%m") if today else None),
         date_selection=date_selection is not None,
+        structure_turn=structure_turn,
     )
     _side_ranked: list[EventCandidate] = []
     _side_comp = None
