@@ -225,4 +225,5 @@ def test_report_uses_same_dict_version() -> None:
     # 1.5.0: 살인상생 표지 strong_dm_seal(2026-12-30).
     # 1.6.0: 운 적용 세력의 층별 무게(2027-01-01) — 저장된 pattern_states 재계산.
     # 1.7.0: 인수격 칠살 상신 제외(2027-01-01) — 용신 역할표가 바뀌는 명식의 저장분 재계산.
-    assert precompute_service.PRECOMPUTE_DICT_VERSION == "1.7.0"
+    # 1.8.0: 운 글자가 원국 글자에서 덜어 내는 양에 층 배수(2027-01-01) — 구조 상태 재계산.
+    assert precompute_service.PRECOMPUTE_DICT_VERSION == "1.8.0"

@@ -391,6 +391,14 @@ FORTUNE_BALANCE_SHADOW_ENABLED: bool = (
 TRANSIT_LAYER_WEIGHT_MODE: str = (
     os.environ.get("SAJU_TRANSIT_LAYER_WEIGHT_MODE", "balance").strip().lower() or "balance"
 )
+# 운 글자가 원국 글자를 묶거나(합반·합거) 옮기거나(合化) 깎는(충) 양에도 그 운 층의 배수를 곱한다
+# (2027-01-01 데굴님 "묶임의 경우 층배수가 맞아보이네"). 종전에는 층 배수가 운 글자가 더하는
+# 단위에만 먹혀, 월운 글자 하나(9.0 단위)가 원국 월지(30 단위)를 통째로 지웠다. 한 원국 글자에 여러
+# 층이 걸리면 가장 큰 배수를 쓴다. 글자의 '작용 중' 판정은 바꾸지 않는다(세력만). 'false'면 종전.
+TRANSIT_BIND_LAYER_WEIGHT: bool = (
+    os.environ.get("SAJU_TRANSIT_BIND_LAYER_WEIGHT", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 원국 공부 구조 층(2026-12-19 데굴님 "제안대로 진행" — 합격운 영상 대조) — 월지(본기 십성·지장간
 # 투간)와 연주(인성·연지 12운성·공망)로 '공부라는 길로 풀리는 구조인가'를 시험·학업 질문과 학업
 # 리포트 원국 섹션에 싣는다. 서술 전용(점수·판정 불변), 기본 ON. 'false'면 미노출.

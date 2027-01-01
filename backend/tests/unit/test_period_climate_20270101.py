@@ -14,6 +14,7 @@ from saju_manse_analysis.yongsin.candidates import natal_climate_axes
 
 from saju_api.services.manse_service import calculate
 from saju_engines import fortune_balance_shadow as fb
+from saju_engines import period_v2_config
 from saju_engines.pattern_transit import LAYER_WEIGHT_SETS, LuckGlyph, compute_adjusted_strength
 from saju_shared_types.birth_input import BirthInput
 from saju_shared_types.enums import Branch
@@ -44,6 +45,11 @@ def _climate(result: ManseV2Result, *glyphs: tuple[str, str]) -> PeriodClimate:
     out = fb.period_climate(result, stack, strengths, _BALANCE)
     assert out is not None
     return out
+
+
+def _natal_temperature(clim: PeriodClimate) -> float:
+    """기록의 첫 층(원국)의 한난 값."""
+    return clim.layers[0].temperature
 
 
 # ── 계산식(원국 판정과 공용) ────────────────────────────────────────────────────────────
@@ -117,17 +123,28 @@ def test_the_same_glyph_moves_less_in_a_lower_layer(metal: ManseV2Result) -> Non
                for layer in ("daewoon", "year", "month"))
 
 
-def test_lost_units_mark_months_where_the_layer_weight_does_not_apply(
-    metal: ManseV2Result,
+def test_lost_units_follow_the_layer_weight(
+    metal: ManseV2Result, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # 庚申의 申이 월지 巳와 합해 巳의 火 세력이 통째로 묶인다 — 층이 달라도 값이 거의 같다.
+    # 庚申의 申이 월지 巳와 합해 巳의 火 세력이 묶인다 — 묶이는 양도 그 운 층의 배수를 따른다
+    # (월지 29.5 단위 × 대운 0.814 · 세운 0.543 · 월운 0.326).
     daewoon = _climate(metal, ("daewoon", "庚申"))
+    year = _climate(metal, ("year", "庚申"))
     month = _climate(metal, ("month", "庚申"))
-    assert daewoon.lost == month.lost and month.lost >= 25.0
-    assert abs(daewoon.layers[-1].temperature - month.layers[-1].temperature) < 2.0
+    assert (daewoon.lost, year.lost, month.lost) == (24.0, 16.0, 9.6)
+    # 묶임이 가벼운 층일수록 원국의 열이 덜 꺼진다.
+    assert (
+        daewoon.layers[-1].temperature < year.layers[-1].temperature
+        < month.layers[-1].temperature < _natal_temperature(month)
+    )
     assert (month.natal_lost, month.transformed) == (0.0, 0.0)
     # 戊戌은 월간 癸와 합화한다 — 옮겨진 세력이 따로 적힌다.
-    assert _climate(metal, ("month", "戊戌")).transformed > 10.0
+    assert _climate(metal, ("month", "戊戌")).transformed > 5.0
+    # 반례: 설정을 끄면 종전대로 층과 무관하게 통째로 묶인다.
+    monkeypatch.setattr(period_v2_config, "TRANSIT_BIND_LAYER_WEIGHT", False)
+    whole = [_climate(metal, (layer, "庚申")).lost for layer in ("daewoon", "year", "month")]
+    assert whole == [29.5, 29.5, 29.5]
+    monkeypatch.setattr(period_v2_config, "TRANSIT_BIND_LAYER_WEIGHT", True)
     # 반례: 원국 글자와 합·충하지 않는 글자는 두 값이 모두 0 이다.
     plain = _climate(metal, ("month", "壬子"))
     assert (plain.lost, plain.transformed) == (0.0, 0.0)

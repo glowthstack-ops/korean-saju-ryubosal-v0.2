@@ -337,6 +337,9 @@ class _Glyph:
     transform_to: str | None = None  # 化 오행(한자)
     #: 이 글자의 化가 구조 기여로 인정되는가 — 천간 합화는 진합화일 때만(`_true_stem_transform`).
     transform_true: bool = True
+    #: 운 글자가 이 원국 글자를 묶거나 옮기거나 깎는 양에 곱하는 몫(0~1) — 걸린 운 글자의 층 배수
+    #: 가운데 가장 큰 값(`_assign_bind_shares`). 1.0 이면 규칙대로 통째.
+    bind_share: float = 1.0
 
 
 def _natal_glyphs(result: ManseV2Result) -> list[_Glyph]:
@@ -497,15 +500,86 @@ def _true_stem_transform(
     )
 
 
+def _assign_bind_shares(
+    natal: list[_Glyph],
+    luck: list[_Glyph],
+    stack: Sequence[LuckGlyph],
+    sems: Sequence[RelationSemantics],
+    layer_weights: Mapping[str, float] | None,
+) -> None:
+    """운 글자에 걸린 원국 글자마다 잃는 양의 몫(`bind_share`)을 매긴다.
+
+    몫 = 그 원국 글자에 걸린 운 글자(합 상대·충 상대)의 층 배수 가운데 가장 큰 값(1.0 상한).
+    운 글자 하나의 단위는 층에 따라 줄어드는데(`_luck_glyphs`), 그 글자가 원국 글자를 묶거나 옮기는
+    양은 줄지 않아 월운 글자 하나가 원국 월지를 통째로 지우던 것을 같은 배수로 맞춘다. 글자의
+    factor·transform(= '작용 중' 판정의 재료)은 건드리지 않는다.
+
+    Args:
+        natal: 원국 글자(factor·transform 이 이미 매겨진 상태).
+        luck: 운 글자 — `stack` 순서대로 (천간, 지지) 쌍.
+        stack: 운 글자의 층 정보.
+        sems: 이 스택의 운 합 의미화 결과.
+        layer_weights: 층 이름 → 배수. 없으면 본 무게.
+    """
+    weights = default_layer_weights() if layer_weights is None else layer_weights
+    weight_of: dict[int, float] = {}
+    for i, lg in enumerate(stack):
+        w = float(weights.get(lg.layer, 1.0))
+        weight_of[id(luck[2 * i])] = w
+        weight_of[id(luck[2 * i + 1])] = w
+    luck_by_key: dict[tuple[str, str, str], list[_Glyph]] = {}
+    for g in luck:
+        luck_by_key.setdefault(g.key, []).append(g)
+    natal_by_key: dict[tuple[str, str, str], list[_Glyph]] = {}
+    for g in natal:
+        natal_by_key.setdefault(g.key, []).append(g)
+    partner_weight: dict[int, float] = {}
+
+    def _note(target: _Glyph, partners: Sequence[_Glyph]) -> None:
+        for p in partners:
+            w = weight_of.get(id(p), 1.0)
+            if w > partner_weight.get(id(target), 0.0):
+                partner_weight[id(target)] = w
+
+    for sem in sems:
+        kind = "stem" if sem.kind == "stem_combination" else "branch"
+        partners = [
+            lg for occ in sem.occurrences if occ.position == "luck"
+            for lg in luck_by_key.get((kind, "luck", occ.char), [])
+        ]
+        for occ in sem.occurrences:
+            if occ.position == "luck":
+                continue
+            for g in natal_by_key.get((kind, occ.position, occ.char), []):
+                _note(g, partners)
+    luck_branch_glyphs = [g for g in luck if g.key[0] == "branch"]
+    for g in natal:
+        if g.key[0] != "branch":
+            continue
+        b = Branch(g.key[2])
+        _note(g, [
+            lg for lg in luck_branch_glyphs
+            if frozenset({b, Branch(lg.key[2])}) in BRANCH_CLASHES
+        ])
+    for g in natal:
+        if g.factor >= 1.0 and g.transform_to is None:
+            continue
+        heaviest = partner_weight.get(id(g))
+        if heaviest is not None:
+            g.bind_share = min(1.0, heaviest)
+
+
 def _apply_relation_modifiers(
     result: ManseV2Result,
     natal: list[_Glyph],
     luck: list[_Glyph],
     stack: Sequence[LuckGlyph],
+    layer_weights: Mapping[str, float] | None = None,
 ) -> dict[str, list[str]]:
     """합반·합거·합화·충을 글자 factor/transform 으로 옮긴다.
 
-    기존 운 합 의미화 결과를 읽기만 한다(재판정 없음).
+    기존 운 합 의미화 결과를 읽기만 한다(재판정 없음). 원국 글자가 잃는 양의 몫(`bind_share`)도
+    여기서 매긴다(`period_v2_config.TRANSIT_BIND_LAYER_WEIGHT`, `layer_weights` 없으면 본 무게).
 
     Returns:
         구조 기여가 인정되는 化의 표기(化 오행 → ['丁壬合 化木', …]). 진합화가 아닌 천간 합화는
@@ -553,6 +627,8 @@ def _apply_relation_modifiers(
         b = Branch(g.key[2])
         if any(frozenset({b, lb}) in BRANCH_CLASHES for lb in luck_branches):
             g.factor = min(g.factor, _CLASH_FACTOR)
+    if period_v2_config.TRANSIT_BIND_LAYER_WEIGHT:
+        _assign_bind_shares(natal, luck, stack, sems, layer_weights)
     return labels
 
 
@@ -567,9 +643,10 @@ def compute_adjusted_strength(
     Args:
         result: 만세 결과(pillars·force_analysis 필수, 시주 있음).
         stack: 운 글자(대운→세운→월운 순 누적). 비어 있으면 원국 세력 그대로.
-        layer_weights: 층 이름('daewoon'·'year'·'month') → 운 글자 단위에 곱하는 배수. 없으면
-            모든 층이 같은 단위다(구조 상태 판정이 쓰는 기본값). 운 시점 균형 기록
-            (`fortune_balance_shadow`)이 층별 무게를 나란히 재는 데만 쓴다(2027-01-01).
+        layer_weights: 층 이름('daewoon'·'year'·'month') → 운 글자 단위와, 그 글자가 원국 글자를
+            묶거나 옮기거나 깎는 양에 곱하는 배수. 없으면 본 무게(`default_layer_weights`) —
+            구조 상태 판정이 쓰는 값이다. 값을 직접 넘기는 곳은 층별 무게를 나란히 재는 운 시점
+            균형 기록(`fortune_balance_shadow`)뿐이다(2027-01-01).
 
     Returns:
         십성·그룹·오행 세력(%)과 손상 그룹·통근 오행·출현 천간/지지.
@@ -581,7 +658,7 @@ def compute_adjusted_strength(
     base = {tg: float(v) for tg, v in (force.ten_gods.effective_percent or {}).items()}
     natal = _natal_glyphs(result)
     luck = _luck_glyphs(dm, stack, layer_weights)
-    hwa_by_element = _apply_relation_modifiers(result, natal, luck, stack)
+    hwa_by_element = _apply_relation_modifiers(result, natal, luck, stack, layer_weights)
 
     ge = group_elements(STEM_ELEMENT[dm])
     el_of_group = {g: str(e) for g, e in ge.items()}
@@ -619,7 +696,7 @@ def compute_adjusted_strength(
             continue
         for tg, u in g.contrib.items():
             share = u / tg_units[tg] if tg_units.get(tg) else 0.0
-            amount = base.get(tg, 0.0) * share
+            amount = base.get(tg, 0.0) * share * g.bind_share
             if g.transform_to is not None:
                 adj[tg] = adj.get(tg, 0.0) - amount
                 _add_transformed(amount * g.factor, g.transform_to)
@@ -633,9 +710,9 @@ def compute_adjusted_strength(
                 continue
             same_el = g.transform_to is not None and group_of_el.get(g.transform_to) == grp
             if g.transform_to is not None and not same_el:
-                lost = sum(g.contrib.values())
+                lost = sum(g.contrib.values()) * g.bind_share
             elif g.factor < 1.0:
-                lost = sum(g.contrib.values()) * (1.0 - g.factor)
+                lost = sum(g.contrib.values()) * (1.0 - g.factor) * g.bind_share
             else:
                 continue
             damaged_units[grp] = damaged_units.get(grp, 0.0) + lost

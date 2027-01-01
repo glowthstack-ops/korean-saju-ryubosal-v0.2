@@ -78,12 +78,13 @@ def test_seal_flag_condition_is_strong_band_and_heavy_resource_only() -> None:
 
 
 def test_seal_flag_text_on_strong_chart_and_absent_on_frail_chart() -> None:
-    # 신강 명식(합성) — 2014년 세운에서 살인상생이 발동하고 표지 문구가 붙는다.
-    # (2027-01-01 층별 무게로 세운 기둥이 가벼워져, 종전 예시 명식은 세운 발동이 서지 않는다.)
+    # 신강 명식(합성) — 2017년 세운에서 살인상생이 발동하고 표지 문구가 붙는다.
+    # (2027-01-01 층별 무게로 세운 기둥이 가벼워져, 종전 예시 명식은 세운 발동이 서지 않는다.
+    #  같은 날 운 글자가 원국 글자를 묶는 양에도 층 배수가 들어가 발동 해가 2014 → 2017 이 됐다.)
     strong = _chart("1985-04-22", "09:30", "male")
     assert strong.force_analysis is not None
     assert strong.force_analysis.strength.band == "신강"
-    _, lines = _year_lines(strong, "2014")
+    _, lines = _year_lines(strong, "2017")
     seal = [ln for ln in lines if "살인상생" in ln]
     assert seal and seal[0].startswith("[발동]") and _SEAL_FLAG_TEXT in seal[0]
     # 반례: 태신약 명식의 살인상생 발동에는 붙지 않는다.
