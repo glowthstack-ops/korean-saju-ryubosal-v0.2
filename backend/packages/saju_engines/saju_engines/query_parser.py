@@ -1382,6 +1382,24 @@ def work_misfit_domain(text: str) -> Domain | None:
 _CAUTION_RE = re.compile(r"주의|조심|약점|단점|취약|리스크|문제점")
 
 
+#: 날을 골라 달라는 말(좁은 꼴) — '이직하기 좋은 날 잡아줘'·'면접 보기 좋은 날 골라줘'
+#: (2027-01-01 후속 2). 이직·면접은 날을 고르는 질문이 아닌 문장에도 흔히 나와, 넓은 날짜어
+#: ('날짜'·'좋을지'·'적당한 달')로는 받지 않는다('면접 날짜가 잡혔는데 붙을까'는 결과 질문이다).
+#: '좋은 날이 올까'처럼 형편이 풀리는 때를 묻는 관용 표현도 뺀다.
+_DATE_PICK_STRICT_RE = re.compile(
+    r"(?:좋은|괜찮은|되는|무난한|어떤)\s*날(?:짜)?"
+    r"(?!\s*(?:이|은|도)?\s*(?:올까|올지|올\s|오겠|오나|오는|오려|온다|와요|옵니))"
+    r"|길일"
+)
+#: 좁은 꼴로만 택일로 받는 행위 낱말.
+_DATE_PICK_STRICT_ACT_RE = re.compile(r"이직|면접")
+
+
+def is_interview_date_pick(text: str) -> bool:
+    """면접 볼 날을 골라 달라는 말인가('면접 보기 좋은 날 골라줘')."""
+    return "면접" in text and bool(_DATE_PICK_STRICT_RE.search(text))
+
+
 def _detect_event(text: str) -> EventKey | None:
     """가장 먼저 등장하는 이벤트 키."""
     found: list[tuple[int, EventKey]] = []
@@ -1719,6 +1737,11 @@ def _detect_query_type(text: str, subjects_mode: SubjectMode) -> QueryType:
         r"|이력서|지원서|원서|입사|접수|제출|취업|구직",
         text,
     ):
+        return QueryType.DATE_RECOMMENDATION
+    # 이직·면접의 날 고르기(2027-01-01 후속 2) — '이직하기 좋은 날 잡아줘'·'면접 보기 좋은 날
+    # 골라줘'가 분야 개요로 떨어져 추천일 없이 12개월 표로 답했다. 두 낱말은 날을 고르지 않는
+    # 문장에도 흔해 날짜어를 좁은 꼴로만 받는다.
+    if _DATE_PICK_STRICT_ACT_RE.search(text) and _DATE_PICK_STRICT_RE.search(text):
         return QueryType.DATE_RECOMMENDATION
     # 특정 시점에 계약/이사 등을 '해도 될지' 평가하는 질문도 택일로 본다
     # ('7월 4일에 계약·이사… 잘한 결정일까?'). 막연한 '이사 어때'는 제외(시점 표지 필요).
@@ -2151,6 +2174,11 @@ def parse_message(
         # 직종·업종을 바꾸는 말, 퇴직(2026-12-02) — '이직·퇴사' 낱말이 없어도 같은 사건이다.
         if event_key is None and (_JOB_SWITCH_RE.search(piece) or _RETIRE_RE.search(piece)):
             event_key = EventKey.CAREER_CHANGE
+        # 면접 볼 날을 고르는 말(2027-01-01 후속 2) — 면접은 취업 절차의 한 단계라 취업 사건으로
+        # 본다. 사건이 없으면 택일 목적이 이사로 떨어진다(공유 EVENT_WORDS 는 건드리지 않는다 —
+        # '면접'이 든 다른 질문의 분류는 그대로다).
+        if event_key is None and is_interview_date_pick(piece):
+            event_key = EventKey.JOB_GAIN
         # 지역을 옮기는 말('서울로 올라가려는데', 2026-12-02) — 다른 사건이 있으면 동반 키로, 없으면
         # 주 사건으로 이동을 둔다.
         _region_move = bool(_REGION_MOVE_RE.search(piece))

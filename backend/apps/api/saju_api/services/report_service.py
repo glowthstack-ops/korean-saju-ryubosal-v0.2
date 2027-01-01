@@ -426,6 +426,46 @@ def _period_representatives[CandT: PeriodCandidate](
     return reps, {period: list(members) for period, members in picked}
 
 
+def _representatives_by_side(
+    scoped: list[EventCandidate],
+    limit: int,
+    side_of: SideOf,
+    *,
+    keep_recommend: bool = False,
+) -> tuple[list[EventCandidate], dict[str, list[EventCandidate]]]:
+    """시점 대표 전체를 유리·불리·섞임으로 먼저 나눠 구성 비율대로 `limit` 칸을 채운다.
+
+    `_period_representatives` 는 쪽을 가르기 전에 순위 상위 `limit` 시점으로 자른다. 여러 해
+    창에서는 그 상위가 한쪽으로 몰려, 유리한 달이 40개인 기간에도 실린 8시점이 모두 불리한 달인
+    경우가 있었다. 여기서는 시점 대표 전체를 만든 뒤 `asked_side.select_by_side` 로 쪽별 칸을
+    나누고 각 쪽 안에서는 기존 순위 순으로 고른다(새 점수 없음, 유리·불리는 후보가 있으면 한 칸
+    이상). 테마 named view(`_build_period_view`)와 전역 후보(`_ReportData.candidates`)가 같이 쓴다.
+
+    Args:
+        scoped: 기존 순위로 정렬된 후보 풀(절단 전).
+        limit: 고유 시점 상한.
+        side_of: 후보 → 쪽 판정.
+        keep_recommend: 추천 시기 후보(가능성 하한 이상·유리 쪽, 부담 사건 제외)가 유리 쪽
+            칸에서 밀렸으면 그 쪽 끝자리와 바꿔 넣는가(`asked_side.keep_recommended`) — 추천
+            시기 줄이 함께 실리는 뷰에만 쓴다.
+
+    Returns:
+        (대표 후보 리스트(순위 순), 선정된 시점의 전체 구성원 그룹).
+    """
+    all_reps, all_groups = _period_representatives(
+        scoped, max(len(scoped), 1), _CANDIDATE_RANK_KEY,
+    )
+    picked = select_by_side(all_reps, SIDE_OVERALL, limit, side_of)
+    if keep_recommend:
+        picked = keep_recommended(
+            picked,
+            [c for c in all_reps if str(c.event_key) not in BURDEN_EVENT_KEYS],
+            side_of,
+        )
+    reps = sorted(picked, key=_CANDIDATE_RANK_KEY)
+    return reps, {c.period: all_groups[c.period] for c in reps}
+
+
 def _domain_companions(
     reps: list[EventCandidate],
     groups: dict[str, list[EventCandidate]],
@@ -1436,6 +1476,9 @@ class _ReportData:
         # 관계 벡터 shadow projection(슬라이스 2 beta 노출용) — 채점 직후 확보.
         # 플래그 off면 소비하지 않으므로 출력 무변경.
         self.rel_projections: tuple = self.scorer.take_relationship_shadow()
+        # 시점 배경 — 채점 직후 소비한다(take-and-reset). 랭킹·선정 경로는 이 값을
+        # 보지 않는다. 대표 선정이 끝난 뒤 섹션 evidence 에서만 조회한다.
+        self.daewoon_backgrounds = dict(self.scorer.take_daewoon_hwa_backgrounds())
         # 보고서 내 이미 상세 노출된 canonical episodeKey(중복 억제 원장).
         self.risk_exposed_keys: set[str] = set()
         in_period = [
@@ -1468,9 +1511,27 @@ class _ReportData:
         # career top-8 의 고유 시점이 4개, 2027-02 가 5슬롯 점유). 그래서 **절단 전에**
         # 전체 풀을 시점으로 그룹화하고, 그룹 대표를 기존 순위 그대로 뽑은 뒤 고유 시점
         # 기준으로 top-K 를 고른다. 그룹의 나머지 사건은 버리지 않고 보조 근거로 남긴다.
-        self.candidates, self.period_groups = _period_representatives(
-            pool, _TOP_CANDIDATES, _CANDIDATE_RANK_KEY
-        )
+        # 결실 뉘앙스·상담 결론 산출용 용희기구한 맵(채팅과 동일 원천).
+        self.fav_map: dict[str, str] = favorability_map(self.result)
+        # 기간 라벨 → 간지(뉘앙스 판정·상담 결론용 캐시).
+        self._ganji_by_label: dict[str, str] = {}
+        _lc0 = self.result.luck_cycles
+        if _lc0 is not None:
+            for _p in (*_lc0.yearly_luck, *_lc0.monthly_luck):
+                self._ganji_by_label[_p.label] = _p.ganji
+        # 전역 후보의 쪽별 배분(2027-01-01 후속 2) — 개관·행동 전략 섹션(총운 F-19·F-20·F-20b,
+        # 한해풀이 Y-01·Y-03·Y-04·Y-10~Y-12, named view 가 없는 테마)이 받는 8시점도 유리·불리·
+        # 섞임으로 먼저 나눠 구성 비율대로 채운다. 종전에는 순위 상위 8시점이라 유리한 달이 40개인
+        # 6년 창에서 8시점이 모두 불리한 달인 명식이 있었다(쪽 판정이 위 두 맵을 읽으므로 그 뒤에
+        # 둔다). `SAJU_ASKED_SIDE_ENABLED=false` 면 종전 규칙이다.
+        if period_v2_config.ASKED_SIDE_ENABLED:
+            self.candidates, self.period_groups = _representatives_by_side(
+                pool, _TOP_CANDIDATES, self.side_of,
+            )
+        else:
+            self.candidates, self.period_groups = _period_representatives(
+                pool, _TOP_CANDIDATES, _CANDIDATE_RANK_KEY
+            )
         #: 개관 섹션(전역 후보)에서 시점 대표와 함께 싣는 다른 영역의 사건(2026-11-19).
         self.overview_companions: dict[str, list[EventCandidate]] = _domain_companions(
             self.candidates, self.period_groups
@@ -1479,9 +1540,6 @@ class _ReportData:
         # 선별(중복 제거·방향별 대표)을 거친다. 본문 후보(self.candidates)는 불변.
         self.candidate_pool: list[EventCandidate] = pool
         self.scored = scored  # 전체 점수화(필터 전) — 발현 분기·섹션별 도메인 후보 산출용.
-        # 시점 배경 — 채점 직후 소비한다(take-and-reset). 랭킹·선정 경로는 이 값을
-        # 보지 않는다. 대표 선정이 끝난 뒤 섹션 evidence 에서만 조회한다.
-        self.daewoon_backgrounds = dict(self.scorer.take_daewoon_hwa_backgrounds())
         # 생애 변곡점 연표(F-14, docs/10 3-1 — 2026-08-13 생애 개편): 출생~90세 창의
         # 연 단위 재채점. 세운 간지·운품질은 대운표 sewoon(이미 계산된 전 생애치)을
         # 재사용하고 첫 대운 이전 유년만 온디맨드 보충한다(절대원칙 9 — 채팅 lifetime
@@ -1591,14 +1649,6 @@ class _ReportData:
         self._domain_rank: dict[str, dict[str, tuple[int, bool, int]]] = {}
         # 도메인별 기간 대표 전체(순위순) — 기간 구성·추천 시기 줄의 모집단(2027-01-01).
         self._domain_pool: dict[str, list[EventCandidate]] = {}
-        # 결실 뉘앙스·상담 결론 산출용 용희기구한 맵(채팅과 동일 원천).
-        self.fav_map: dict[str, str] = favorability_map(self.result)
-        # 기간 라벨 → 간지(뉘앙스 판정·상담 결론용 캐시).
-        self._ganji_by_label: dict[str, str] = {}
-        _lc0 = self.result.luck_cycles
-        if _lc0 is not None:
-            for _p in (*_lc0.yearly_luck, *_lc0.monthly_luck):
-                self._ganji_by_label[_p.label] = _p.ganji
         # 테마 증거 번들 — 실행당 1회. 테마 FOCUS 가 아니면 None(기존 경로 유지).
         self.evidence_bundle: ThemeEvidenceBundle | None = (
             build_theme_evidence_bundle(pool, spec.topic, self.side_of)
@@ -4917,17 +4967,8 @@ def _build_period_view(
     """
     scoped = _filter_pool(pool, event_keys=event_keys, polarities=polarities)
     if side_of is not None and polarities is None and period_v2_config.ASKED_SIDE_ENABLED:
-        _all_reps, _all_groups = _period_representatives(
-            scoped, max(len(scoped), 1), _CANDIDATE_RANK_KEY,
-        )
         # 추천 시기 줄(`side_lines`)이 가리키는 시기는 목록에 남긴다 — 유리 쪽 칸 안에서만 바꾼다.
-        _picked = keep_recommended(
-            select_by_side(_all_reps, SIDE_OVERALL, limit, side_of),
-            [c for c in _all_reps if str(c.event_key) not in BURDEN_EVENT_KEYS],
-            side_of,
-        )
-        reps = sorted(_picked, key=_CANDIDATE_RANK_KEY)
-        groups = {c.period: _all_groups[c.period] for c in reps}
+        reps, groups = _representatives_by_side(scoped, limit, side_of, keep_recommend=True)
     else:
         reps, groups = _period_representatives(scoped, limit, _CANDIDATE_RANK_KEY)
     by_period = {c.period: c for c in reps}
@@ -5142,6 +5183,37 @@ def _dedupe_candidates(items) -> tuple[EventCandidate, ...]:
     return tuple(out)
 
 
+#: 요약형 섹션(첫 장 결론·기간 종합)이 근거 블록에 싣는 시점 수.
+_SUMMARY_SUPPORT_PERIODS = 2
+
+
+def _core_clusters(
+    clusters: tuple[SectionPeriodCluster, ...], limit: int, side_of: SideOf,
+) -> tuple[SectionPeriodCluster, ...]:
+    """시점 클러스터에서 핵심 `limit` 개를 고른다(표시는 시점순).
+
+    핵심은 순위 상위 시점이다(2027-01-01 교정) — 클러스터가 시점순이라 종전에는 가장 이른
+    `limit` 개가 '핵심'으로 실렸다. 대표의 순위 키로 고르고, 유리·불리가 함께 있으면 구성 비율대로
+    나눠 각 쪽 안에서 순위 상위를 싣는다(채팅과 같은 공용 함수 `asked_side.select_by_side`).
+    한쪽만 있는 view(주의 관점 등)는 그 쪽의 순위 상위 `limit` 개다.
+    `SAJU_ASKED_SIDE_ENABLED=false` 면 종전 규칙(시점순 앞 `limit` 개)이다.
+
+    Args:
+        clusters: 시점순 클러스터.
+        limit: 고를 시점 수(0 이면 빈 튜플).
+        side_of: 후보 → 쪽 판정.
+    """
+    if not period_v2_config.ASKED_SIDE_ENABLED:
+        return clusters[:limit]
+    by_rep = {id(cl.representatives[0]): cl for cl in clusters if cl.representatives}
+    reps = sorted(
+        (cl.representatives[0] for cl in clusters if cl.representatives),
+        key=_CANDIDATE_RANK_KEY,
+    )
+    top = [by_rep[id(c)] for c in select_by_side(reps, SIDE_OVERALL, limit, side_of)]
+    return tuple(sorted(top, key=lambda cl: cl.period))
+
+
 @dataclass(frozen=True)
 class PolicyEvidenceResult:
     """정책 렌더링 결과 — 표시 내용과 근거 범위를 **일치**시키기 위한 반환값.
@@ -5180,24 +5252,7 @@ def _policy_evidence(
         )
     clusters = _section_period_clusters(present)
     limit = _MODE_PERIOD_LIMIT.get(policy.mode)
-    if limit is None:
-        shown = clusters
-    elif period_v2_config.ASKED_SIDE_ENABLED:
-        # 핵심 N개는 순위 상위 시점이다(2027-01-01 교정) — 클러스터가 시점순이라 종전에는 가장
-        # 이른 N개가 '핵심'으로 실렸다. 대표의 순위 키로 고르고 표시는 시점순 그대로 둔다.
-        # 유리·불리가 함께 있으면 구성 비율대로 나눠 각 쪽 안에서 순위 상위를 싣는다(채팅과 같은
-        # 공용 함수) — 한쪽만 있는 view(주의 관점 등)는 그 쪽의 순위 상위 N개다.
-        _by_rep = {
-            id(cl.representatives[0]): cl for cl in clusters if cl.representatives
-        }
-        _reps = sorted(
-            (cl.representatives[0] for cl in clusters if cl.representatives),
-            key=_CANDIDATE_RANK_KEY,
-        )
-        _top = [_by_rep[id(c)] for c in select_by_side(_reps, SIDE_OVERALL, limit, data.side_of)]
-        shown = tuple(sorted(_top, key=lambda cl: cl.period))
-    else:
-        shown = clusters[:limit]
+    shown = clusters if limit is None else _core_clusters(clusters, limit, data.side_of)
     support = _dedupe_candidates(
         [c for cl in shown for c in cl.representatives]
         + [c for cl in shown for c in cl.companions]
@@ -5211,9 +5266,14 @@ def _policy_evidence(
             + ", ".join(years)
             + f" (총 {len(clusters)}개 시점). 연도·구간 흐름으로만 압축해 서술할 것]"
         )
-        # 요약을 뒷받침하는 범위만 근거로 쓴다(상위 2개).
+        # 요약을 뒷받침하는 범위만 근거로 쓴다(상위 2개). 상위는 순위 상위 시점이고 유리·불리가
+        # 함께 있으면 쪽별로 나눈다(2027-01-01 후속 2 — 직접 서술·재사용 섹션의 핵심 2개와 같은
+        # 규칙). 클러스터가 시점순이라 종전에는 가장 이른 두 시점의 근거만 실려, 머리말은 여섯 해를
+        # 적는데 합 작용·구조 변화 블록은 첫 해 두 달 것이었다.
         support = _dedupe_candidates(
-            c for cl in clusters[:2] for c in cl.representatives
+            c
+            for cl in _core_clusters(clusters, _SUMMARY_SUPPORT_PERIODS, data.side_of)
+            for c in cl.representatives
         )
     else:
         label = {

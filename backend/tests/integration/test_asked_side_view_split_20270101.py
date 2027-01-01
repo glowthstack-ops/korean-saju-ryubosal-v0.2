@@ -31,7 +31,7 @@ from saju_engines.asked_side import (
     keep_recommended,
 )
 from saju_engines.context_reducer import resolve_asked_side
-from saju_engines.horizon import YEAR_UNIT_KINDS, HorizonPolicy
+from saju_engines.horizon import ENTRY_WINDOW_OFF_KINDS, HorizonPolicy
 from saju_engines.job_move_gain import JOB_MOVE_GAIN_HEADER
 from saju_shared_types.birth_input import BirthInput
 from saju_shared_types.intent import IntentJson, SubjectKind, SubjectRef
@@ -153,12 +153,12 @@ def _policy(kind: str) -> HorizonPolicy:
 def test_entry_slot_directive_is_not_reattached_on_year_unit_horizons() -> None:
     needed = chat_service._entry_window_directive_needed
     job = _intent(event_key="career_change")
-    assert YEAR_UNIT_KINDS == {"natal_trait", "year_when"}
-    for kind in sorted(YEAR_UNIT_KINDS):
+    assert {"natal_trait", "year_when"} <= ENTRY_WINDOW_OFF_KINDS
+    for kind in ("natal_trait", "year_when"):
         assert not needed(job, _policy(kind), is_retro=False, is_structural=False), kind
-    # 지평이 없는 진입 질문(시점 명시)과 그 밖의 지평은 종전대로 붙인다.
+    # 지평이 없는 진입 질문(시점 명시)은 종전대로 붙인다(택일·구조 결정형은 후속 2 에서 같이 막았다
+    # — test_asked_side_leftovers_20270101).
     assert needed(job, None, is_retro=False, is_structural=False)
-    assert needed(job, _policy("date_window"), is_retro=False, is_structural=False)
 
 
 def test_structure_turn_has_no_asked_side() -> None:

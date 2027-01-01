@@ -42,7 +42,7 @@
 | 정책 산출 | `saju_engines/horizon.py` — `resolve_horizon(question, intent) → HorizonPolicy \| None`, `horizon_directive`, `month_add` |
 | 배선 | `chat_service.chat()` — vague_future에서 정책 해석: `default_period`(후보 창), 결합 표(앞 N개월 월 단위 + 연 단위, `[운 흐름 요약]` 헤더), `[대운 배경 — N년 흐름]`(연 span 있을 때만), `[답변 지평]` 디렉티브(10년 digest 지시 대체) |
 | 대운 프레이밍 | 구조 결정형(natal_fit)·명시 장기에만 부착 — 즉시·전망형에 붙이면 다시 장기 서술로 흐름 |
-| 진입 시기 두 칸 제외 | `horizon.YEAR_UNIT_KINDS`(`natal_trait`·`year_when` — "몇 년도에 이직하게 될까?") — 지평이 두 칸을 끈 종류에서는 `chat_service._entry_window_directive_needed` 도 두 칸을 다시 붙이지 않는다(2027-01-01 후속: 종전에는 "월별 나열은 하지 말고"·"달별 흐름은 풀지 말 것"과 "유력한 달은 하나도 빠뜨리지 말고"가 같은 입력에 실렸다). 택일 창(`date_window`)·구조 결정형(`structural`)은 이번에 바꾸지 않았다 |
+| 진입 시기 두 칸 제외 | `horizon.ENTRY_WINDOW_OFF_KINDS`(`structural`·`natal_trait`·`date_window`·`year_when`) — 지평 지시가 첫 문단의 틀을 따로 정하는 종류다. `resolve_horizon` 이 이 종류에는 `entry_window` 를 켜지 않고, `chat_service._entry_window_directive_needed` 도 두 칸을 다시 붙이지 않는다. 2027-01-01 후속: 구조 질문·몇 년도("월별 나열은 하지 말고"·"달별 흐름은 풀지 말 것"과 "유력한 달은 하나도 빠뜨리지 말고"가 같은 입력에 실렸다). 후속 2: 택일("이력서 넣기 좋은 날 알려줘" — "첫 문단에서 추천일을 먼저")·구조 결정형("퇴사하고 이직해도 될까?" — "원국 기준 적합성을 먼저")도 같은 입구에서 두 칸 배정의 "첫 문단은 '유력한 달을 찾아보니 ○월…'로 시작"과 부딪혀 함께 막았다(종전 상수 `YEAR_UNIT_KINDS` 는 이 상수로 합쳤다). 지평이 없는 진입 질문(시점 명시 — "이번 3월에 이직할 수 있을까?")은 종전대로 붙인다 |
 | 표 헤더 | `context_reducer` 월·연 혼합 표는 `[운 흐름 요약 — 앞 N개월 월 단위, 이후 M개년 연 단위]` |
 | 회귀 테스트 | `tests/unit/test_answer_horizon.py` — 기준 예시 4질문 + 장기 유지 + 한 줄 안내 |
 
