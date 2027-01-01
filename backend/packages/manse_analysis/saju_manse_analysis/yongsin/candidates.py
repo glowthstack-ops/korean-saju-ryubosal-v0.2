@@ -10,6 +10,11 @@
 (2026-10-15, 2,400명식)에서 신강 쪽 일치율 19~39%(희신 포함 65~82%)를 확인하고도 바꾸지 않기로 했다
 — 특히 재다 신강의 식상생재 선택과 인수격의 관성 상신은 의도된 설계다. 근거·수치: doc/v2_2/
 EXTERNAL_TEXT_GAP_WAHNJAESKY.md §8·§10-1.
+
+인수격 관성 상신의 예외(2027-01-01 데굴님 결정): 일간과 인성이 함께 강한데(신강·태신강, 인성 20%
+이상) 정관이 없으면 관성을 용신으로 세우지 않는다 — 살이 인성을 거쳐 일간을 더 키운다(子平眞詮
+論印綬 "若身印並重，而用七煞，非孤則貧矣"). `_strong_seal_without_officer`, 근거·측정:
+doc/v2_2/YONGSIN_OFFICER_LITERATURE_20261230.md §9.
 """
 
 from __future__ import annotations
@@ -61,6 +66,9 @@ from .operational_role_config import (
     OPERATIONAL_ROLE_CLASS,
     PARTIAL_MAP_ADOPT_AGGREGATED_UNFAVORABLE,
     SPECIAL_SKIP_CLIMATE_DEMOTE,
+    STRONG_SEAL_MIN_RESOURCE,
+    STRONG_SEAL_OFFICER_GUARD,
+    STRONG_SEAL_OFFICER_REASON,
     TEN_GOD_HAP_MODE_PHRASE,
     TEN_GOD_HAP_REASON,
     YONGSIN_STEM_DAMAGE_ENABLED,
@@ -1797,6 +1805,30 @@ def _johu_no_candidate_warning(
     )
 
 
+def _strong_seal_without_officer(
+    band: str, groups: dict[str, float], force: ForceAnalysis, geokguk: GeokgukResult,
+) -> bool:
+    """일간·인성이 함께 강한 인수격인데 정관이 없는가 — 칠살 상신 제외 조건.
+
+    子平眞詮 論印綬 "若身印並重，而用七煞，非孤則貧矣". 정관이 조금이라도 있으면 해당하지 않는다
+    (같은 장 "身旺印强，不愁太過，只要官星淸純"). 규칙·임계는
+    `operational_role_config.STRONG_SEAL_OFFICER_GUARD` 주석.
+
+    Args:
+        band: 신강약 밴드.
+        groups: 십성군 세력(%).
+        force: 세력 분석(정관의 유효 세력을 본다).
+        geokguk: 격국 판정.
+    """
+    if not STRONG_SEAL_OFFICER_GUARD or band not in _STRONG:
+        return False
+    if geokguk.main_structure not in ("정인격", "편인격"):
+        return False
+    if float(groups.get("resource", 0.0)) < STRONG_SEAL_MIN_RESOURCE:
+        return False
+    return float((force.ten_gods.effective_percent or {}).get("정관", 0.0)) <= 0.0
+
+
 def _pattern_model(geokguk: GeokgukResult, g: dict[str, Element]) -> YongsinCandidateModel | None:
     """격국용신형: 성격(成格) 시 상신 그룹을 용신 후보로(보정 레이어). 패격이면 병약이 담당."""
     ev = geokguk.evaluation
@@ -2041,6 +2073,8 @@ def rejected_reason_ko(reason: str) -> str:
         tag, _, rest = reason.removeprefix("climate_penalty:").partition("(")
         level = {"mild": "약한 감점", "severe": "강한 감점"}.get(tag, "감점")
         return f"조후 역행 {level}" + (f"({rest}" if rest else "")
+    if reason == STRONG_SEAL_OFFICER_REASON:
+        return "일간과 인성이 이미 강해, 편관이 인성을 거쳐 일간을 더 키움"
     if reason.startswith("overwhelmed_by_"):
         grp = reason.removeprefix("overwhelmed_by_")
         return f"{_GROUP_KO.get(grp, grp)}에 눌려 힘을 못 씀"
@@ -2137,6 +2171,9 @@ def build_yongsin(
     warnings: list[str] = []
     is_pseudo_follow = False
     pseudo_model: YongsinCandidateModel | None = None
+    # 일간·인성이 함께 강한 인수격에 정관이 없으면 관성 상신 후보 둘을 내지 않는다(2027-01-01).
+    seal_guard = _strong_seal_without_officer(band, groups, force, geokguk)
+    seal_rejected: list[dict] = []
     # 관성 미투출 경쟁 후보(2026-12-30 데굴님 승인) — 비겁 과다 분기에서 관성이 드러나 있지 않을 때
     # 식상 설기 모델을 집계 밖에 함께 올린다(final 불변, 용신 검증이 두 모델을 가른다).
     hidden_officer_model: YongsinCandidateModel | None = None
@@ -2269,9 +2306,15 @@ def build_yongsin(
         models.extend(_weak_band_models(g, groups, strength, force))
     elif band in _STRONG:
         if _resource_overload(groups):
-            if geokguk.main_structure in ("정인격", "편인격"):
+            if geokguk.main_structure in ("정인격", "편인격") and not seal_guard:
                 models.append(_resource_pattern_officer_model(g, strength))
             else:
+                if seal_guard:
+                    seal_rejected.append({
+                        "element": _e(g["officer"]), "model": "resource_pattern_officer",
+                        "score": 0.0, "reason": STRONG_SEAL_OFFICER_REASON,
+                        "reason_ko": rejected_reason_ko(STRONG_SEAL_OFFICER_REASON),
+                    })
                 # P1(2026-07-13): 재성 단독 완성도 계수 — 무근·실령·피극이면 감점(필요성 유지).
                 w_mult, w_notes = _wealth_standalone_operability(
                     pillars, g, month_branch, force
@@ -2373,6 +2416,18 @@ def build_yongsin(
             warnings.append(_johu_warn)
     # 격국(상신)·병약(약신) 보정 축 — 용신을 단독 확정하지 않고 후보 우선순위만 조정.
     pattern = _pattern_model(geokguk, g)
+    if pattern is not None and seal_guard and pattern.yongsin == _e(g["officer"]):
+        seal_rejected.append({
+            "element": pattern.yongsin, "model": pattern.model_type, "score": 0.0,
+            "reason": STRONG_SEAL_OFFICER_REASON,
+            "reason_ko": rejected_reason_ko(STRONG_SEAL_OFFICER_REASON),
+        })
+        pattern = None
+    if seal_rejected:
+        warnings.append(
+            "일간과 인성이 함께 강하고 정관이 없음 — 편관을 용신으로 세우지 않음"
+            "(子平眞詮 論印綬 身印並重而用七煞)"
+        )
     if pattern is not None:
         models.append(pattern)
     # 인성과다면 '인성(印)을 약신으로 쓰는 병약'은 역효과 → 제외.
@@ -2769,7 +2824,7 @@ def build_yongsin(
         for e, (sc, mdl, _role) in useful_sorted[1:]
         if e != roles.get("heesin")  # 채택된 희신은 '기각'이 아니다
         for _why in ["경쟁 후보(점수 차 " + f"{round(useful_sorted[0][1][0] - sc, 4)})"]
-    ] + demoted
+    ] + demoted + seal_rejected
     needed: dict[str, str] = {}
     if yongsin_el:
         needed[yongsin_el] = "용신"
