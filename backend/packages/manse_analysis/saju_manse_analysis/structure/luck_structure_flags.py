@@ -17,6 +17,14 @@ luck_cycles 월 등급)가 적용한다. 점수·사건 종류·순위는 바꾸
   천간의 기반이 흔들린다. 용·희신 천간이면 '기반 손상', 기·구신 천간이면 '흉 정리'.
   "충이 있다고 뿌리가 무조건 뽑히는 것은 아니다" — 그래서 본기(정기)만 보고, 다른 뿌리가 남아
   있으면(같은 오행의 다른 원국 지지 본기) 손상으로 보지 않는다.
+  두 가지 제외(2027-01-01, 데굴님 "그래 제안대로 진행해"): ① 土끼리의 충(辰戌·丑未)은 충근으로
+  보지 않는다 — 두 지지의 본기가 같은 土라 뿌리가 뽑히지 않고(붕충), 창고가 열려 안의 글자가
+  드러나는 쪽이다(창고 층 `storage_gates` 가 맡는다). 강충 방향 규칙(`event_engine_v2`)의 "土끼리는
+  붕충이라 제외"와 같은 기준이다. ② '흉 정리'는 충하는 운 지지가 용·희신일 때만 선다 — 기·구신
+  글자가 기·구신 뿌리를 치는 것은 정리가 아니라 부딪힘이다(월 등급의 '기신 충거'
+  `luck_cycles._branch_dynamics`, 이직과 보수 층 `job_move_gain` 과 같은 기준). 이때 표지 문구
+  ('… 뿌리 … 충')는 사실로 남기고 정리 판정만 하지 않는다. '기반 손상' 쪽은 충하는 글자의 역할을
+  가리지 않는다(종전대로). 85사례 재생 지표는 전후 같았다(doc/WORKLOG.md 같은 날짜 항목).
 - 통관 부재: 운 천간 오행과 일간 오행이 극 관계인데, 둘을 잇는 통관 오행이 원국 표면(천간·지지
   본기)에 없으면 '대립을 중재할 기운 부재'.
 - 구응 손상: 運破格(luck_geok_break)에서 구응이 있다고 본 원국 십성 글자를 운 지지가 충하거나 운
@@ -73,7 +81,8 @@ class LuckStructureFlags:
     natal_gaedu_jeolgak: tuple[str, ...] = ()  # 원국 기둥 표지('월주 개두' 등) — 서술 전용
     chunggeun: tuple[str, ...] = ()  # 충근 표지('丁(희신) 뿌리 亥 충' 등)
     chunggeun_useful: bool = False  # 용·희신 천간의 뿌리가 충 → 기반 손상
-    chunggeun_unfavorable: bool = False  # 기·구신 천간의 뿌리가 충 → 흉 정리(길)
+    # 용·희신 운 지지가 기·구신 천간의 뿌리를 충 → 흉 정리(길)
+    chunggeun_unfavorable: bool = False
     tonggwan_absent: str = ""  # '運木↔일간土 통관 火 부재'
     rescue_damaged: tuple[str, ...] = ()  # 구응이 손상된 運破格 구조 이름('비겁쟁재' 등)
     # 원국에 병·약이 함께 드러나 있는데 운 천간이 천간의 약(구응)을 합으로 묶는 구조 이름 —
@@ -219,10 +228,14 @@ def resolve_luck_structure_flags(
     # ── 충근 ──────────────────────────────────────────────────────────────
     chung_marks: list[str] = []
     ch_useful = ch_unfav = False
+    striker_role = favorability.get(str(BRANCH_ELEMENT[lb]), "")
     natal_pillars = [p for _pos, p in pillar_items if p is not None]
     for hit in natal_pillars:
         nb = Branch(hit.branch)
         if frozenset({lb, nb}) not in BRANCH_CLASHES:
+            continue
+        # 土끼리의 충(辰戌·丑未) — 본기가 같은 오행이라 뿌리가 뽑히는 충이 아니다(붕충).
+        if BRANCH_ELEMENT[lb] == BRANCH_ELEMENT[nb]:
             continue
         root_el = STEM_ELEMENT[main_hidden_stem(nb)]
         # 같은 오행의 다른 뿌리(본기)가 남아 있으면 '뿌리가 뽑힌 것'이 아니다.
@@ -239,7 +252,8 @@ def resolve_luck_structure_flags(
             chung_marks.append(f"{pil.stem}({role or '역할 미상'}) 뿌리 {nb} 충")
             if role in _USEFUL:
                 ch_useful = True
-            elif role in _UNFAVORABLE:
+            elif role in _UNFAVORABLE and striker_role in _USEFUL:
+                # '흉 정리'는 충하는 운 글자가 용·희신일 때만 — 그 밖에는 표지(사실)만 남긴다.
                 ch_unfav = True
     if chung_marks:
         notes.append("충근 — " + " · ".join(chung_marks))

@@ -16,8 +16,16 @@
 
 서술 전용이다 — 점수·사건 선별·운 품질 판정에 관여하지 않는다. 문헌이 주는 것은 방향이고 크기가
 아니며, 방향조차 학파가 갈린다(三命通會 계열은 '歲剋運 吉·運剋歲 凶'의 서열로 본다). 이 엔진의
-판정 우선순위(길흉 = 용신·기신)에 맞는 희기 쪽을 따랐다. 原注가 함께 보라고 한 각 천간의 통근,
-원국의 제압·설기·통관 글자는 반영하지 않으므로 방향 문장은 가능성형으로만 적는다.
+판정 우선순위(길흉 = 용신·기신)에 맞는 희기 쪽을 따랐다. 原注가 함께 보라고 한 원국의 제압·설기·
+통관 글자는 반영하지 않으므로 방향 문장은 가능성형으로만 적는다.
+
+앉은 지지의 뿌리(2027-01-01, 데굴님 "그래 제안대로 진행해"): 原注가 함께 보라고 한 것 가운데 '각
+천간이 앉은 지지의 강약'은 한 가지만 반영한다 — 극을 받는 천간이 제 기둥의 지지에 뿌리를 두면
+(지지 본기가 같은 오행. 丙午·庚申·壬子 등) '눌려서 덜 드러난다·덜 실린다'는 방향 문장을 붙이지 않고,
+뿌리가 있어 쉽게 눌리지 않는다는 사실만 적는다. 滴天髓 地支論 "旺者沖衰衰者拔，衰者沖旺旺神發"
+(약한 글자가 왕한 글자를 치면 왕한 쪽이 움직인다)과 같은 방향이다. 다만 그 구절은 지지의 충을 말한
+것이라, 천간의 극에 옮긴 것은 이 엔진의 해석이다 — 그래서 '격발한다'까지는 적지 않는다. 표본
+1,000명식 10년치에서 방향 문장의 17.6%(부담 쪽 8.9%·도움 쪽 8.7%)가 여기에 든다.
 """
 
 from __future__ import annotations
@@ -30,6 +38,7 @@ from saju_shared_types.constants import (
     CONTROLS,
     STEM_COMBINATIONS,
     STEM_ELEMENT,
+    main_hidden_stem,
     ten_god,
 )
 from saju_shared_types.enums import Branch, Stem
@@ -58,7 +67,9 @@ _INTRO = (
 )
 LUCK_LAYER_STEM_CONTROL_RULE = (
     "사용 규칙: ①방향 문장은 극을 받는 글자의 역할 하나로 붙인 것이다 — '~쪽일 수 있다'로만 말하고 "
-    "그 해·그 달의 길흉 결론으로 쓰지 말 것. 결론은 용신·기신 판정과 사건 후보가 정한다. ②대운의 "
+    "그 해·그 달의 길흉 결론으로 쓰지 말 것. 결론은 용신·기신 판정과 사건 후보가 정한다. "
+    "'쉽게 눌리지 않는다'고 적힌 줄은 극을 받는 글자가 제 지지에 뿌리를 둔 경우다 — 그 글자가 "
+    "눌렸다거나 그 작용이 줄었다고 말하지 말 것. ②대운의 "
     "글자가 눌리는 것은 그 해·그 달에 한한 일이다 — 대운 자체가 바뀐 것처럼 말하지 말 것. ③여기 "
     "없는 극을 운 사이에서 지어내지 말 것. 합과 충은 다른 블록에 있다."
 )
@@ -85,6 +96,8 @@ class LayerStemControl:
         upper_role: 위 층 천간의 역할(용신·희신·한신·기신·구신, 없으면 빈 문자열).
         lower_role: 아래 층 천간의 역할.
         lower_controls_upper: 참이면 아래 층이 위 층을 극한다(세운이 대운을 극함 — 歲伐運).
+        struck_root: 극을 받는 천간이 제 기둥에서 뿌리를 둔 지지(본기가 같은 오행).
+            없으면 빈 문자열.
     """
 
     upper_layer: str
@@ -94,6 +107,7 @@ class LayerStemControl:
     upper_role: str
     lower_role: str
     lower_controls_upper: bool
+    struck_root: str = ""
 
     @property
     def struck_role(self) -> str:
@@ -101,17 +115,37 @@ class LayerStemControl:
         return self.upper_role if self.lower_controls_upper else self.lower_role
 
     @property
+    def struck_stem(self) -> str:
+        """극을 받는 천간."""
+        return self.upper_stem if self.lower_controls_upper else self.lower_stem
+
+    def _rooted_sentence(self, fact: str) -> str:
+        """극을 받는 글자가 제 지지에 뿌리를 둔 경우의 문장 — 방향을 붙이지 않는다."""
+        kind = "부담" if self.struck_role in _UNFAVORABLE else "도움"
+        stem = self.struck_stem
+        return (
+            f"{fact} — 다만 {stem}{_particle(stem, '', '은', '는')} 제 지지 {self.struck_root}에 "
+            f"뿌리를 둔 글자라 이 극에 쉽게 눌리지 않는다(그 {kind}이 줄었다고 보지 않는다)."
+        )
+
+    @property
     def sentence(self) -> str:
-        """관계 사실 + 극을 받는 글자의 역할에 따른 방향 문장(한신·역할 없음은 사실만)."""
+        """관계 사실 + 극을 받는 글자의 역할에 따른 방향 문장(한신·역할 없음은 사실만).
+
+        극을 받는 글자가 제 지지에 뿌리를 두면(`struck_root`) 방향 문장 대신 그 사실을 적는다.
+        """
         up, low = _LAYER_KO[self.upper_layer], _LAYER_KO[self.lower_layer]
         span = _SPAN_KO[self.lower_layer]
         u = f"{up} 천간 {self.upper_stem}" + (f"({self.upper_role})" if self.upper_role else "")
         lo = f"{low} 천간 {self.lower_stem}" + (f"({self.lower_role})" if self.lower_role else "")
+        directional = self.struck_role in _UNFAVORABLE or self.struck_role in _FAVORABLE
         if self.lower_controls_upper:
             fact = (
                 f"{lo}{_particle(self.lower_stem, self.lower_role, '이', '가')} "
                 f"{u}{_particle(self.upper_stem, self.upper_role, '을', '를')} 극한다"
             )
+            if self.struck_root and directional:
+                return self._rooted_sentence(fact)
             if self.upper_role in _UNFAVORABLE:
                 return (
                     f"{fact} — {up}의 부담 글자가 눌려, {up}의 부담이 {span}에는 "
@@ -127,6 +161,8 @@ class LayerStemControl:
             f"{u}{_particle(self.upper_stem, self.upper_role, '이', '가')} "
             f"{lo}{_particle(self.lower_stem, self.lower_role, '을', '를')} 극한다"
         )
+        if self.struck_root and directional:
+            return self._rooted_sentence(fact)
         if self.lower_role in _UNFAVORABLE:
             return (
                 f"{fact} — {span}에 든 부담 글자가 {up}에 눌려, {span}의 부담이 "
@@ -172,10 +208,12 @@ def stem_control(
         down = False
     else:
         return None
+    struck = ug if down else lg
+    rooted = STEM_ELEMENT[Stem(struck[0])] == STEM_ELEMENT[main_hidden_stem(Branch(struck[1]))]
     return LayerStemControl(
         upper_layer=ul, lower_layer=ll, upper_stem=ug[0], lower_stem=lg[0],
         upper_role=_role(profile, ug[0]), lower_role=_role(profile, lg[0]),
-        lower_controls_upper=down,
+        lower_controls_upper=down, struck_root=struck[1] if rooted else "",
     )
 
 

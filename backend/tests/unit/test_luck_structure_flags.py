@@ -72,6 +72,55 @@ def test_chunggeun_requires_sole_root_and_reads_role(chart) -> None:
     assert flipped.chunggeun_unfavorable and not flipped.chunggeun_useful
 
 
+def test_chunggeun_skips_earth_to_earth_clash() -> None:
+    """土끼리의 충(辰戌·丑未)은 충근이 아니다 — 庚申 己卯 乙酉 丙戌 에서 己(기신)의 유일한 뿌리 戌.
+
+    운 辰이 戌을 충해도 두 지지의 본기가 같은 土라 뿌리가 뽑히지 않는다(붕충). 종전에는 이 충을
+    '불리한 기운의 뿌리 정리'로 읽어 유불리에 가산했다(2027-01-01 교정).
+    """
+    earth = calculate(BirthInput(
+        calendar_type="solar", birth_date=date(1980, 3, 13), birth_time="20:10",
+        birth_place_name="서울", gender="male", reference_date=date(2026, 9, 18),
+    ))
+    fav = {"水": "용신", "金": "희신", "土": "기신", "火": "구신", "木": "한신"}
+    assert earth.pillars is not None
+    assert [earth.pillars.month.stem, earth.pillars.hour.branch] == ["己", "戌"]
+    hit = resolve_luck_structure_flags(earth.pillars, fav, luck_stem="壬", luck_branch="辰")
+    assert not hit.chunggeun and not hit.chunggeun_unfavorable and not hit.chunggeun_useful
+    assert not any(n.startswith("충근") for n in hit.notes)
+    # 역할을 뒤집어도(土 = 용신) 土끼리 충은 '기반 손상'으로 보지 않는다.
+    flipped = {**fav, "土": "용신", "水": "기신"}
+    hit = resolve_luck_structure_flags(earth.pillars, flipped, luck_stem="壬", luck_branch="辰")
+    assert not hit.chunggeun and not hit.chunggeun_useful
+
+
+def test_chunggeun_clear_needs_useful_striker(chart) -> None:
+    """'흉 정리'는 충하는 운 지지가 용·희신일 때만 선다 — 표지 문구는 사실로 남는다.
+
+    운 亥(水)가 巳를 충: 巳 본기 丙(火)이 丁의 유일한 뿌리. 火가 기신일 때 水가 희신이면 정리,
+    水가 구신·한신이면 정리로 보지 않는다(기·구신끼리 부딪힘). '기반 손상'은 충하는 글자의 역할을
+    가리지 않는다.
+    """
+    base = {"火": "기신", "土": "용신", "木": "한신", "金": "구신"}
+    useful = resolve_luck_structure_flags(
+        chart.pillars, {**base, "水": "희신"}, luck_stem="癸", luck_branch="亥",
+    )
+    assert useful.chunggeun_unfavorable
+    for role in ("구신", "한신"):
+        fl = resolve_luck_structure_flags(
+            chart.pillars, {**base, "水": role}, luck_stem="癸", luck_branch="亥",
+        )
+        assert not fl.chunggeun_unfavorable and not fl.chunggeun_useful, role
+        assert any("丁(기신) 뿌리 巳 충" in m for m in fl.chunggeun), role
+    # 반례 — 손상 쪽은 그대로: 火가 희신이면 충하는 水가 어떤 역할이든 기반 손상이다.
+    for role in ("용신", "기신"):
+        fl = resolve_luck_structure_flags(
+            chart.pillars, {"火": "희신", "土": "한신", "木": "한신", "金": "구신", "水": role},
+            luck_stem="癸", luck_branch="亥",
+        )
+        assert fl.chunggeun_useful, role
+
+
 def test_tonggwan_and_rescue_damage_are_conservative(chart) -> None:
     """통관: 운 木↔일간 土의 통관 火(丁·巳)가 원국에 있어 부재 아님. 구응 손상: 구응 글자(천간 庚)가
     운 충·합거로 모두 죽을 때만 — 寅이 申을 충해도 천간 庚은 살아 있어 손상 아님(보수적)."""

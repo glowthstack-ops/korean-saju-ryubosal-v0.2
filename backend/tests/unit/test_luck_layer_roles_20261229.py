@@ -316,10 +316,12 @@ def test_stem_control_direction_follows_role_of_struck_glyph(base: ManseV2Result
     assert lines[0].startswith(LUCK_LAYER_STEM_CONTROL_HEADER)
     assert lines[-1] == LUCK_LAYER_STEM_CONTROL_RULE
     body = lines[1:-1]
-    # 대운이 세운을 극함 — 그 해에 든 도움 글자(丙 희신)가 눌린다.
+    # 대운이 세운을 극함 — 극을 받는 丙(희신)이 제 지지 午에 뿌리를 둬 '눌린다'는 방향을 붙이지
+    # 않는다(2027-01-01. 종전에는 "그 해의 도움이 덜 실리는 쪽일 수 있다").
     assert (
         "세운 丙午 2026년 ↔ 대운 壬辰: 대운 천간 壬(구신)이 세운 천간 丙(희신)을 극한다 — "
-        "그 해에 든 도움 글자가 대운에 눌려, 그 해의 도움이 덜 실리는 쪽일 수 있다."
+        "다만 丙은 제 지지 午에 뿌리를 둔 글자라 이 극에 쉽게 눌리지 않는다"
+        "(그 도움이 줄었다고 보지 않는다)."
     ) in body
     # 세운이 대운을 극함 — 대운의 부담 글자(壬 구신)가 눌린다.
     assert (
@@ -329,8 +331,9 @@ def test_stem_control_direction_follows_role_of_struck_glyph(base: ManseV2Result
     # 반례 — 丁壬은 천간합이라 극 줄을 만들지 않는다(합은 운끼리의 합 블록이 맡는다).
     assert not any(ln.startswith("세운 丁未 2027년") for ln in body)
     assert len(body) == 3
-    # 방향 문장은 가능성형으로만 끝난다.
-    assert all(ln.endswith("쪽일 수 있다.") for ln in body)
+    # 방향 문장은 가능성형으로만 끝난다(뿌리를 둔 글자의 줄은 방향 문장이 없다).
+    assert all(ln.endswith("쪽일 수 있다.") for ln in body if "쉽게 눌리지 않는다" not in ln)
+    assert sum("쉽게 눌리지 않는다" in ln for ln in body) == 1
 
 
 def test_stem_control_neutral_role_states_fact_only(triple: ManseV2Result) -> None:
@@ -362,7 +365,8 @@ def test_stem_control_same_ganji_year_and_month_lines(base: ManseV2Result) -> No
     ) in months
     assert (
         "월운 2027-06 丙午 ↔ 대운 壬辰: 대운 천간 壬(구신)이 월운 천간 丙(희신)을 극한다 — "
-        "그 달에 든 도움 글자가 대운에 눌려, 그 달의 도움이 덜 실리는 쪽일 수 있다."
+        "다만 丙은 제 지지 午에 뿌리를 둔 글자라 이 극에 쉽게 눌리지 않는다"
+        "(그 도움이 줄었다고 보지 않는다)."
     ) in months
     assert any(ln.startswith("월운 2028-01 癸丑 ↔ 세운 丁未:") for ln in months)
     # 반례 — 丙午월과 丁未 세운은 같은 오행이라 줄이 없다.
@@ -399,6 +403,47 @@ def test_stem_control_sentence_particles() -> None:
         upper_role="", lower_role="", lower_controls_upper=False,
     )
     assert rel.sentence == "세운 천간 甲이 월운 천간 己를 극한다."
+
+
+def test_stem_control_rooted_struck_glyph_has_no_direction(base: ManseV2Result) -> None:
+    """극을 받는 천간이 제 지지에 뿌리를 두면 '눌린다'는 방향 문장을 붙이지 않는다(2027-01-01).
+
+    뿌리 = 그 기둥의 지지 본기가 천간과 같은 오행(丙午·戊戌·庚申). 辰·丑 위의 壬·庚처럼 본기가 다른
+    기둥은 뿌리로 세지 않는다. 역할이 한신이면 뿌리가 있어도 사실만 적는다.
+    """
+    from saju_engines.luck_layer_stem_control import LayerStemControl, stem_control
+    from saju_engines.luck_structure_tags import natal_structure_profile
+    from saju_engines.structure_patterns import detect_structure_patterns
+
+    profile = natal_structure_profile(base, detect_structure_patterns(base))
+    assert profile is not None
+    rooted = stem_control(profile, ("year", "丙午"), ("month", "壬辰"))
+    assert rooted is not None and rooted.struck_stem == "丙" and rooted.struck_root == "午"
+    assert rooted.sentence.endswith(
+        "다만 丙은 제 지지 午에 뿌리를 둔 글자라 이 극에 쉽게 눌리지 않는다"
+        "(그 도움이 줄었다고 보지 않는다)."
+    )
+    # 반례 — 같은 두 천간이라도 극을 받는 쪽이 뿌리 없는 기둥이면 종전 방향 문장이다.
+    bare = stem_control(profile, ("year", "丙申"), ("month", "壬辰"))
+    assert bare is not None and bare.struck_root == ""
+    assert bare.sentence.endswith("세운의 도움이 그 달에는 덜 실리는 쪽일 수 있다.")
+    # 반례 — 극하는 쪽의 뿌리는 보지 않는다(壬子가 丙申을 극).
+    striker_rooted = stem_control(profile, ("year", "丙申"), ("month", "壬子"))
+    assert striker_rooted is not None and striker_rooted.struck_root == ""
+    # 부담 글자·받침 없는 천간의 조사, 역할 없는 글자.
+    rel = LayerStemControl(
+        upper_layer="daewoon", lower_layer="year", upper_stem="戊", lower_stem="甲",
+        upper_role="기신", lower_role="용신", lower_controls_upper=True, struck_root="戌",
+    )
+    assert rel.sentence == (
+        "세운 천간 甲(용신)이 대운 천간 戊(기신)을 극한다 — 다만 戊는 제 지지 戌에 뿌리를 둔 "
+        "글자라 이 극에 쉽게 눌리지 않는다(그 부담이 줄었다고 보지 않는다)."
+    )
+    neutral = LayerStemControl(
+        upper_layer="daewoon", lower_layer="year", upper_stem="戊", lower_stem="甲",
+        upper_role="한신", lower_role="용신", lower_controls_upper=True, struck_root="戌",
+    )
+    assert neutral.sentence == "세운 천간 甲(용신)이 대운 천간 戊(한신)을 극한다."
 
 
 def test_chat_and_reports_carry_stem_control_block(monkeypatch: pytest.MonkeyPatch) -> None:
