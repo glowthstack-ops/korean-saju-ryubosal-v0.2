@@ -2490,6 +2490,9 @@ class VoidGeneralText(_AliasModel):
     reviewed: bool
     # 내려놓기 조언(2026-12-31) — 공망 글자가 용·희신인 자리의 첫 발췌에 한 번 붙는다.
     let_go: str | None = Field(default=None, alias="letGo", min_length=15)
+    # 풀릴 때의 단서(2027-01-01) — 공망이 풀려도 쥐는 방식이 그대로면 다시 허전해진다는 한 줄.
+    # 내려놓기 조언과 같은 자리(용·희신 공망의 첫 발췌)에 한 번 붙는다.
+    release_caution: str | None = Field(default=None, alias="releaseCaution", min_length=15)
 
 
 class VoidPalaceItem(_SceneVocabMixin):
@@ -2509,13 +2512,15 @@ class VoidGroupCondition(_AliasModel):
 class VoidGroupItem(_AliasModel):
     """공망 십성군 한 칸(2026-12-31 공망 게시물 대조) — 공망 글자가 **용·희신**일 때만 쓴다.
 
-    emerges=공망 십성군이 누르던(극하던) 군, favorable=발현 방향·성향·태도, conditions=명식 조건에
+    emerges=공망 십성군이 누르던(극하던) 군, favorable=발현 방향·성향·태도, caution=그 영역에서
+    스스로 그르치기 쉬운 모습(주의형 한 줄, 2027-01-01 — 원문에 있는 칸만), conditions=명식 조건에
     따라 덧붙는 줄, release=형·충으로 공망이 풀릴 때의 계기(원문에 있는 칸만). 서술 전용.
     """
 
     group: Literal["비겁", "식상", "재성", "관성", "인성"]
     emerges: Literal["비겁", "식상", "재성", "관성", "인성"]
     favorable: str = Field(min_length=30)
+    caution: str | None = Field(default=None, min_length=15)
     conditions: list[VoidGroupCondition] = Field(default_factory=list)
     release: str | None = Field(default=None, min_length=15)
     evidence_status: str | None = None
@@ -6248,6 +6253,7 @@ def _lint_void_ten_god_text(file: VoidTenGodTextFile) -> list[str]:
         errors.extend(_scene_text_errors(head, "general", [
             ("text", file.general.text), ("advice", file.general.advice),
             ("letGo", file.general.let_go),
+            ("releaseCaution", file.general.release_caution),
             *(("scenes", sc) for sc in file.general.scenes),
         ]))
     if file.palaces is not None:
@@ -6314,7 +6320,7 @@ def _lint_void_groups(head: str, groups: list[VoidGroupItem]) -> list[str]:
         if g.evidence_status not in (None, *_VOID_EVIDENCE):
             errors.append(f"{head}: {name} evidence_status 값 오류 '{g.evidence_status}'")
         errors.extend(_void_wording_errors(head, name, [
-            ("favorable", g.favorable), ("release", g.release),
+            ("favorable", g.favorable), ("caution", g.caution), ("release", g.release),
             *((f"conditions[{c.when}]", c.text) for c in g.conditions),
         ]))
         whens = [c.when for c in g.conditions]

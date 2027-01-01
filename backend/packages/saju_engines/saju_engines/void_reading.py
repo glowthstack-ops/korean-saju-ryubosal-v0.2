@@ -4,7 +4,9 @@ SSOT: doc/v2_2/GONGMANG_HAP_SEMANTICS.md §8.
 대조 문서: doc/v2_2/EXTERNAL_TEXT_GAP_GONGMANG_POST_20261231.md.
 
 - **용·희신 글자가 공망**: 십성별 문장 + 십성군 칸(공망 십성이 누르던 십성의 발현·성향·태도) +
-  명식 조건에 맞는 줄(발현 군 글자 수·십성·강약 쪽·성별) + 형·충으로 풀릴 때의 계기(원문에 있는 칸).
+  그 영역에서 스스로 그르치기 쉬운 모습(주의형 한 줄, 2027-01-01 — 원문에 있는 칸) +
+  명식 조건에 맞는 줄(발현 군 글자 수·십성·강약 쪽·성별) + 형·충으로 풀릴 때의 계기(원문에 있는 칸)
+  + 내려놓기 조언과 풀릴 때의 단서(첫 자리에 한 번).
 - **기·구신 글자가 공망**: 십성별 손실 문장을 내지 않고 '비어 있는 편이 덜 부담' 공통 한 줄만 낸다
   (게시물에 기신 쪽 칸별 풀이가 없어 지어내지 않는다).
 - **한신·역할 미확정**(시주 미상으로 용희신이 갈리는 명식 포함): 종전 문장 그대로.
@@ -117,6 +119,7 @@ def void_slot_readings(result: ManseV2Result) -> list[tuple[str, str]]:
     groups = {g["group"]: g for g in data.get("groups") or []}
     unfavorable = (data.get("unfavorable") or {}).get("text")
     let_go = (data.get("general") or {}).get("letGo")
+    release_caution = (data.get("general") or {}).get("releaseCaution")
     fav = favorability_map(result)
     counts = group_visible_counts(result)
     gender = _gender(result)
@@ -146,6 +149,8 @@ def void_slot_readings(result: ManseV2Result) -> list[tuple[str, str]]:
         tag = item.get("evidence_status")
         if role in FAVORABLE_ROLES and group is not None:
             parts.append(group["favorable"])
+            if group.get("caution"):
+                parts.append(group["caution"])
             parts += [
                 c["text"] for c in group.get("conditions") or []
                 if _condition_holds(
@@ -155,8 +160,9 @@ def void_slot_readings(result: ManseV2Result) -> list[tuple[str, str]]:
             ]
             if group.get("release"):
                 parts.append(group["release"])
-            if let_go and not let_go_used:
-                parts.append(let_go)
+            if not let_go_used:
+                # 내려놓기 조언과 풀릴 때의 단서는 첫 용·희신 공망 자리에 한 번만 붙는다.
+                parts += [t for t in (let_go, release_caution) if t]
                 let_go_used = True
             tag = group.get("evidence_status") or tag
         elif item.get("indirect"):
