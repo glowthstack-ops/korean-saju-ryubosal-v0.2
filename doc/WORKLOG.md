@@ -15567,3 +15567,20 @@ maintained scripts mypy gate clean) · `./scripts/run_suite.sh` 최종 트리(no
 - **확인하지 못한 것**: 실제 LLM 답변. 화면(만세력 구조 배합 흐름)의 렌더 — 값만 확인했다.
 - **검사 파일**: `tests/unit/test_fortune_balance_shadow.py`(무게 묶음 값 · 기본값과 `equal` 복원 · 모르는 이름), `tests/integration/test_overflow_nuance_wiring_20270101.py`(로그 묶음 이름), `tests/regression/test_precompute_wiring.py`(버전 1.6.0), 위 갱신 4건. 규격: `PATTERN_TRANSIT_STATES.md` '운 글자의 층별 무게' · `LUCK_LAYER_LITERATURE_20261229.md` §6 · `FORTUNE_BALANCE_SHADOW.md` §2-2.
 - **검증**: `./scripts/gates.sh` 4종 통과(2027-01-01) — ruff exit 0(`All checks passed`) · production mypy gate clean(537 파일) · maintained scripts mypy gate clean(18 파일) · 전체 pytest `VALID_SUITE_PASS`(test_exit_code 0, 시작·종료 HEAD e6261482 · 지문 동일). 검증 줄은 게이트 뒤에 덧붙였다.
+
+## 2027-01-01 시점의 한난·조습 두 축 기록(로그 전용) — 원국 값 + 운이 만든 변화 (데굴님 "원국과 운 풀이 할때 전체의 한난조습을 계산해서 풀이에 사용하고 있나?" → 현황 보고 → "만드는 쪽으로 진행하는게 맞을 것 같아")
+
+- **배경**: 원국은 한난·조습 두 축을 계산해 조후 용신·조후보조신·구조 패턴에 쓴다. 운까지 합친 그 시점의 두 축은 없었다. 운 쪽에서 조후가 닿는 길은 용신을 거친 간접 반영과 구조 상태 몇 종뿐이고, 운 지지 온도표(`luck/climate.py`)는 인생 그래프에서 빠지고 점수 블렌드는 꺼져 있어 실행 경로에서 쓰이지 않는다.
+- **문제**: "이 시기에 더 더워지나·마르나"를 말할 값이 없고, 조토(未·戌)·습토(丑·辰) 운이 조습을 바꾸는 계산이 없다.
+- **해결**:
+  - `yongsin/climate_axes.py`(신규) — 원국 판정(`candidates._climate_axes`)에서 식과 경계를 떼어 낸 SSOT. 원국 값·라벨은 그대로다(합성 명식 +31.6 · +21.6 고정 검사). `candidates.natal_climate_axes` 공개 이름 추가.
+  - `fortune_balance_shadow.period_climate` — 원국 축 값 + (운 적용 세력으로 같은 식을 계산한 값 − 운 없이 계산한 값). 운 지지의 가산은 그 층 기둥의 무게 비율로 줄인다(대운 0.90 · 세운 0.60 · 월운 0.36 — 내가 정한 설계값, 세력 모델의 무게를 따름).
+  - `shared_types.fortune_balance.PeriodClimate`·`ClimateLayer`, `FortuneBalanceRecord.climate`. 로그 줄 끝에 `temp=… moist=… hwa=… lost=…`.
+  - 세력 계산을 층마다 한 번만 하도록 기록 함수 정리(값 불변).
+- **결과(합성 명식 1991-05-20 여성 09:30 — 庚 일간 巳월, 원국 한난 +31.6 열 · 조습 +21.6 조)**: 壬子 운은 대운 −24.6 · 세운 −17.3 · 월운 −10.8(한난), 己未는 조습 +, 己丑은 조습 −. 2026-12(庚子월)은 한난 −0.3 으로 원국의 열 축이 풀리는 달로 적힌다.
+- **알게 된 것**: 값이 튀는 원인은 합화만이 아니다. 운 글자가 원국 글자와 합하면 그 원국 글자의 세력이 통째로 묶인다 — 같은 명식에 庚申이 오면 월지 巳의 火가 24.6% → 5%대가 되고 대운이든 월운이든 한난이 약 25 내려간다(합화 세력은 0). 그래서 합화 세력(`transformed`)과 원국이 잃은 단위(`lost`)를 둘 다 적는다. 2027-01-01 에 넣은 층별 무게는 운 글자가 더하는 쪽에만 먹히고, 운 글자가 원국을 묶거나 옮기는 쪽에는 먹히지 않는다.
+- **측정(무작위 100명식 × 2026년 열두 달, 본 무게)**: 원국이 잃은 단위의 중앙값 29.5(사분위 19.6 · 29.5 · 40.0), 25 단위 이상 잃는 달 803/1,200(67%), 하나도 잃지 않는 달 21(1.8%). 한난 변화(절댓값) 중앙값 18.6, 원국과 라벨이 달라지는 달이 한난 55% · 조습 54%. 지금 값은 달마다 크게 출렁이고 그 대부분이 합·충 묶임에서 온다 — 서술에 쓸 수 있는 상태가 아니다.
+- **하지 않은 것**: 서술·쪽 분류·점수·LLM 입력 연결, 원국 조후 판정·용신 변경, 운 지지 온도표 재사용, 일운. 합·충 묶임에 층 무게를 적용하는 일(구조 상태 판정이 함께 바뀐다 — 따로 여쭌다).
+- **확인하지 못한 것**: 실제 체감과의 대조(기록이 쌓여야 한다).
+- **검사 파일**: `tests/unit/test_period_climate_20270101.py`(신규 18건 — 계산식 9 · 시점 값 7 · 기록 배선 2), `tests/integration/test_overflow_nuance_wiring_20270101.py`(로그 줄에 두 축이 실리고 LLM 입력에는 없음). 규격: `FORTUNE_BALANCE_SHADOW.md` §7.
+- **검증**: `./scripts/gates.sh --quick` — ruff exit 0(`All checks passed`) · production mypy gate clean(538 파일) · maintained scripts mypy gate clean(18 파일), 전체 스위트는 건너뜀(`SKIPPED_BY_QUICK` — PR 검사에 맡김). 신규 18건과 조후·용신 후보 관련 기존 테스트 37개 파일 통과(pytest exit 0).

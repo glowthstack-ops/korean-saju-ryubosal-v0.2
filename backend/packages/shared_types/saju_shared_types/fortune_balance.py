@@ -51,6 +51,37 @@ class ElementRole(BaseModel):
     function: LuckFunction = "none"
 
 
+class ClimateLayer(BaseModel):
+    """한 층까지 누적한 한난·조습 값(원국 값 + 운이 만든 변화)."""
+
+    layer: BalanceLayer
+    ganji: str = ""  # 원국 층은 빈 문자열
+    temperature: float = 0.0  # 한난 — 양수는 더운 쪽, 음수는 찬 쪽
+    moisture: float = 0.0  # 조습 — 양수는 마른 쪽, 음수는 습한 쪽
+
+
+class PeriodClimate(BaseModel):
+    """그 달의 한난·조습 두 축 — 원국의 축 값에 운 글자가 만든 변화를 더한 값.
+
+    원국 층의 값은 원국 판정(`yongsin.candidates.natal_climate_axes`)과 같다. 라벨 경계도 같다
+    (|값| ≥ 40 심함 · ≥ 20 축 성립). 원국의 조후 판정을 바꾸는 값이 아니다.
+    """
+
+    layers: list[ClimateLayer] = Field(default_factory=list)  # 원국 → +대운 → +세운 → +월운
+    natal_temperature_axis: str = "neutral"
+    natal_moisture_axis: str = "neutral"
+    temperature_axis: str = "neutral"  # 마지막 층의 라벨(heat·cold·severe_*·neutral)
+    moisture_axis: str = "neutral"  # 마지막 층의 라벨(dry·damp·severe_*·neutral)
+    #: 값이 층 무게와 무관하게 움직인 달을 가려내는 두 값(원국 → 마지막 층). 세력 모델은 운 글자와
+    #: 합·충한 원국 글자의 세력을 통째로 묶거나 옮기므로, 이 값이 큰 달은 따로 읽는다.
+    #: 합화(合化)로 옮겨진 세력의 합(%).
+    natal_transformed: float = 0.0
+    transformed: float = 0.0
+    #: 원국 글자가 합·충·化로 잃은 단위의 합(원국 합 100 단위).
+    natal_lost: float = 0.0
+    lost: float = 0.0
+
+
 class FortuneBalanceRecord(BaseModel):
     """한 달의 균형·역할 기록 1건(무게 묶음 하나 기준)."""
 
@@ -69,13 +100,25 @@ class FortuneBalanceRecord(BaseModel):
     overflow_rule: str | None = None  # 지금 태과 규칙(천간·지지 같은 용·희신 오행)에 걸린 오행
     over_element: str | None = None  # 역할을 가른 기준 오행(excess_abs → overflow_rule 순)
     roles: list[ElementRole] = Field(default_factory=list)
+    climate: PeriodClimate | None = None  # 한난·조습 두 축(2027-01-01)
 
     def compact(self) -> str:
-        """로그 한 줄 — 층별 일간 쪽 세력, 세 판정, 오행별 역할."""
+        """로그 한 줄 — 층별 일간 쪽 세력, 세 판정, 오행별 역할, 층별 한난·조습."""
         side = ">".join(f"{b.self_side:.1f}" for b in self.layers)
         fn = ",".join(f"{r.element}:{r.function}" for r in self.roles if r.function != "none")
+        clim = ""
+        if self.climate is not None and self.climate.layers:
+            c = self.climate
+            temp = ">".join(f"{b.temperature:+.1f}" for b in c.layers)
+            moist = ">".join(f"{b.moisture:+.1f}" for b in c.layers)
+            clim = (
+                f" temp={temp}({c.temperature_axis}) moist={moist}({c.moisture_axis})"
+                f" hwa={c.natal_transformed:.1f}>{c.transformed:.1f}"
+                f" lost={c.natal_lost:.1f}>{c.lost:.1f}"
+            )
         return (
             f"period={self.period} {self.month_ganji} w={self.weight_set} band={self.natal_band} "
             f"self={side}({self.self_side_state}) abs={self.excess_abs} "
             f"rank={self.rank_in_year} rule={self.overflow_rule} over={self.over_element} fn=[{fn}]"
+            f"{clim}"
         )

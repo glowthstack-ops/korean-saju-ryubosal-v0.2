@@ -19,8 +19,15 @@
   - 과다 판정: 절대 기준(원국 과다 기준과 같은 값)·상대 기준(그 해 열두 달 중 순위)·지금 태과
     규칙(`luck_cycles.yongsin_overflow_element`).
 
-하지 않는 것: 원국의 신강약 라벨을 바꾸지 않는다. 사건 점수·운 등급·서술·LLM 입력에 연결하지
-않는다. 일운은 범위 밖이다(운 적용 세력 모델과 같다). 경계값은 기록용 임시값이다.
+한난·조습(2027-01-01 데굴님 "만드는 쪽으로 진행"): 원국의 한난·조습 두 축 값에 운 글자가 만든
+변화를 더해 그 달의 두 축을 함께 남긴다. 식과 경계는 원국 판정과 같다(`yongsin.climate_axes`).
+변화는 운 적용 세력의 火·水 비율 차이와 운 지지의 가산(더운·찬 지지, 조토·습토)이며, 운 지지의
+가산은 원국 지지 하나에 대한 그 층 기둥의 무게 비율로 줄인다(대운 0.90 · 세운 0.60 · 월운 0.36 —
+세력 모델의 무게를 따른 설계값). 운 글자가 원국 글자와 합·충하면 그 원국 글자의 세력이 통째로
+묶이거나 옮겨져 값이 층 무게와 무관하게 크게 움직이므로, 합화 세력과 원국이 잃은 단위를 같이 적는다.
+
+하지 않는 것: 원국의 신강약 라벨·조후 판정을 바꾸지 않는다. 사건 점수·운 등급·서술·LLM 입력에
+연결하지 않는다. 일운은 범위 밖이다(운 적용 세력 모델과 같다). 경계값은 기록용 임시값이다.
 순수 함수: `(만세 결과, 기간 라벨과 월운 간지) -> 기록`.
 """
 
@@ -35,6 +42,8 @@ from saju_manse_analysis.distribution.element_distribution import (
 )
 from saju_manse_analysis.luck.luck_calendar import sewoon_year_of
 from saju_manse_analysis.luck.luck_cycles import yongsin_overflow_element
+from saju_manse_analysis.yongsin.candidates import natal_climate_axes
+from saju_manse_analysis.yongsin.climate_axes import climate_axis_label, climate_axis_values
 from saju_manse_analysis.yongsin.operational_role_config import (
     is_favorable_role,
     is_unfavorable_role,
@@ -45,11 +54,13 @@ from saju_shared_types.constants import BRANCH_ELEMENT, CONTROLS, GENERATES, STE
 from saju_shared_types.enums import Branch, Element, Stem
 from saju_shared_types.fortune_balance import (
     BalanceLayer,
+    ClimateLayer,
     ElementRole,
     ElementState,
     FortuneBalanceRecord,
     LayerBalance,
     LuckFunction,
+    PeriodClimate,
     SelfSideState,
 )
 from saju_shared_types.manse_result import ManseV2Result
@@ -57,6 +68,8 @@ from saju_shared_types.manse_result import ManseV2Result
 from .event_scoring import favorability_map
 from .pattern_transit import (
     LAYER_WEIGHT_SETS,
+    LUCK_PILLAR_UNITS,
+    AdjustedStrength,
     LuckGlyph,
     compute_adjusted_strength,
     daewoon_ganji_by_year,
@@ -75,6 +88,8 @@ SELF_SIDE_BAND = 5.0
 SELF_SIDE_HALF = 50.0
 #: 한 번에 기록하는 달의 상한(채팅 턴마다 부르므로 작게 둔다).
 MAX_PERIODS = 3
+#: 원국 기둥 하나의 단위(원국 합 100 ÷ 네 기둥) — 운 지지의 한난·조습 가산을 줄이는 기준.
+NATAL_PILLAR_UNITS = 25.0
 
 _WEAK_BANDS = frozenset({"태신약", "신약"})
 _STRONG_BANDS = frozenset({"신강", "태신강"})
@@ -145,15 +160,79 @@ def _stack(daewoon: str, year_ganji: str, month_ganji: str) -> list[LuckGlyph]:
     return out
 
 
+def _balance_of(s: AdjustedStrength, layer: BalanceLayer, ganji: str) -> LayerBalance:
+    return LayerBalance(
+        layer=layer, ganji=ganji,
+        elements={e: round(float(s.elements.get(e, 0.0)), 1) for e in _ELEMENTS},
+        self_side=round(float(s.groups.get("peer", 0.0)) + float(s.groups.get("resource", 0.0)), 1),
+    )
+
+
 def _balance(
     result: ManseV2Result, stack: Sequence[LuckGlyph], weights: Mapping[str, float],
     layer: BalanceLayer, ganji: str,
 ) -> LayerBalance:
     s = compute_adjusted_strength(result, stack, layer_weights=weights)
-    return LayerBalance(
-        layer=layer, ganji=ganji,
-        elements={e: round(float(s.elements.get(e, 0.0)), 1) for e in _ELEMENTS},
-        self_side=round(float(s.groups.get("peer", 0.0)) + float(s.groups.get("resource", 0.0)), 1),
+    return _balance_of(s, layer, ganji)
+
+
+def _model_climate(
+    s: AdjustedStrength, natal_branches: Sequence[str], stack: Sequence[LuckGlyph],
+    weights: Mapping[str, float],
+) -> tuple[float, float]:
+    """운 적용 세력으로 본 한난·조습 값 — 층 사이의 차이를 내는 데만 쓴다."""
+    total = sum(float(v) for v in s.elements.values()) or 1.0
+    fire = float(s.elements.get(str(Element.FIRE), 0.0)) / total * 100
+    water = float(s.elements.get(str(Element.WATER), 0.0)) / total * 100
+    branches = [(Branch(b), 1.0) for b in natal_branches]
+    ratio = LUCK_PILLAR_UNITS / NATAL_PILLAR_UNITS
+    branches += [(Branch(g.branch), float(weights.get(g.layer, 1.0)) * ratio) for g in stack]
+    return climate_axis_values(fire, water, branches)
+
+
+def period_climate(
+    result: ManseV2Result, stack: Sequence[LuckGlyph], strengths: Sequence[AdjustedStrength],
+    weights: Mapping[str, float],
+) -> PeriodClimate | None:
+    """그 달의 한난·조습 두 축 — 원국의 축 값 + 운 글자가 만든 변화.
+
+    Args:
+        result: 본인 명식.
+        stack: 운 글자(대운 → 세운 → 월운 순).
+        strengths: 운 적용 세력 — 원국(운 없음)부터 `stack` 을 하나씩 더한 순서. 길이는
+            `len(stack) + 1`.
+        weights: 층별 배수(세력 계산에 쓴 것과 같은 묶음).
+
+    Returns:
+        층별 값과 라벨. 세력 분석이 없거나 `strengths` 길이가 맞지 않으면 None.
+    """
+    pillars, force = result.pillars, result.force_analysis
+    if pillars is None or force is None or len(strengths) != len(stack) + 1:
+        return None
+    natal = natal_climate_axes(pillars, force)
+    natal_branches = [
+        p.branch for p in (pillars.year, pillars.month, pillars.day, pillars.hour) if p is not None
+    ]
+    base_t, base_m = _model_climate(strengths[0], natal_branches, [], weights)
+    nat_t, nat_m = float(natal["temperature_value"]), float(natal["moisture_value"])
+    layers = [ClimateLayer(layer="natal", ganji="", temperature=nat_t, moisture=nat_m)]
+    for i, g in enumerate(stack):
+        t, m = _model_climate(strengths[i + 1], natal_branches, stack[: i + 1], weights)
+        layers.append(ClimateLayer(
+            layer=cast(BalanceLayer, g.layer), ganji=f"{g.stem}{g.branch}",
+            temperature=round(nat_t + t - base_t, 1), moisture=round(nat_m + m - base_m, 1),
+        ))
+    last = layers[-1]
+    return PeriodClimate(
+        layers=layers,
+        natal_temperature_axis=str(natal["temperature_axis"]),
+        natal_moisture_axis=str(natal["moisture_axis"]),
+        temperature_axis=climate_axis_label(last.temperature, "heat", "cold"),
+        moisture_axis=climate_axis_label(last.moisture, "dry", "damp"),
+        natal_transformed=round(sum(strengths[0].transformed_groups.values()), 1),
+        transformed=round(sum(strengths[-1].transformed_groups.values()), 1),
+        natal_lost=round(sum(strengths[0].natal_lost.values()), 1),
+        lost=round(sum(strengths[-1].natal_lost.values()), 1),
     )
 
 
@@ -198,10 +277,14 @@ def fortune_balance_record(
     year_ganji = f"{ys}{yb}"
     daewoon = daewoon_ganji_by_year(result).get(year, "")
     stack = _stack(daewoon, year_ganji, month_ganji)
-    layers = [_balance(result, [], weights, "natal", "")]
+    strengths = [
+        compute_adjusted_strength(result, stack[:i], layer_weights=weights)
+        for i in range(len(stack) + 1)
+    ]
+    layers = [_balance_of(strengths[0], "natal", "")]
     for i, g in enumerate(stack):
-        layers.append(_balance(
-            result, stack[: i + 1], weights, cast(BalanceLayer, g.layer), f"{g.stem}{g.branch}",
+        layers.append(_balance_of(
+            strengths[i + 1], cast(BalanceLayer, g.layer), f"{g.stem}{g.branch}",
         ))
     natal, last = layers[0], layers[-1]
 
@@ -249,6 +332,7 @@ def fortune_balance_record(
         self_side_state=self_side_state(band, natal.self_side, last.self_side),
         excess_abs=excess_abs, rank_in_year=rank, overflow_rule=overflow,
         over_element=over, roles=roles,
+        climate=period_climate(result, stack, strengths, weights),
     )
 
 

@@ -98,9 +98,11 @@ def test_balance_record_goes_to_the_log_only(rows: list[str]) -> None:
         "balance", "equal",
     ]
     assert all("rule=土 over=土" in r for r in logged if "period=2026-10 " in r)
+    # 한난·조습 두 축도 같은 줄에 남긴다(2027-01-01).
+    assert logged and all(" temp=" in r and " moist=" in r and " lost=" in r for r in logged)
     # LLM 입력에는 싣지 않는다.
     assert "fortune_balance" not in text and "over_supported" not in text
-    assert "w=balance" not in text
+    assert "w=balance" not in text and " moist=" not in text
 
 
 def test_flag_off_writes_no_record(rows: list[str], monkeypatch: pytest.MonkeyPatch) -> None:

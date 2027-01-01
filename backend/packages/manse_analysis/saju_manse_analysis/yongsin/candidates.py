@@ -36,6 +36,7 @@ from saju_shared_types.yongsin import (
 
 from ..relations.hap_modes import resolve_stem_hap
 from ..strength.strength_score import EXTREME_STRONG_SCORE
+from .climate_axes import climate_axis_label, climate_axis_values
 from .johu_dict import load_johu_table
 from .operational_role_config import (
     CLIMATE_DEMOTE_REQUIRE_SEVERE,
@@ -1529,9 +1530,8 @@ def _johu_model_legacy(month_branch: Branch) -> YongsinCandidateModel | None:
     )
 
 
-# 기후 축 severity 임계 — |값| ≥ _SEVERE 면 emergency 가산 자격, ≥ _MILD 면 축 성립.
-_CLIMATE_SEVERE = 40.0
-_CLIMATE_MILD = 20.0
+# 기후 축의 식과 경계(|값| ≥ 40 심함 · ≥ 20 축 성립)는 `climate_axes` 가 SSOT 다 — 시점 기록과
+# 같이 쓴다(2027-01-01).
 # 축 → 직접 교정 오행(감수 ②: 한→火, 열→水, 조→水, 습→火. 매개·억부 오행은 조후 축 아님).
 _AXIS_CORRECTIVE: dict[str, Element] = {
     "cold": Element.FIRE, "heat": Element.WATER,
@@ -1557,26 +1557,9 @@ def _climate_axes(pillars: FourPillarsResult, force: ForceAnalysis) -> dict:
         for p in (pillars.year, pillars.month, pillars.day, pillars.hour)
         if p is not None
     ]
-    hot_b = sum(1 for b in branches if b in _HOT_MONTHS)
-    cold_b = sum(1 for b in branches if b in _COLD_MONTHS)
-    dry_soil = sum(1 for b in branches if b in (Branch.MI, Branch.SUL))
-    damp_soil = sum(1 for b in branches if b in (Branch.CHUK, Branch.JIN))
-    temp = (fire + 5 * hot_b) - (water + 5 * cold_b)
-    moist = (fire + 10 * dry_soil) - (water + 10 * damp_soil)
-
-    def _label(v: float, pos: str, neg: str) -> str:
-        if v >= _CLIMATE_SEVERE:
-            return f"severe_{pos}"
-        if v >= _CLIMATE_MILD:
-            return pos
-        if v <= -_CLIMATE_SEVERE:
-            return f"severe_{neg}"
-        if v <= -_CLIMATE_MILD:
-            return neg
-        return "neutral"
-
-    t_axis = _label(temp, "heat", "cold")
-    m_axis = _label(moist, "dry", "damp")
+    temp, moist = climate_axis_values(fire, water, [(b, 1.0) for b in branches])
+    t_axis = climate_axis_label(temp, "heat", "cold")
+    m_axis = climate_axis_label(moist, "dry", "damp")
     if t_axis == "neutral" and m_axis == "neutral":
         primary = "neutral"
     elif abs(temp) >= abs(moist):
@@ -1590,6 +1573,20 @@ def _climate_axes(pillars: FourPillarsResult, force: ForceAnalysis) -> dict:
         "temperature_value": round(temp, 1),
         "moisture_value": round(moist, 1),
     }
+
+
+def natal_climate_axes(pillars: FourPillarsResult, force: ForceAnalysis) -> dict:
+    """원국의 한난·조습 두 축(공개 이름) — 값·라벨은 `_climate_axes` 그대로다.
+
+    Args:
+        pillars: 네 기둥.
+        force: 세력 분석.
+
+    Returns:
+        `temperature_axis`·`moisture_axis`·`primary_climate_axis`(라벨)와
+        `temperature_value`·`moisture_value`(값).
+    """
+    return _climate_axes(pillars, force)
 
 
 def _johu_model(
