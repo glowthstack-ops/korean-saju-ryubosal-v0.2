@@ -46,8 +46,10 @@ from .direction_luck import (
     hit_reason,
 )
 from .folk_direction import folk_note_for_day
+from .pass_path_lens import PassPathChart, interview_day_fit, interview_day_note, judge_stem
 from .relocation import (
     _signed_weight,
+    branch_relations,
     is_son_eomneun_nal,
     load_date_selection_table,
     office_day_fit,
@@ -222,6 +224,7 @@ class DateSelectionEngine:
         relocation_kind: str = "home",
         domain_override: str | None = None,
         body: str | None = None,
+        interview_chart: PassPathChart | None = None,
     ) -> DateSelectionResult:
         """기간 [start, end](ISO 일자) 안에서 목적별 실행일을 랭킹한다.
 
@@ -237,6 +240,10 @@ class DateSelectionEngine:
                 (목적 별칭 — 취업 서류 제출이 계약·문서 프로필을 빌릴 때 career, 2026-10-19).
             body: 일간 쪽(``windfall_lens.body_side`` — strong/weak/neutral). 횡재 목적에서
                 일진 십성의 횡재 관점 라벨을 붙일 때만 쓴다(점수·등급 불변). None 이면 라벨 없음.
+            interview_chart: 면접 날 고르기일 때 명식의 합격의 길 조건(`pass_path_lens`,
+                2027-01-02). 주면 일운 실행 점수에 계약일 십성 표 대신 면접 적합(일진 천간의 쪽 +
+                일지·월지 합·충)을 쓰고, 일진 천간이 원국 천간에 드러난 관성을 극하는 날은
+                [추천]에서 뺀다. None 이면 종전 그대로.
         """
         profile = self._profiles.get(str(purpose)) or self._profiles["relocation"]
         weights = profile["weights"]
@@ -328,12 +335,29 @@ class DateSelectionEngine:
                 for s in domain_hits
             ))
             risk_relations = _count_labels([hit_label_ko(h) for h in self._risk_hits(c)])
+            interview_caution = False
             if office_move:
                 fit = office_day_fit(c, self._date_table["officeMove"])
                 day_execution = round(
                     (1 - _TEN_GOD_BLEND) * day_execution + _TEN_GOD_BLEND * fit
                 )
                 reasons.append(f"사무실(월주) 적합 {fit}")
+            elif interview_chart is not None:
+                # 면접 날(2027-01-02) — 일진 천간이 이 명식에서 생으로 이어지는가. 일지·월지의
+                # 합·충 점수는 계약일 표의 값을 그대로 쓴다(충 회피는 계약일과 같게).
+                iv_verdict = judge_stem(interview_chart, c.ganji.stem)
+                relation_points = self._date_table["contractDay"]["branchRelations"]
+                fit = interview_day_fit(
+                    iv_verdict, sum(relation_points.get(r, 0) for r in branch_relations(c)),
+                )
+                day_execution = round(
+                    (1 - _TEN_GOD_BLEND) * day_execution + _TEN_GOD_BLEND * fit
+                )
+                reasons.append(f"면접 적합 {fit}")
+                interview_note = interview_day_note(iv_verdict)
+                if interview_note:
+                    reasons.append(interview_note)
+                interview_caution = iv_verdict is not None and iv_verdict.side == "caution"
             elif ten_god_table is not None:
                 fit = ten_god_day_fit(c, ten_god_table)
                 day_execution = round(
@@ -393,6 +417,7 @@ class DateSelectionEngine:
             basis_ok = (
                 not (block_unfavorable and is_unfavorable_role(c.favorability))
                 and (not require_basis or day_signal == "positive")
+                and not interview_caution
             )
             cautions: list[str] = []
             if options.get("volatilityWarning"):

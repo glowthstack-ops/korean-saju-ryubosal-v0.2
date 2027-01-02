@@ -169,7 +169,7 @@
 관성 상신(격국 상신 표 `정인격 → 관성`, 인성과다 분기의 `resource_pattern_officer`)은 정관·편관을 가르지
 않고 일간·인성의 강약도 보지 않은 채 남아 있었다.
 
-**규칙(`candidates._strong_seal_without_officer`, 설정 `STRONG_SEAL_OFFICER_GUARD`).** 다음을 모두
+**규칙(`candidates._strong_seal_without_officer`, 설정 `SAJU_STRONG_SEAL_OFFICER_GUARD`).** 다음을 모두
 채우면 관성을 용신으로 세우는 두 후보를 내지 않는다.
 
 1. 격이 인수격(정인격·편인격)이다.
