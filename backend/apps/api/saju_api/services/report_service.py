@@ -687,12 +687,14 @@ def _append_natal_luck_role(lines: list[str], data: _ReportData, labels: list[st
             lines += ["", *sp_block]
     _append_stage_motion(lines, data, labels)
     _append_season_fortune(lines, data, labels)
+    _append_climate_image(lines, data, labels)
 
 
 _STAGE_MOTION_HEADER = "[대운 활동 방향"
 _STEM_PAIR_LUCK_HEADER = "[글자 물상 — 운에서 드는 글자"
 _DAEWOON_NATAL_RELATION_HEADER = "[대운이 원국과 이루는 충·형"
 _LUCK_LAYER_STEM_CONTROL_HEADER = "[위 층 운과 아래 층 운 사이 — 천간의 극"
+_CLIMATE_IMAGE_HEADER = "[조후 물상"
 
 
 def _append_stage_motion(lines: list[str], data: _ReportData, labels: list[str]) -> None:
@@ -723,6 +725,20 @@ def _append_season_fortune(lines: list[str], data: _ReportData, labels: list[str
     if any(ln.startswith(SEASON_FORTUNE_HEADER) for ln in lines):
         return
     block = data.season_fortune_lines(labels)
+    if block:
+        lines += ["", *block]
+
+
+def _append_climate_image(lines: list[str], data: _ReportData, labels: list[str]) -> None:
+    """기간 섹션 본문에 조후 물상 블록을 한 번만 붙인다(2027-01-02 데굴님 결정 — 물상 풀이용).
+
+    '원국 구조 × 운' 블록과 같은 자리(테마·한해 리포트의 기간 섹션)에 싣는다. 원국의 한난·조습
+    축이 서지 않은 명식·해 상한을 넘는 섹션·성립한 줄이 없는 기간·플래그 OFF 면 아무것도 하지
+    않는다.
+    """
+    if any(ln.startswith(_CLIMATE_IMAGE_HEADER) for ln in lines):
+        return
+    block = data.climate_image_lines(labels)
     if block:
         lines += ["", *block]
 
@@ -2401,6 +2417,34 @@ class _ReportData:
         periods = [(lb, self._ganji_by_label.get(lb, "")) for lb in sorted(set(labels))]
         return offer_reversal_block(self.result, periods)
 
+    def pass_path_lines(self, labels: list[str]) -> list[str]:
+        """합격의 길 블록 — 채팅 말미와 같은 엔진 함수(2027-01-02 합격 당락 강의 문답 대조).
+
+        섹션 후보 기간의 대운·세운 천간이 이 명식에서 생으로 이어지는지, 원국 천간에 드러난 관성을
+        극하는지를 싣는다. 플래그 OFF·라벨 없음·중립뿐인 기간이면 빈 목록. 서술 전용(점수·합격
+        기류 표지·판정 불변).
+        """
+        from saju_engines.pass_path_lens import pass_path_block
+
+        if not period_v2_config.PASS_PATH_LENS_ENABLED or not labels:
+            return []
+        periods = [(lb, self._ganji_by_label.get(lb, "")) for lb in sorted(set(labels))]
+        return pass_path_block(self.result, periods)
+
+    def climate_image_lines(self, labels: list[str]) -> list[str]:
+        """조후 물상 블록 — 채팅 창 블록과 같은 엔진 함수(2027-01-02).
+
+        원국의 한난·조습 축이 섰을 때 섹션 기간의 대운·세운 글자가 그 치우침을 덜어 주는지
+        더하는지를 싣는다. 덜어 주는 글자의 역할은 사용자가 확정한 용신이 있으면 그 매핑으로
+        적는다. 플래그 OFF·라벨 없음·성립한 줄 없음이면 빈 목록. 서술 전용(점수·쪽 분류·용신 불변).
+        """
+        from saju_engines.climate_image import climate_image_block
+
+        if not period_v2_config.CLIMATE_IMAGE_ENABLED or not labels:
+            return []
+        periods = [(lb, self._ganji_by_label.get(lb, "")) for lb in sorted(set(labels))]
+        return climate_image_block(self.result, periods, favorability=self.fav_override)
+
     def season_fortune_lines(self, labels: list[str]) -> list[str]:
         """계절 길흉 구간 참고 줄 — 채팅 창 블록과 같은 엔진 함수(2026-11-18).
 
@@ -2536,6 +2580,10 @@ class _ReportData:
                 # 합격 형태 층(2026-12-05) — 취업 합격 후보가 실린 기간에만(이직·승진 기간에는
                 # 전형의 형태를 말할 일이 없다).
                 *self.exam_form_lines(
+                    [c.period for c in cands if str(c.event_key) == "job_gain"]
+                ),
+                # 합격의 길(2027-01-02) — 같은 취업 합격 후보 기간의 대운·세운 천간.
+                *self.pass_path_lines(
                     [c.period for c in cands if str(c.event_key) == "job_gain"]
                 ),
                 *self.axis_lens_lines(_biz, "business"),
@@ -6105,6 +6153,10 @@ def build_section_context(
             _exam_form = data.exam_form_lines(_role_labels)
             if _exam_form:
                 lines += ["", *_exam_form]
+            # 합격의 길(2027-01-02) — 같은 기간의 대운·세운 천간이 생으로 이어지는가.
+            _pass_path = data.pass_path_lines(_role_labels)
+            if _pass_path:
+                lines += ["", *_pass_path]
             # 시험운 주의 신호(2026-12-19) — 같은 기간의 세운 글자가 불리하게 읽히는 해.
             _exam_caution = data.exam_caution_lines(_role_labels)
             if _exam_caution:

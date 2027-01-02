@@ -367,6 +367,32 @@ OFFER_REVERSAL_LENS_ENABLED: bool = (
     os.environ.get("SAJU_OFFER_REVERSAL_LENS_ENABLED", "true").strip().lower()
     in ("1", "true", "yes")
 )
+# 합격의 길 층(2027-01-02 데굴님 "본래자리도 동일 규칙으로 잡아서 진행하자" — 합격 당락 강의 문답
+# 대조) — 그 해의 대운·세운 천간이 이 명식에서 생으로 이어지는지(관성·재성·인성, 관성 없고 비겁
+# 3개 이상이면 식상), 원국 천간에 드러난 관성을 극하는지(막아 줄 인성 천간이 없을 때)를 합격·취업
+# 질문과 직업·학업 리포트 기간 섹션에 싣는다. 서술 전용(점수·합격 기류 표지·판정 불변), 기본 ON.
+# 'false'면 미노출.
+PASS_PATH_LENS_ENABLED: bool = (
+    os.environ.get("SAJU_PASS_PATH_LENS_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 면접 날 전용 적합표(2027-01-02 데굴님 "면접날 관련은 다음 내용을 참고해" → "그래 제안대로 진행해")
+# — '면접 보기 좋은 날'의 일운 실행 점수에 계약일 십성 표 대신 합격의 길 판정(일진 천간의 쪽 +
+# 일지·월지 합·충)을 쓴다. 일진 천간이 원국 천간에 드러난 관성을 극하는 날은 [추천]에서 뺀다.
+# 기본 ON. 'false'면 종전(계약일 표).
+INTERVIEW_DAY_TABLE_ENABLED: bool = (
+    os.environ.get("SAJU_INTERVIEW_DAY_TABLE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
+# 조후 물상 층(2027-01-02 데굴님 "물상풀이시 사주에 수기가 많아 화가 들어와 수를 말려줘서 운이
+# 트인다 같은 풀이를 위한 거야. 엔진 가산 목적은 아니야" → "그래 제안대로 진행해") — 원국의 한난·
+# 조습 축이 섰을 때 대운·세운 글자가 그 치우침을 덜어 주는지 더하는지를 채팅 말미와 리포트 기간
+# 섹션에 싣는다. '풀린다'는 덜어 주는 글자가 용·희신일 때만. 서술 전용(점수·쪽 분류·용신 불변),
+# 기본 ON. 'false'면 미노출.
+CLIMATE_IMAGE_ENABLED: bool = (
+    os.environ.get("SAJU_CLIMATE_IMAGE_ENABLED", "true").strip().lower()
+    in ("1", "true", "yes")
+)
 # 용·희신 겹침 표지(2027-01-01 데굴님 "그래 제안대로 진행해") — 운 기둥의 천간·지지가 같은 용·희신
 # 오행이면(운 등급의 용신 태과 규칙 그대로) 사건 후보에 '⚠용·희신 겹침(과함)' 표지를 붙이고 쪽
 # 분류를 유리가 아니라 섞임으로 둔다. 운 등급은 '과함'인데 후보는 '유리한 달'로 나가던 어긋남을
@@ -748,6 +774,9 @@ def active_versions() -> dict[str, str | bool]:
         "stem_phase_layer_enabled": STEM_PHASE_LAYER_ENABLED,
         "exam_form_lens_enabled": EXAM_FORM_LENS_ENABLED,
         "exam_caution_lens_enabled": EXAM_CAUTION_LENS_ENABLED,
+        "pass_path_lens_enabled": PASS_PATH_LENS_ENABLED,
+        "interview_day_table_enabled": INTERVIEW_DAY_TABLE_ENABLED,
+        "climate_image_enabled": CLIMATE_IMAGE_ENABLED,
         "study_structure_enabled": STUDY_STRUCTURE_ENABLED,
         "real_estate_deal_lens_enabled": REAL_ESTATE_DEAL_LENS_ENABLED,
         "year_sinsal_flow_enabled": YEAR_SINSAL_FLOW_ENABLED,

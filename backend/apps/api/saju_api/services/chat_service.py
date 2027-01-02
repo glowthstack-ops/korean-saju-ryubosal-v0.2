@@ -71,6 +71,7 @@ from saju_engines.chart_interpretation import (
     yeokma_period_lines,
 )
 from saju_engines.clash_relief import luck_clash_relief_block
+from saju_engines.climate_image import climate_image_block
 from saju_engines.commitment_audit import audit_answer
 from saju_engines.companion_alias import AliasEntry, merge_attached_partner
 from saju_engines.companion_similarity import augment_relation_type, augment_subject_mode
@@ -233,6 +234,12 @@ from saju_engines.pair_cross import (
     is_pair_structure_question,
     pair_cross_block,
 )
+from saju_engines.pass_path_lens import (
+    INTERVIEW_GRADE_NOTE,
+    INTERVIEW_ORDER_DIRECTIVE,
+    pass_path_block,
+    pass_path_chart,
+)
 from saju_engines.past_validation import PER_YEAR_MAX as PAST_VERIFY_PER_YEAR_MAX
 from saju_engines.past_validation import SCORE_FLOOR as PAST_VERIFY_SCORE_FLOOR
 from saju_engines.period_fortune_signals import (
@@ -262,6 +269,7 @@ from saju_engines.query_parser import (
     is_death_timing_question,
     is_execution_question,
     is_fact_guess_question,
+    is_interview_date_pick,
     is_other_person_trait_question,
     is_self_trait_question,
     is_venture_question,
@@ -1015,6 +1023,8 @@ _DATE_PURPOSE_ALIAS: dict[EventKey, tuple[EventKey, str, str]] = {
     EventKey.JOB_GAIN: (EventKey.CONTRACT_DOCUMENT, "career", "취업 서류 제출"),
     EventKey.CAREER_CHANGE: (EventKey.CONTRACT_DOCUMENT, "career", "이직 서류 제출"),
 }
+#: 면접 날 고르기의 머리 라벨 — 이 라벨이면 면접 전용 적합표를 쓴다(2027-01-02).
+_INTERVIEW_LABEL = "면접"
 #: 서류를 내는 말 — 이 낱말이 있으면 별칭의 기본 라벨('○○ 서류 제출')을 그대로 쓴다.
 _DATE_DOCUMENT_ACT_RE = re.compile(r"이력서|지원서|원서|접수|제출|지원")
 
@@ -1034,7 +1044,7 @@ def _date_purpose_label(event_key: EventKey | None, default: str, question: str)
     if not question or _DATE_DOCUMENT_ACT_RE.search(question):
         return default
     if "면접" in question:
-        return "면접"
+        return _INTERVIEW_LABEL
     if event_key is EventKey.JOB_GAIN and re.search(r"입사|출근", question):
         return "입사일"
     if event_key is EventKey.CAREER_CHANGE:
@@ -2552,6 +2562,7 @@ def _stem_pair_luck_lines(
 def _window_structure_block(
     birth: BirthInput, overview, question: str, time_range=None, today: date | None = None,
     *, domain: str | None = None, event_key: str | None = None,
+    favorability: dict[str, str] | None = None,
 ) -> str | None:
     """기간 질문에 싣는 '운에서 서는 구조'·'창고(입고·개고)'(+ 신살을 물으면 운 신살) 블록.
 
@@ -2573,6 +2584,8 @@ def _window_structure_block(
         today: 기준일 — 시점이 없는 질문의 창고 블록이 올해를 보는 데 쓴다.
         domain: 질문 영역 값 — 글자 물상의 운 적용 줄이 주제 십성의 칸만 고르는 데 쓴다.
         event_key: 의도 사건 키(사업 사건이면 재성·식상 칸).
+        favorability: 사용자가 검증으로 확정한 용신의 오행 → 역할 매핑(없으면 엔진 판정) — 조후
+            물상 줄이 덜어 주는 글자의 역할을 적는 데 쓴다.
 
     Returns:
         블록 문자열. 실을 내용이 없거나 시주 미상·산출 불가면 None. 달·해가 상한(12)을 넘으면
@@ -2663,6 +2676,13 @@ def _window_structure_block(
     # 계절로 보는 길흉 구간(2026-11-18 데굴님 제공 규칙) — 시점이 있는 질문에만, 참고 줄.
     if period_v2_config.SEASON_FORTUNE_LINE_ENABLED and (windowed or start):
         out += _season_fortune_block(birth, chart, labels)
+    # 조후 물상(2027-01-02 데굴님 "물상풀이시 … 화가 들어와 수를 말려줘서 운이 트인다 같은 풀이") —
+    # 시점이 있는 질문에만. 원국의 한난·조습 축이 섰을 때 그 기간의 대운·세운 글자가 치우침을
+    # 덜어 주는지 더하는지를 싣는다(서술 전용 — 점수·쪽 분류 불변).
+    if period_v2_config.CLIMATE_IMAGE_ENABLED and (windowed or start):
+        out += climate_image_block(
+            chart, [(lb, "") for lb in labels], favorability=favorability,
+        )
     if windowed and _SINSAL_ASK_RE.search(question):
         sinsal_lines: list[str] = []
         for y in sorted(month_years):
@@ -2893,6 +2913,12 @@ def _date_selection_block(
     # 현실 제약(주말만/평일만/평일 선호)과 지정 방위를 엔진에 전달, 표본은 8개로 확대해
     # 평일 후보까지 충분히 노출한다('주말만 추천처럼 보임' 완화 — 2026-06-16).
     constraints = intent.constraints
+    # 면접 날 고르기(2027-01-02) — 계약일 십성 표 대신 합격의 길 판정으로 일운 실행 점수를 낸다.
+    interview_chart = (
+        pass_path_chart(chart)
+        if purpose_label == _INTERVIEW_LABEL and period_v2_config.INTERVIEW_DAY_TABLE_ENABLED
+        else None
+    )
     result = _get_date_engine().select(
         purpose,
         composites,
@@ -2908,6 +2934,7 @@ def _date_selection_block(
         relocation_kind=getattr(intent, "relocation_kind", "home"),  # R4 집/사무실 분기
         domain_override=purpose_domain,
         body=body,
+        interview_chart=interview_chart,
     )
     if not result.candidates:
         return None
@@ -2955,6 +2982,8 @@ def _date_selection_block(
     basis_note = _get_date_engine().grade_basis_note(purpose, purpose_domain)
     if basis_note is not None:
         grade_notes.append(basis_note)
+        if interview_chart is not None:
+            grade_notes.append(INTERVIEW_GRADE_NOTE)
         has_recommended = any(r.recommendation == "recommended" for r in rows)
         if not has_recommended:
             calm = sorted(
@@ -10098,6 +10127,60 @@ def chat(
                 "exam_form_lens lines=%d periods=%d thread=%s",
                 len(_ef_lines), len(_ef_periods), thread_id,
             )
+    # 합격의 길(2027-01-02 합격 당락 강의 문답 대조 — 데굴님 "본래자리도 동일 규칙으로 잡아서
+    # 진행하자") — 합격 형태 층과 같은 대상(시험·자격·취업·공모, 승진 제외)에 그 기간의 대운·세운
+    # 천간이 이 명식에서 생으로 이어지는지, 원국 천간에 드러난 관성을 극하는지를 싣는다. 면접 날
+    # 고르기 답에는 '그 해·그 달의 흐름 먼저' 순서 지시를 함께 싣는다. 서술 전용(점수·표지 불변).
+    if (
+        result is not None
+        and period_v2_config.PASS_PATH_LENS_ENABLED
+        and intent.event_key is not EventKey.PROMOTION
+    ):
+        _pp_sel = detect_selection_query(question)
+        _pp_lens = lens_for(
+            intent.event_key.value if intent.event_key is not None else None,
+            intent.domain.value,
+            selection=is_judged_selection(
+                _pp_sel.domain if _pp_sel is not None else None, question,
+            ),
+            gender=birth.gender,
+        )
+        if _pp_lens == LENS_POSITION:
+            _pp_periods = [(c.period, c.ganji) for c in payload.event_candidates]
+            _pp_date_pick = (
+                intent.query_type is QueryType.DATE_RECOMMENDATION
+                and is_interview_date_pick(question)
+            )
+            if _pp_date_pick and payload.date_selection is not None:
+                # 날 고르기는 표가 살핀 기간의 첫날·끝날이 속한 세운(입춘 기준)만 본다 — 후보
+                # 기간이나 양력 해로 넓히면 1월 면접에 입춘 뒤의 세운 줄이 함께 실려 그 달의 해를
+                # 헷갈리게 한다.
+                from saju_engines.ipchun_boundary import sewoon_year_of_day as _pp_year_of
+
+                _pp_periods = []
+                for _pp_edge in (
+                    payload.date_selection.period[:10], payload.date_selection.period[-10:],
+                ):
+                    try:
+                        _pp_periods.append(
+                            (str(_pp_year_of(date.fromisoformat(_pp_edge))), ""),
+                        )
+                    except ValueError:
+                        continue
+            else:
+                _pp_span = tr_year_span(intent.time_range)
+                if _pp_span is not None:
+                    _pp_periods += [
+                        (str(y), "") for y in range(_pp_span[0], _pp_span[1] + 1)
+                    ]
+            _pp_lines = pass_path_block(result, _pp_periods)
+            trailing.extend(_pp_lines)
+            if _pp_date_pick:
+                trailing.append(INTERVIEW_ORDER_DIRECTIVE)
+            _logger.info(
+                "pass_path_lens lines=%d periods=%d date_pick=%s thread=%s",
+                len(_pp_lines), len(_pp_periods), _pp_date_pick, thread_id,
+            )
     # 시험운 주의 신호 + 공부할 나이의 대운(2026-12-19 합격운 영상 대조 — 데굴님 "해당 위험을
     # 고지하는게 맞을 것 같아. 위험하니 더 노력이 필요하다 식으로") — 시험·학업 질문에 그 해 세운의
     # 불리 신호(십성·12운성·형충파)와, 질문 기간이 지나는 대운이 공부 판인지를 싣는다. 취업·승진
@@ -10704,6 +10787,7 @@ def chat(
             birth, payload.monthly_overview, question, intent.time_range, today,
             domain=intent.domain.value,
             event_key=intent.event_key.value if intent.event_key is not None else None,
+            favorability=_fav_override,
         )
         if _win_block:
             trailing.append(_win_block)
